@@ -1,0 +1,54 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        0
+      ],
+      "why": "the genesis hash, so this recording names the chain it was read from"
+    },
+    {
+      "method": "chain_getFinalizedHead",
+      "params": [],
+      "why": "the finalized head when this list was read, to hold block 396572 to it"
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x22f85019bd7233ff879c5661bd899b3170ce7939c7df95f6c536b81835fd4fe3"
+      ],
+      "why": "the header of block 396572, at the hash call 2 of the first recording answered for height 396572 (tape-a-201442/tape.jsonl): its number and parent"
+    },
+    {
+      "method": "chain_getBlock",
+      "params": [
+        "0x22f85019bd7233ff879c5661bd899b3170ce7939c7df95f6c536b81835fd4fe3"
+      ],
+      "why": "block 396572 with its extrinsics, at the hash call 2 of the first recording answered for height 396572 (tape-a-201442/tape.jsonl)"
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x22f85019bd7233ff879c5661bd899b3170ce7939c7df95f6c536b81835fd4fe3"
+      ],
+      "why": "System.Events at block 396572, at the hash call 2 of the first recording answered for height 396572 (tape-a-201442/tape.jsonl): the settlement, if it is there"
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x22f85019bd7233ff879c5661bd899b3170ce7939c7df95f6c536b81835fd4fe3"
+      ],
+      "why": "System.LastRuntimeUpgrade at block 396572, the runtime that executed it, at the hash call 2 of the first recording answered for height 396572 (tape-a-201442/tape.jsonl)"
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x22f85019bd7233ff879c5661bd899b3170ce7939c7df95f6c536b81835fd4fe3"
+      ],
+      "why": "the runtime version at block 396572, at the hash call 2 of the first recording answered for height 396572 (tape-a-201442/tape.jsonl)"
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

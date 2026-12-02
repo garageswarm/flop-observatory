@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        0
+      ],
+      "why": "Read the canonical block hash."
+    },
+    {
+      "method": "chain_getFinalizedHead",
+      "params": [],
+      "why": "Hold the head reported by this node."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

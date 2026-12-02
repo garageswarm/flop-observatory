@@ -1,0 +1,19 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        0
+      ],
+      "why": "the genesis hash, so this recording names the chain it was read from"
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0xd5346cb2477cecdc3cc3e6a6feaad94513a9525afa83d4994f3561b1a9c41c3f"
+      ],
+      "why": "the header of the finalized head call 1 of the first recording answered (tape-a2-010834/tape.jsonl): its number, to hold block 396572 to it"
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

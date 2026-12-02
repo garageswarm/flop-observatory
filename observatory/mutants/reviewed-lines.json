@@ -1,0 +1,226 @@
+[
+  {
+    "id": "q41f-linefor-reviewed-only",
+    "file": "src/scale/shape.ts",
+    "find": "  const ofSpec = lines.filter((r) => r.specName === specName && r.specVersion === specVersion);",
+    "replace": "  const ofSpec = REVIEWED.filter((r) => r.specName === specName && r.specVersion === specVersion);",
+    "test": "test/runtime-1014035.test.ts",
+    "why": "lineFor finds a line among the lines it is given, so a test can plant a second line of one spec on another genesis and see each chain take its own"
+  },
+  {
+    "id": "q41f-reviewed-line-first-of-version",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "  const line = lineFor(key.specName, key.specVersion, key.genesisHash, lines);",
+    "replace": "  const line = lineFor(key.specName, key.specVersion, lines.find((r) => r.specName === key.specName && r.specVersion === key.specVersion)?.genesisHash ?? key.genesisHash, lines);",
+    "test": "test/runtime-1014035.test.ts",
+    "why": "reviewedLine finds a line by its genesis too, never the first line of the spec's name and version"
+  },
+  {
+    "id": "q41f-reviewed-line-reviewed-only",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "key.genesisHash, lines);",
+    "replace": "key.genesisHash);",
+    "test": "test/runtime-1014035.test.ts",
+    "why": "reviewedLine looks among the lines it is given, so a planted line is found by its own genesis"
+  },
+  {
+    "id": "q41f-reviewed-metadata-reviewed-only",
+    "file": "test/helpers/recorded-upgrade.ts",
+    "find": "  const line = reviewedLine(key, lines);",
+    "replace": "  const line = reviewedLine(key);",
+    "test": "test/runtime-1014035.test.ts",
+    "why": "reviewedMetadata gives the metadata of the line of its own genesis among the lines it is given"
+  },
+  {
+    "id": "q41f-tries-endpoints-unchecked",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "  if (new Set(judged.map((j) => j.run.endpoint)).size > 1) {",
+    "replace": "  if (new Set(judged.map((j) => j.run.endpoint)).size > 2) {",
+    "test": "test/recorded-facts.test.ts",
+    "why": "judgeTries refuses tries whose run.json endpoints differ: every try it merges was asked of one endpoint"
+  },
+  {
+    "id": "q41f-tries-endpoints-unnamed",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "${judged.map((j) => `${j.at} of ${JSON.stringify(j.run.endpoint)}`).join(\", \")}",
+    "replace": "${judged.map((j) => j.at).join(\", \")}",
+    "test": "test/recorded-facts.test.ts",
+    "why": "the refusal names each try's endpoint, as data"
+  },
+  {
+    "id": "q41f-module-error-rest-unread",
+    "file": "test/runtime-1014035-events.test.ts",
+    "find": "  if (bytes.slice(1).some((b) => b !== 0)) return null;",
+    "replace": "  if (false) return null;",
+    "test": "test/runtime-1014035-events.test.ts",
+    "why": "a Module error is named only when bytes 1 to 3 of its error are zero"
+  },
+  {
+    "id": "q41f-module-error-byte-1-only",
+    "file": "test/runtime-1014035-events.test.ts",
+    "find": "bytes.slice(1).some(",
+    "replace": "bytes.slice(1, 2).some(",
+    "test": "test/runtime-1014035-events.test.ts",
+    "why": "each of bytes 1, 2 and 3 is read, not byte 1 alone"
+  },
+  {
+    "id": "q41f-module-error-any-length",
+    "file": "test/runtime-1014035-events.test.ts",
+    "find": " || bytes.length !== 4) return null;",
+    "replace": ") return null;",
+    "test": "test/runtime-1014035-events.test.ts",
+    "why": "an error not of four bytes has no bytes 1 to 3 to be zero, and is never named"
+  },
+  {
+    "id": "q41f-unreviewed-spec-name-raw",
+    "file": "src/scale/shape.ts",
+    "find": "  if (ofSpec.length === 0) return `spec ${JSON.stringify(specName)} ${specVersion} is not a reviewed shape`;",
+    "replace": "  if (ofSpec.length === 0) return `spec ${specName} ${specVersion} is not a reviewed shape`;",
+    "test": "test/shape.test.ts",
+    "why": "the spec name a caller gives prints in lineFor's refusal as JSON, so a quote or a newline in it is data"
+  },
+  {
+    "id": "q41f-upgrade-spec-name-raw",
+    "file": "src/scale/shape.ts",
+    "find": "names spec ${JSON.stringify(u.spec_name)} ",
+    "replace": "names spec ${String(u.spec_name)} ",
+    "test": "test/shape.test.ts",
+    "why": "the spec name a block's LastRuntimeUpgrade names prints in the pin's refusal as JSON"
+  },
+  {
+    "id": "q41f-upgrade-line-name-raw",
+    "file": "src/scale/shape.ts",
+    "find": ", not ${JSON.stringify(reviewed.specName)} ${reviewed.specVersion}`",
+    "replace": ", not ${reviewed.specName} ${reviewed.specVersion}`",
+    "test": "test/shape.test.ts",
+    "why": "the reviewed line's spec name in the pin's refusal is JSON too, as every spec name in refusal words"
+  },
+  {
+    "id": "q41f-absent-spec-name-raw",
+    "file": "src/scale/block.ts",
+    "find": "`spec ${JSON.stringify(r.specName)} ${r.specVersion} has no ${what}",
+    "replace": "`spec ${r.specName} ${r.specVersion} has no ${what}",
+    "test": "test/stated-constants.test.ts",
+    "why": "the absent refusal names its line's spec as JSON"
+  },
+  {
+    "id": "q41f-helper-unheld-name-raw",
+    "file": "test/helpers/reviewed-runtimes.ts",
+    "find": "no recording holds the metadata of ${JSON.stringify(r.specName)} ",
+    "replace": "no recording holds the metadata of ${r.specName} ",
+    "test": "test/shape.test.ts",
+    "why": "reviewedRuntime's refusal of a line no recording holds the metadata of names its spec as JSON"
+  },
+  {
+    "id": "q41f-helper-unread-name-raw",
+    "file": "test/helpers/reviewed-runtimes.ts",
+    "find": "at a block hash naming ${JSON.stringify(r.specName)} ",
+    "replace": "at a block hash naming ${r.specName} ",
+    "test": "test/shape.test.ts",
+    "why": "reviewedRuntime's refusal of a line no read record names names its spec as JSON"
+  },
+  {
+    "id": "q41f2-other-chain-spec-name-raw",
+    "file": "src/scale/shape.ts",
+    "find": "return `spec ${JSON.stringify(specName)} ${specVersion} was reviewed for the chain",
+    "replace": "return `spec ${specName} ${specVersion} was reviewed for the chain",
+    "test": "test/shape.test.ts",
+    "why": "lineFor's refusal of another chain's genesis prints the spec name a caller gives as JSON, like every other refusal that prints one"
+  },
+  {
+    "id": "q41f2-writer-genesis-optional",
+    "file": "test/helpers/shape-file.ts",
+    "find": "const genesis = call.genesis ?? (sharing.length === 1 ? first.genesisHash : undefined);",
+    "replace": "const genesis = call.genesis ?? first.genesisHash;",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer needs --genesis whenever two reviewed lines have the spec version, and never takes the first of them"
+  },
+  {
+    "id": "q41f2-writer-genesis-ignored",
+    "file": "test/helpers/shape-file.ts",
+    "find": "specVersion: spec, genesisHash: genesis };",
+    "replace": "specVersion: spec, genesisHash: first.genesisHash };",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer takes the line of the genesis it is given, not the first line of the version"
+  },
+  {
+    "id": "q41f2-writer-lookup-skipped",
+    "file": "test/helpers/shape-file.ts",
+    "find": "  if (typeof found === \"string\") return refused(found);\n",
+    "replace": "",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer asks lineFor before it derives anything, so a genesis that names no line derives nothing"
+  },
+  {
+    "id": "q41f2-writer-name-optional",
+    "file": "test/helpers/shape-file.ts",
+    "find": "if (call.specName === undefined && names.length > 1) {",
+    "replace": "if (false) {",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer needs --spec-name whenever the lines of the version hold more than one spec name"
+  },
+  {
+    "id": "q41f2-writer-name-ignored",
+    "file": "test/helpers/shape-file.ts",
+    "find": "specName: call.specName ?? first.specName,",
+    "replace": "specName: first.specName,",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer takes the line of the spec name it is given"
+  },
+  {
+    "id": "q41f2-writer-took-always",
+    "file": "test/helpers/shape-file.ts",
+    "find": "const took = call.genesis === undefined ?",
+    "replace": "const took = true ?",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer says which line it took only when the genesis was left out and the one line of the version was taken"
+  },
+  {
+    "id": "q41f2-writer-lines-ignored",
+    "file": "test/helpers/shape-file.ts",
+    "find": "const sharing = lines.filter(",
+    "replace": "const sharing = REVIEWED.filter(",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer looks among the lines it is given, so a planted line is found by its own genesis"
+  },
+  {
+    "id": "q41f2-writer-derive-lines-dropped",
+    "file": "test/helpers/shape-file.ts",
+    "find": "derived = io.derive(key, lines);",
+    "replace": "derived = io.derive(key);",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer hands the lines it looked in to what derives the line"
+  },
+  {
+    "id": "q41f2-writer-flags-unbounded",
+    "file": "test/helpers/shape-file.ts",
+    "find": "return at === args.length ? { spec, specName, genesis, write } : null;",
+    "replace": "return { spec, specName, genesis, write };",
+    "test": "test/write-shape.test.ts",
+    "why": "a flag said twice, or a word after the last flag, is a call the writer does not understand"
+  },
+  {
+    "id": "q41f2-derived-line-reviewed-only",
+    "file": "test/helpers/shape-file.ts",
+    "find": "const line = reviewedLine(key, lines);",
+    "replace": "const line = reviewedLine(key);",
+    "test": "test/write-shape.test.ts",
+    "why": "derivedShapeFile names the file of the line of its own genesis among the lines given"
+  },
+  {
+    "id": "q41f2-derived-metadata-reviewed-only",
+    "file": "test/helpers/shape-file.ts",
+    "find": "reviewedMetadata(key, lines)",
+    "replace": "reviewedMetadata(key)",
+    "test": "test/write-shape.test.ts",
+    "why": "derivedShapeFile derives from the metadata of the line of its own genesis among the lines given"
+  },
+  {
+    "id": "q41f2-writer-usage-flags-unnamed",
+    "file": "test/helpers/shape-file.ts",
+    "find": " [--spec-name <spec name>] [--genesis <0x and 64 lower case hex>] [--write]\";",
+    "replace": " [--write]\";",
+    "test": "scripts/cli-checks.mjs",
+    "why": "the usage line names the two new flags; the tests read USAGE from the helper, so only the command line check pins its words"
+  }
+]

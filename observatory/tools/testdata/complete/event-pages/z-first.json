@@ -1,0 +1,33 @@
+{
+ "events": [
+  {
+   "block_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+   "block_number": 1,
+   "data": {
+    "escrow_id": "0x666978747572653a4d4144452d455343524f572d49442d313300000000000000",
+    "who": "alice"
+   },
+   "finalized": true,
+   "index": 0,
+   "method": "EscrowOpened",
+   "section": "hasStation"
+  },
+  {
+   "block_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+   "block_number": 2,
+   "data": {
+    "escrow_id": "0x666978747572653a4d4144452d455343524f572d49442d313300000000000000",
+    "who": "bob"
+   },
+   "finalized": true,
+   "index": 0,
+   "method": "EscrowOpened",
+   "section": "hasStation"
+  }
+ ],
+ "from_block": 1,
+ "genesis": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+ "next_page": 1,
+ "page": 0,
+ "to_block": 30
+}

@@ -1,0 +1,453 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304479
+      ],
+      "why": "Read canonical hash at 304479."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304480
+      ],
+      "why": "Read canonical hash at 304480."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304481
+      ],
+      "why": "Read canonical hash at 304481."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304482
+      ],
+      "why": "Read canonical hash at 304482."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304483
+      ],
+      "why": "Read canonical hash at 304483."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304484
+      ],
+      "why": "Read canonical hash at 304484."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304485
+      ],
+      "why": "Read canonical hash at 304485."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304486
+      ],
+      "why": "Read canonical hash at 304486."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304487
+      ],
+      "why": "Read canonical hash at 304487."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304488
+      ],
+      "why": "Read canonical hash at 304488."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304489
+      ],
+      "why": "Read canonical hash at 304489."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304490
+      ],
+      "why": "Read canonical hash at 304490."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304491
+      ],
+      "why": "Read canonical hash at 304491."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304492
+      ],
+      "why": "Read canonical hash at 304492."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304493
+      ],
+      "why": "Read canonical hash at 304493."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304494
+      ],
+      "why": "Read canonical hash at 304494."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304495
+      ],
+      "why": "Read canonical hash at 304495."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304496
+      ],
+      "why": "Read canonical hash at 304496."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304497
+      ],
+      "why": "Read canonical hash at 304497."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304498
+      ],
+      "why": "Read canonical hash at 304498."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304499
+      ],
+      "why": "Read canonical hash at 304499."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304500
+      ],
+      "why": "Read canonical hash at 304500."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304501
+      ],
+      "why": "Read canonical hash at 304501."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304502
+      ],
+      "why": "Read canonical hash at 304502."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304503
+      ],
+      "why": "Read canonical hash at 304503."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304504
+      ],
+      "why": "Read canonical hash at 304504."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304505
+      ],
+      "why": "Read canonical hash at 304505."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304506
+      ],
+      "why": "Read canonical hash at 304506."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304507
+      ],
+      "why": "Read canonical hash at 304507."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304508
+      ],
+      "why": "Read canonical hash at 304508."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304509
+      ],
+      "why": "Read canonical hash at 304509."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304510
+      ],
+      "why": "Read canonical hash at 304510."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304511
+      ],
+      "why": "Read canonical hash at 304511."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304512
+      ],
+      "why": "Read canonical hash at 304512."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304513
+      ],
+      "why": "Read canonical hash at 304513."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304514
+      ],
+      "why": "Read canonical hash at 304514."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304515
+      ],
+      "why": "Read canonical hash at 304515."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304516
+      ],
+      "why": "Read canonical hash at 304516."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304517
+      ],
+      "why": "Read canonical hash at 304517."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304518
+      ],
+      "why": "Read canonical hash at 304518."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304519
+      ],
+      "why": "Read canonical hash at 304519."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304520
+      ],
+      "why": "Read canonical hash at 304520."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304521
+      ],
+      "why": "Read canonical hash at 304521."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304522
+      ],
+      "why": "Read canonical hash at 304522."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304523
+      ],
+      "why": "Read canonical hash at 304523."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304524
+      ],
+      "why": "Read canonical hash at 304524."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304525
+      ],
+      "why": "Read canonical hash at 304525."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304526
+      ],
+      "why": "Read canonical hash at 304526."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304527
+      ],
+      "why": "Read canonical hash at 304527."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304528
+      ],
+      "why": "Read canonical hash at 304528."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304529
+      ],
+      "why": "Read canonical hash at 304529."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304530
+      ],
+      "why": "Read canonical hash at 304530."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304531
+      ],
+      "why": "Read canonical hash at 304531."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304532
+      ],
+      "why": "Read canonical hash at 304532."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304533
+      ],
+      "why": "Read canonical hash at 304533."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304534
+      ],
+      "why": "Read canonical hash at 304534."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304535
+      ],
+      "why": "Read canonical hash at 304535."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304536
+      ],
+      "why": "Read canonical hash at 304536."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304537
+      ],
+      "why": "Read canonical hash at 304537."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304538
+      ],
+      "why": "Read canonical hash at 304538."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304539
+      ],
+      "why": "Read canonical hash at 304539."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304540
+      ],
+      "why": "Read canonical hash at 304540."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304541
+      ],
+      "why": "Read canonical hash at 304541."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        304542
+      ],
+      "why": "Read canonical hash at 304542."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

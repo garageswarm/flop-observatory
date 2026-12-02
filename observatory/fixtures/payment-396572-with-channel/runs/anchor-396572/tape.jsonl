@@ -1,0 +1,4 @@
+{"schema":"flop-observatory/tape@0"}
+{"answer":{"result":"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800"},"request":{"kind":"rpc","method":"chain_getBlockHash","params":[0]},"seq":0}
+{"answer":{"result":"0xc568f63794961720c23646aff95377bd13f9dbb2e3d4cf54394a275002dd7639"},"request":{"kind":"rpc","method":"chain_getFinalizedHead","params":[]},"seq":1}
+{"answer":{"result":"0x22f85019bd7233ff879c5661bd899b3170ce7939c7df95f6c536b81835fd4fe3"},"request":{"kind":"rpc","method":"chain_getBlockHash","params":[396572]},"seq":2}

@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x81b71605f8b057c041127250ed8fb910a0f80ee5830dbcd1650feda4828c0183"
+      ],
+      "why": "Read the runtime for the next block."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

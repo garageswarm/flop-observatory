@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        163700
+      ],
+      "why": "Record the canonical hash at height 163700."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

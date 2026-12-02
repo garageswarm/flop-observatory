@@ -1,0 +1,21 @@
+{
+ "events": [
+  {
+   "block_hash": "0x0000000000000000000000000000000000000000000000000000000000000019",
+   "block_number": 25,
+   "data": {
+    "agent": "carol",
+    "escrow_id": "0x666978747572653a4d4144452d4f544845522d49442d30390000000000000000"
+   },
+   "finalized": true,
+   "index": 0,
+   "method": "EscrowRefunded",
+   "section": "hasStation"
+  }
+ ],
+ "from_block": 21,
+ "genesis": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+ "next_page": null,
+ "page": 0,
+ "to_block": 30
+}

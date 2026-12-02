@@ -1,0 +1,27 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        0
+      ],
+      "why": "Identify testnet by block zero."
+    },
+    {
+      "method": "chain_getFinalizedHead",
+      "params": [],
+      "why": "Select one finalized block for all dependent reads."
+    },
+    {
+      "method": "system_chain",
+      "params": [],
+      "why": "Record the node chain label."
+    },
+    {
+      "method": "system_properties",
+      "params": [],
+      "why": "Record the advertised address prefix and token units."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

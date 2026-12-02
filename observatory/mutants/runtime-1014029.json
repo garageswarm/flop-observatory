@@ -1,0 +1,106 @@
+[
+  {
+    "id": "r42-line-1014027-another-metadata",
+    "file": "src/scale/shape.ts",
+    "find": "    metadataSha256: \"ee0947fd5e213ff4cf91e1cc73b61d7f4cc7738a27d7e1b9b2e809af416c1253\",",
+    "replace": "    metadataSha256: \"9de970ed8aeb8c99582ffb559581d642024303c64aa7bef3955d465b0d35d13b\",",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "the 1014027 line names the metadata the tape holds at seq 15, by the notice's sha256"
+  },
+  {
+    "id": "r42-line-1014027-bytes-off-by-one",
+    "file": "src/scale/shape.ts",
+    "find": "    metadataBytes: 494186,",
+    "replace": "    metadataBytes: 494185,",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "the 1014027 line names the metadata's length as the tape and the notice give it"
+  },
+  {
+    "id": "r42-line-1014029-another-genesis",
+    "file": "src/scale/shape.ts",
+    "find": "    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",\n    metadataSha256: \"9de970ed8aeb8c99582ffb559581d642024303c64aa7bef3955d465b0d35d13b\",",
+    "replace": "    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d630\",\n    metadataSha256: \"9de970ed8aeb8c99582ffb559581d642024303c64aa7bef3955d465b0d35d13b\",",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "the 1014029 line names the genesis its recording answered at seq 1"
+  },
+  {
+    "id": "r42-line-1014029-another-shape",
+    "file": "src/scale/shape.ts",
+    "find": "    shapeSha256: \"11203cea268625b03b627a2851e389498ab6e1f347b11235ecaeb92976ffe587\",",
+    "replace": "    shapeSha256: \"c3dd4cb7cea4cfbc69cebfb1e2e6be4e286e03d6a81863618e4dc61f95762960\",",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "the 1014029 line names its own shape file by sha256, not the 1014027 one, which differs in spec_version alone"
+  },
+  {
+    "id": "r42-line-1014029-another-spec",
+    "file": "src/scale/shape.ts",
+    "find": "    specVersion: 1014029,",
+    "replace": "    specVersion: 1014028,",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "the line names the spec the tape's runtime version names at the block whose metadata it read"
+  },
+  {
+    "id": "r42-diff-index-moved",
+    "file": "shapes/diff-tzkv-runtime-1014020-1014027.txt",
+    "find": "ComputeChannel events: event ValidatorFeeAccrued added at index 63",
+    "replace": "ComputeChannel events: event ValidatorFeeAccrued added at index 64",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "the committed diff of 1014020 to 1014027 is a fresh run of shape-diff byte for byte"
+  },
+  {
+    "id": "r42-diff-difference-dropped",
+    "file": "shapes/diff-tzkv-runtime-1014027-1014029.txt",
+    "find": "ModelRegistry: no difference in what the shapes state\n",
+    "replace": "",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "the committed diff of 1014027 to 1014029 is a fresh run of shape-diff byte for byte"
+  },
+  {
+    "id": "r42-shape-1014029-edited",
+    "file": "shapes/tzkv-runtime-1014029.json",
+    "find": "  \"spec_version\": 1014029,",
+    "replace": "  \"spec_version\": 1014027,",
+    "test": "scripts/cli-checks.mjs",
+    "why": "the writer's compare, run by the check for each of the four lines, says a committed shape file that is not the derived one"
+  },
+  {
+    "id": "r42-metadata-second-tape-skipped",
+    "file": "test/helpers/recorded-upgrade.ts",
+    "find": "  { name: RUNTIME_RECORDING, facts: () => recordedRuntimes().facts },\n",
+    "replace": "",
+    "test": "test/upgrade-recording.test.ts",
+    "why": "the metadata of 1014027 and 1014029 is found on the tape of the recording of 2026-11-19"
+  },
+  {
+    "id": "r42-failed-call-read",
+    "file": "test/helpers/recorded-runtimes.ts",
+    "find": "    if (!(\"result\" in c.answer)) throw new Error(`seq ${seq} failed on the way: its answer is unknown`);",
+    "replace": "    if (!(\"result\" in c.answer)) return undefined;",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "a failed call is unknown: it is never read as an answer"
+  },
+  {
+    "id": "r42-answer-any-call",
+    "file": "test/helpers/recorded-runtimes.ts",
+    "find": "if (c === undefined || c.method !== method || JSON.stringify(c.params) !== JSON.stringify(params)) throw",
+    "replace": "if (c === undefined) throw",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "an answer is taken only for the call that was asked at that seq"
+  },
+  {
+    "id": "r42-lru-not-by-bytes",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "c.params[0] === LAST_RUNTIME_UPGRADE_KEY && c.result === hex);",
+    "replace": "c.params[0] === LAST_RUNTIME_UPGRADE_KEY);",
+    "test": "test/runtime-1014029.test.ts",
+    "why": "the LastRuntimeUpgrade of a block each runtime executed is found by the record it holds, not by place: the first one the tape holds names 1014029"
+  },
+  {
+    "id": "r42-third-lru-not-by-bytes",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "&& c.result === hex);",
+    "replace": "&& c.result !== hex);",
+    "test": "test/recorded-facts.test.ts",
+    "why": "the third recording's first block names 1014014, so 1014020 would be pinned with another runtime's record"
+  }
+]

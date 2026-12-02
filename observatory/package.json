@@ -1,0 +1,49 @@
+{
+  "name": "flop-observatory",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Read-only testnet payment and channel cost views, and FLOP devnet monitoring: status, reset detection, spec drift, census and finalized escrow checks.",
+  "type": "module",
+  "bin": {
+    "flop-observatory": "./dist/cli.js",
+    "flop-observatory-live": "./dist/live-bin.js",
+    "flop-observatory-mcp": "./dist/mcp-bin.js",
+    "flop-observatory-record": "./dist/record-bin.js"
+  },
+  "exports": {
+    "./channel-cost": {
+      "types": "./dist/channel-cost/index.d.ts",
+      "default": "./dist/channel-cost/index.js"
+    },
+    "./scale/block": {
+      "types": "./dist/scale/block.d.ts",
+      "default": "./dist/scale/block.js"
+    },
+    "./recording": {
+      "types": "./dist/recording-reader.d.ts",
+      "default": "./dist/recording-reader.js"
+    },
+    "./shapes/*.json": "./shapes/*.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run build && npm test"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "yaml": "^2.6.0"
+  },
+  "devDependencies": {
+    "@noble/hashes": "2.4.0",
+    "@polkadot-api/metadata-builders": "0.15.2",
+    "@polkadot-api/substrate-bindings": "0.21.2",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

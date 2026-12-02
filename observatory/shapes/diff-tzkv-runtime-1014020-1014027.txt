@@ -1,0 +1,18 @@
+specs: tzkv-runtime 1014020 to tzkv-runtime 1014027
+Aleph: no difference in what the shapes state
+ComputeChannel events: event ChannelFeeProfilePinned added at index 62 (channel_id: H256, profile: u8)
+ComputeChannel events: event ValidatorFeeAccrued added at index 63 (channel_id: H256, source: AccountId32, fee_account: AccountId32, amount: u128)
+FlopSessionKeys: no difference in what the shapes state
+HwCalibration: no difference in what the shapes state
+MinerStaking: no difference in what the shapes state
+ModelRegistry: no difference in what the shapes state
+System.Events value each.event variant ComputeChannel: variant ChannelFeeProfilePinned added at index 62 (channel_id: H256, profile: u8)
+System.Events value each.event variant ComputeChannel: variant ValidatorFeeAccrued added at index 63 (channel_id: H256, source: AccountId32, fee_account: AccountId32, amount: u128)
+System.Events value each.event variant DaRegistry: variant CustodyConfirmed added at index 21 (commitment: H256, provider: AccountId32, index: u32, confirmations: u32)
+System.Events value each.event variant DaRegistry: variant CustodyEnrollmentSet added at index 22 (enabled: bool)
+System.Events value each.event variant HasStation: variant AssetEscrowOpened added at index 23 (escrow_id: H256, asset: EscrowAsset, funder: AccountId32, payee: AccountId32, units: u128, deadline: u32)
+System.Events value each.event variant HasStation: variant AssetEscrowRefunded added at index 25 (escrow_id: H256, asset: EscrowAsset, funder: AccountId32, units: u128)
+System.Events value each.event variant HasStation: variant AssetEscrowReleased added at index 24 (escrow_id: H256, asset: EscrowAsset, payee: AccountId32, units: u128)
+System.Events value each.event variant Validators: variant InferenceFeeAccountingFault added at index 27 (validator: Option<AccountId32>, stage: u8)
+System.Events value each.event variant Validators: variant InferenceFeeAccountingReady added at index 26 ()
+System.Events value each.event variant Validators: variant InferenceFeesClaimed added at index 25 (beneficiary: AccountId32, amount: u128)

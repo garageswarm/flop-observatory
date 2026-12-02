@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        0
+      ],
+      "why": "Read canonical hash at 0."
+    },
+    {
+      "method": "chain_getFinalizedHead",
+      "params": [],
+      "why": "Hold one finalized testnet head for the window."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

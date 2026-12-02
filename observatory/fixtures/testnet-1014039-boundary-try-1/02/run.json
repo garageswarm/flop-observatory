@@ -1,0 +1,15 @@
+{
+  "calls": {
+    "answered": 1,
+    "asked": 1,
+    "failed": 0
+  },
+  "ended_at": "2026-11-26T18:28:17.230Z",
+  "endpoint": "rpc wss://testnet.flop.network",
+  "exit_code": 0,
+  "exit_reason": "every call was made and recorded: 1 answered, 0 failed on the way",
+  "request_list_sha256": "37f014cb359b30fa92e7ca1d823f7e1144eb165eafa6d43a2f50ecc091931198",
+  "schema": "flop-observatory/record-run@0",
+  "source_sha": "f73faaf8f82cf2ba6a35bb315826199cf9e52556",
+  "started_at": "2026-11-26T18:28:15.991Z"
+}

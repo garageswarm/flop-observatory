@@ -1,0 +1,28 @@
+specs: tzkv-runtime 1014031 to flop-testnet 1014035
+Aleph: no difference in what the shapes state
+ComputeChannel: no difference in what the shapes state
+FlopSessionKeys: no difference in what the shapes state
+HwCalibration: no difference in what the shapes state
+MinerStaking: no difference in what the shapes state
+ModelRegistry: no difference in what the shapes state
+System.Events value each.event variant Balances variant Held.reason: variant PaidStorage removed, was at index 108 (_: HoldReason)
+System.Events value each.event variant FlopPoui: variant GnTripwireEnforcementChanged moved from index 3 to index 2
+System.Events value each.event variant FlopPoui: variant GnTripwireRejected moved from index 2 to index 1
+System.Events value each.event variant FlopPoui: variant HardwareKeyRegistered moved from index 4 to index 3
+System.Events value each.event variant FlopPoui: variant MinerBlacklisted moved from index 10 to index 9
+System.Events value each.event variant FlopPoui: variant MinerSlashed moved from index 9 to index 8
+System.Events value each.event variant FlopPoui: variant PouiTeeAttestClaimAccepted moved from index 12 to index 11
+System.Events value each.event variant FlopPoui: variant PouiTeeAttestClaimRejected moved from index 13 to index 12
+System.Events value each.event variant FlopPoui: variant ProofPendingVerification moved from index 5 to index 4
+System.Events value each.event variant FlopPoui: variant ProofRejectedBlacklistedHardware moved from index 11 to index 10
+System.Events value each.event variant FlopPoui: variant SimulatorModeChanged removed, was at index 1 (enabled: bool)
+System.Events value each.event variant FlopPoui: variant ValidatorAttestationReceived moved from index 6 to index 5
+System.Events value each.event variant FlopPoui: variant ValidatorAttestationThresholdUpdated moved from index 7 to index 6
+System.Events value each.event variant FlopPoui: variant VerificationExpired moved from index 8 to index 7
+System.Events value each.event: variant Assets removed, was at index 150 (_: Event)
+System.Events value each.event: variant Campaign removed, was at index 153 (_: Event)
+System.Events value each.event: variant Holder removed, was at index 151 (_: Event)
+System.Events value each.event: variant Ledger removed, was at index 152 (_: Event)
+System.Events value each.event: variant PaidStorage removed, was at index 108 (_: Event)
+System.Events value each.event: variant RetainedBootstrap removed, was at index 154 (_: Event)
+System.Events value each.event: variant RetainedIssuer removed, was at index 155 (_: Event)

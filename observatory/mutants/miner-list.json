@@ -1,0 +1,242 @@
+[
+  {
+    "id": "miner-list-split-more-than-one-taken",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  if (good.length !== 1) throw",
+    "replace": "  if (good.length === 0) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "a two part key is split at exactly one place where the builder gives the key back; more than one refuses"
+  },
+  {
+    "id": "miner-list-one-part-not-rebuilt",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    if (!rebuilds(one)) throw",
+    "replace": "    if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "a key of one part that does not build again from its slice is refused"
+  },
+  {
+    "id": "miner-list-build-again-not-compared",
+    "file": "test/helpers/miner-list.ts",
+    "find": "      return b !== null && same(b, bytes);",
+    "replace": "      return b !== null;",
+    "test": "test/miner-list.test.ts",
+    "why": "a part is taken only when the key built again from it is the listed key, byte for byte"
+  },
+  {
+    "id": "miner-list-whole-at-the-count",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    whole: keys.length < count,",
+    "replace": "    whole: keys.length <= count,",
+    "test": "test/miner-list.test.ts",
+    "why": "a listing that holds exactly the count asked may be cut, so it is not whole"
+  },
+  {
+    "id": "miner-list-twice-listed-kept",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    if (seen.has(key)) throw",
+    "replace": "    if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "a key listed twice is refused"
+  },
+  {
+    "id": "miner-list-prefix-match-inverted",
+    "file": "test/helpers/miner-list.ts",
+    "find": "e.entry) === prefix ? [",
+    "replace": "e.entry) !== prefix ? [",
+    "test": "test/miner-list.test.ts",
+    "why": "the map is the stated entry whose built prefix equals the prefix asked"
+  },
+  {
+    "id": "miner-list-two-stated-prefixes-taken",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  if (found.length !== 1) throw",
+    "replace": "  if (found.length === 0) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "a prefix that two stated entries give is refused, not read as the first"
+  },
+  {
+    "id": "miner-list-plan-map-unchecked",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  if (map.pallet !== l.listing.pallet || map.entry !== l.listing.entry) throw",
+    "replace": "  if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "the prefix asked must be the plan's map's, so a listing is the map its call names"
+  },
+  {
+    "id": "miner-list-prefix-start-unchecked",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    if (bytes.length < prefix.length || !same(bytes.slice(0, prefix.length), prefix)) throw",
+    "replace": "    if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "a key that does not start with the prefix asked is refused as such"
+  },
+  {
+    "id": "miner-list-hiding-hasher-taken",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    if (n === null) throw",
+    "replace": "    if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "an entry with a hasher that hides the key is refused"
+  },
+  {
+    "id": "miner-list-hasher-length-not-own",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  if (out.length < PROBE.length || !same(out.slice(out.length - PROBE.length), PROBE)) return null;",
+    "replace": "",
+    "test": "test/miner-list.test.ts",
+    "why": "a hasher whose output does not end with the key hides it and gives no length"
+  },
+  {
+    "id": "miner-list-hashers-field-unnamed",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    hashers: { file: shape.file, field, value: hashers as Hasher[] },",
+    "replace": "    hashers: { file: shape.file, field: \"hashers\", value: hashers as Hasher[] },",
+    "test": "test/miner-list.test.ts",
+    "why": "each listing names the shape file's field its hashers come from"
+  },
+  {
+    "id": "miner-list-recording-id-other-field",
+    "file": "test/helpers/miner-list.ts",
+    "find": "value: meta.provenance.recording_id },",
+    "replace": "value: meta.provenance.revision },",
+    "test": "test/miner-list.test.ts",
+    "why": "the recording's id comes from the field of meta.json it names"
+  },
+  {
+    "id": "miner-list-block-height-typed",
+    "file": "test/helpers/miner-list.ts",
+    "find": "value: block.height.value },",
+    "replace": "value: 0 },",
+    "test": "test/miner-list.test.ts",
+    "why": "the block's height comes from the run's record at the field named"
+  },
+  {
+    "id": "recorded-batch-values-dropped",
+    "file": "test/helpers/recorded-batch.ts",
+    "find": "value: a.values.get(key) ?? null })",
+    "replace": "value: null })",
+    "test": "test/batch-recording.test.ts",
+    "why": "each entry of a batch is the value its answer gives for the key asked"
+  },
+  {
+    "id": "recorded-batch-parent-hash-is-step",
+    "file": "test/helpers/recorded-batch.ts",
+    "find": "hash: answered(seqOf(parent, \"chain_getBlockHash\"))",
+    "replace": "hash: answered(seqOf(step, \"chain_getBlockHash\"))",
+    "test": "test/batch-recording.test.ts",
+    "why": "a step's parent holds the hash call at the parent's height, not the step's"
+  },
+  {
+    "id": "miner-list-count-not-checked",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    count = listedCount(l.listing.count, `the listing of ${l.listing.pallet}.${l.listing.entry}`);",
+    "replace": "    count = l.listing.count as number;",
+    "test": "test/miner-list.test.ts",
+    "why": "a count asked is taken only through the plan's own check (listedCount), so Infinity, 9.5, a text, 0 or a negative is refused (G1)"
+  },
+  {
+    "id": "miner-list-more-than-asked-taken",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  if (l.answer.length > count) throw",
+    "replace": "  if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "a listing of more keys than its call asked is refused (G2)"
+  },
+  {
+    "id": "miner-list-hasher-name-unchecked",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    if (!(HASHERS as readonly string[]).includes(h)) throw",
+    "replace": "    if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "a hasher name that is no storage hasher is refused in words that name the listing (G3)"
+  },
+  {
+    "id": "miner-list-three-parts-taken",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  if (lengths.length > 2) throw",
+    "replace": "  if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "a key of three parts is refused, not split as two (G5)"
+  },
+  {
+    "id": "miner-list-empty-hashers-taken",
+    "file": "test/helpers/miner-list.ts",
+    "find": "hashers.length === 0 || ",
+    "replace": "",
+    "test": "test/miner-list.test.ts",
+    "why": "an empty hashers list is refused as the shape giving no hashers (G5)"
+  },
+  {
+    "id": "miner-list-shape-sha-unchecked",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  if (sha256(shapeText) !== runtime.reviewed.shapeSha256) throw",
+    "replace": "  if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "the shape's text must have the sha256 of the reviewed line (G5)"
+  },
+  {
+    "id": "miner-list-listing-block-unchecked",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  for (const l of r.listings) if (l.blockHash !== block.hash.value) throw",
+    "replace": "  for (const l of r.listings) if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "each listing is at the block the list names (G5)"
+  },
+  {
+    "id": "miner-list-meta-scenario-unchecked",
+    "file": "test/helpers/miner-list.ts",
+    "find": "  if (`observatory/fixtures/${meta.scenario}` !== BATCH_FIXTURE_PATH) throw",
+    "replace": "  if (false) throw",
+    "test": "test/miner-list.test.ts",
+    "why": "the fixture's meta.json names the fixture's own folder (G5)"
+  },
+  {
+    "id": "recorded-batch-params-unchecked",
+    "file": "test/helpers/recorded-batch.ts",
+    "find": " || JSON.stringify(c.params) !== JSON.stringify(d.call.params)) throw",
+    "replace": ") throw",
+    "test": "test/batch-recording.test.ts",
+    "why": "a call's params must be its derived call's (G5)"
+  },
+  {
+    "id": "recorded-batch-call-count-unchecked",
+    "file": "test/helpers/recorded-batch.ts",
+    "find": "  if (j.calls.length !== derived.length) throw",
+    "replace": "  if (false) throw",
+    "test": "test/batch-recording.test.ts",
+    "why": "the recording holds as many calls as the derived list (G5)"
+  },
+  {
+    "id": "recorded-batch-metadata-hex-unchecked",
+    "file": "test/helpers/recorded-batch.ts",
+    "find": "    if (typeof r !== \"string\" || !/^0x(?:[0-9a-f]{2})*$/.test(r)) throw",
+    "replace": "    if (false) throw",
+    "test": "test/batch-recording.test.ts",
+    "why": "the metadata answer is 0x hex (G5)"
+  },
+  {
+    "id": "recorded-batch-no-answer-taken",
+    "file": "test/helpers/recorded-batch.ts",
+    "find": "    if (!(\"result\" in c.answer)) throw",
+    "replace": "    if (false) throw",
+    "test": "test/batch-recording.test.ts",
+    "why": "a call used has an answer (G5)"
+  },
+  {
+    "id": "recorded-batch-entry-of-two-taken",
+    "file": "test/helpers/recorded-batch.ts",
+    "find": "  if (found.length !== 1) throw",
+    "replace": "  if (found.length === 0) throw",
+    "test": "test/batch-recording.test.ts",
+    "why": "entryOf takes exactly one entry; two are refused (G5)"
+  },
+  {
+    "id": "r48-miner-list-schema-of-today",
+    "file": "test/helpers/miner-list.ts",
+    "find": "    shape: { file: shape.file, schema: shapeOfItsDay(LISTED_FILE) },",
+    "replace": "    shape: { file: shape.file, schema: JSON.parse(shapeText).schema },",
+    "test": "test/miner-list.test.ts",
+    "why": "the miner list names the shape of its day, not the schema of the file read today"
+  }
+]

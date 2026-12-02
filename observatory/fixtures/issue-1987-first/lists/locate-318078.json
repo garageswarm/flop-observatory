@@ -1,0 +1,19 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        318078
+      ],
+      "why": "Read the canonical block hash."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        318077
+      ],
+      "why": "Read the canonical block hash."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

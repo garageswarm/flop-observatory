@@ -1,0 +1,274 @@
+[
+  {
+    "id": "b115-drop-row",
+    "file": "src/scale/shape.ts",
+    "find": "  Object.freeze({\n    specName: \"flop-testnet\",\n    specVersion: 1014040,\n    genesisHash: \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    metadataSha256: \"0014d425eaca101953eb9d7961bdcc2c2fb6105cff63dedf8a7b27966b43d9d4\",\n    metadataBytes: 483008,\n    shapeFile: \"shapes/flop-testnet-1014040.json\",\n    shapeSha256: \"40bd7ea5c03f35758ad922b4e889e2f438a0c94ef3574466ec9c393d814db36e\",\n  }),\n",
+    "replace": "",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "with the row dropped no line names flop-testnet 1014040, and block 304224 and every block of the window is refused"
+  },
+  {
+    "id": "b115-other-version",
+    "file": "src/scale/shape.ts",
+    "find": "    specName: \"flop-testnet\",\n    specVersion: 1014040,",
+    "replace": "    specName: \"flop-testnet\",\n    specVersion: 1014041,",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the line names the spec the version at P answers and each block's own record names, 1014040, no other"
+  },
+  {
+    "id": "b115-foreign-name",
+    "file": "src/scale/shape.ts",
+    "find": "    specName: \"flop-testnet\",\n    specVersion: 1014040,",
+    "replace": "    specName: \"tzkv-runtime\",\n    specVersion: 1014040,",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the line is found by testnet's spec name; devnet's name at the same version selects no block of the window"
+  },
+  {
+    "id": "b115-foreign-genesis",
+    "file": "src/scale/shape.ts",
+    "find": "    specVersion: 1014040,\n    genesisHash: \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",",
+    "replace": "    specVersion: 1014040,\n    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the line is reviewed for the genesis anchor 0 of the window answered, never devnet's of the same spec number"
+  },
+  {
+    "id": "b115-metadata-digest",
+    "file": "src/scale/shape.ts",
+    "find": "metadataSha256: \"0014d425eaca",
+    "replace": "metadataSha256: \"0014d425eacb",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the line names P's metadata, meta-304224 seq 0, by its sha256; another digest refuses 304224"
+  },
+  {
+    "id": "b115-metadata-length",
+    "file": "src/scale/shape.ts",
+    "find": "metadataBytes: 483008,",
+    "replace": "metadataBytes: 483009,",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the line names P's metadata by its length beside its sha256"
+  },
+  {
+    "id": "b115-shape-digest",
+    "file": "src/scale/shape.ts",
+    "find": "shapeFile: \"shapes/flop-testnet-1014040.json\",\n    shapeSha256: \"",
+    "replace": "shapeFile: \"shapes/flop-testnet-1014040.json\",\n    shapeSha256: \"0",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the line names the shape file the writer wrote from P's metadata by its sha256; another digest refuses 304224"
+  },
+  {
+    "id": "b115-reuse-1014039-shape-file",
+    "file": "src/scale/shape.ts",
+    "find": "    shapeFile: \"shapes/flop-testnet-1014040.json\",",
+    "replace": "    shapeFile: \"shapes/flop-testnet-1014039.json\",",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the line's shape file is its own, named from its spec; the 1014039 shape refuses the permission byte 6"
+  },
+  {
+    "id": "b115-accept-spec-alone",
+    "file": "src/scale/shape.ts",
+    "find": "const matches = ofSpec.filter(r => r.genesisHash === genesisHash);",
+    "replace": "const matches = ofSpec;",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "a line is found by spec name, version and genesis together: H's own record on devnet's genesis is refused, naming both"
+  },
+  {
+    "id": "b115-price-broadened",
+    "file": "src/scale/shape.ts",
+    "find": "name === \"tzkv-runtime\" && version === 1014038;",
+    "replace": "(name === \"tzkv-runtime\" && version === 1014038) || (name === \"flop-testnet\" && version === 1014040);",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "ModelRegistry.MarketStates is stated for devnet's 1014038 alone; testnet 1014040 states no market price"
+  },
+  {
+    "id": "b115-cap-enum-at-5",
+    "file": "src/scale/decode.ts",
+    "find": "const v = def.variants.find((x) => x.index === index);",
+    "replace": "const v = def.variants.find((x) => x.index === index && index <= 5);",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the proxy permission of 1014040 holds 7 variants; ValidatorActivation at 6 is read, not refused"
+  },
+  {
+    "id": "b115-map-6-to-any",
+    "file": "src/scale/decode.ts",
+    "find": "const v = def.variants.find((x) => x.index === index);",
+    "replace": "const v = def.variants.find((x) => x.index === (index === 6 ? 0 : index));",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "byte 6 is ValidatorActivation under 1014040 and refused under 1014039, never read as Any"
+  },
+  {
+    "id": "b115-skip-unknown-variant",
+    "file": "src/scale/decode.ts",
+    "find": "if (v === undefined) throw new ScaleError(`${label()} at byte ${at}: ${index} is not the index of one of its variants`);",
+    "replace": "if (v === undefined) return { variant: \"Unknown\", fields: null };",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "a permission of 7, an event index Proxy does not have and byte 6 under 1014039 are each refused at their byte, never passed over"
+  },
+  {
+    "id": "b115-ignore-suffix",
+    "file": "src/scale/decode.ts",
+    "find": "  d.r.end(labelOf(md, id));\n",
+    "replace": "",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "System.Events is read to its last byte: a vector with a byte after its end is refused"
+  },
+  {
+    "id": "b115-window-reuse-1014039-shape",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "shapeText: from.shapeText(line.shapeFile)",
+    "replace": "shapeText: from.shapeText(\"shapes/flop-testnet-1014039.json\")",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "each block of the window is pinned with the shape of the line its own record names, never 1014039's"
+  },
+  {
+    "id": "b115-latest-shape-for-history",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "shapeText: from.shapeText(line.shapeFile)",
+    "replace": "shapeText: from.shapeText(\"shapes/flop-testnet-1014040.json\")",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the 1014039 boundary blocks 144105 and 144106 still decode under their own line's shape, not the latest"
+  },
+  {
+    "id": "b115-window-drop-pending",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "    else out.pending.push(o);\n",
+    "replace": "",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "a block whose events read failed is listed pending, never dropped from the account"
+  },
+  {
+    "id": "b115-window-complete-from-headers",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "out.complete = out.pending.length === 0 && out.refused.length === 0 && out.decoded.length === w.size;",
+    "replace": "out.complete = w.blocks.filter((b) => b.header !== undefined).length === w.size;",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the window is complete only when every block was decoded, never because every header was read"
+  },
+  {
+    "id": "b115-window-missing-as-zero",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "  if (b.events === undefined) return { ...at, outcome: \"pending\", why: `System.Events at ${b.n} was not read` };\n",
+    "replace": "  if (b.events === undefined) b = { ...b, events: Uint8Array.of(0) };\n",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "a missing events read is unknown, never a vector of no events"
+  },
+  {
+    "id": "b115-window-null-as-zero",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "  if (b.events === null) return {",
+    "replace": "  if (b.events === null) b = { ...b, events: Uint8Array.of(0) };\n  if (b.events === null) return {",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "an events answer of no value is unknown, never read as no events"
+  },
+  {
+    "id": "b115-window-post-state",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "asked(\"executing\", meta, 0, \"state_getMetadata\", [P])",
+    "replace": "(callsOf(meta).at(0) as RecordedCall)",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the first block's executing metadata is the one asked at its parent P: the metadata read at H, the post-state, is refused at its join"
+  },
+  {
+    "id": "b115-window-version-at-block",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "asked(\"scan\", run, seq + 3, \"state_getRuntimeVersion\", [parent])",
+    "replace": "(callsOf(run).at(seq + 3) as RecordedCall)",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "a block's runtime version is the one answered at its parent; a version asked at the block is refused"
+  },
+  {
+    "id": "b115-window-skip-link",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "        if (headerHash(header) !== hash) fail(\"link\"",
+    "replace": "        if (false && headerHash(header) !== hash) fail(\"link\"",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "each header read in the window hashes to its block's canonical hash"
+  },
+  {
+    "id": "b115-window-skip-head-note",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "  if (held.hash !== head) fail(",
+    "replace": "  if (false && held.hash !== head) fail(",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "held.json's head is anchor 1's finalized head, or the window is refused"
+  },
+  {
+    "id": "b115-window-skip-genesis-notes",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "    if (v !== genesis) fail(\"genesis\"",
+    "replace": "    if (false && v !== genesis) fail(\"genesis\"",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the notes' genesis is anchor 0's answer: devnet's genesis in the anchor is refused"
+  },
+  {
+    "id": "b115-window-unpaired-lists",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "    if (list === undefined) throw new Error(`${WINDOW_RECORDING}/${at} has no request list`);\n    return list;",
+    "replace": "    if (list === undefined) throw new Error(`${WINDOW_RECORDING}/${at} has no request list`);\n    return undefined as unknown as string;",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "each run of the window is judged with its own request list: swapped lists are refused though each run's sums hold"
+  },
+  {
+    "id": "rv40-skip-scan-end",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "if (n !== (height as number) + 1) fail(\"scan\"",
+    "replace": "if (false) fail(\"scan\"",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the scan runs read every block up to F: a window without its last scan run is refused at the scan join, never joined as a shorter window"
+  },
+  {
+    "id": "rv40-skip-scan-start",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "if (kindOf(run).height !== n) fail(\"scan\"",
+    "replace": "if (false) fail(\"scan\"",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "each scan run starts at the height after the run before: a window without a scan run between two others is refused where the next one starts"
+  },
+  {
+    "id": "rv40-skip-canonical-end",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "if (next !== (height as number) + 1) fail(\"canonical\"",
+    "replace": "if (false) fail(\"canonical\"",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the hashes runs reach F's height: a window without its last hashes run is refused where the hashes end"
+  },
+  {
+    "id": "rv40-skip-canonical-head",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "if (canonical.get(height as number) !== head) fail(\"canonical\"",
+    "replace": "if (false) fail(\"canonical\"",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "the canonical hash at F's height is F, anchor 1's finalized head: another hash there is refused at the canonical join"
+  },
+  {
+    "id": "rv40-missing-metadata-refused",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "outcome: \"pending\", why: `the recording holds no metadata",
+    "replace": "outcome: \"refused\", refused: `the recording holds no metadata",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "a block whose line's metadata the recording does not hold is pending, unknown, never a refusal of its events"
+  },
+  {
+    "id": "rv40-refuse-validator-activation-only",
+    "file": "src/scale/decode.ts",
+    "find": "const v = def.variants.find((x) => x.index === index);",
+    "replace": "const v = def.variants.find((x) => x.index === index && x.name !== \"ValidatorActivation\");",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "a mutant that touches the new variant alone, unlike b115-cap-enum-at-5 and b115-map-6-to-any, which change every enum: the author's made vector must still kill it"
+  },
+  {
+    "id": "r40-skip-endpoint",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "if (t.run.endpoint !== window.endpoint) fail(\"notes\"",
+    "replace": "if (false) fail(\"notes\"",
+    "test": "test/review-1014040-defects.test.ts",
+    "why": "R40-1: the endpoint window.json names is the one every judged run was asked of, refused at the notes join when it differs"
+  },
+  {
+    "id": "r40-null-record-not-read",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "why: `the node answered no value for System.LastRuntimeUpgrade at ${b.n}",
+    "replace": "why: `System.LastRuntimeUpgrade at ${b.n} was not read",
+    "test": "test/runtime-testnet-1014040.test.ts",
+    "why": "R40-6: a record the node read and answered with no value is said in its own words, not as a read that failed"
+  }
+]

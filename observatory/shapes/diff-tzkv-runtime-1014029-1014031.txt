@@ -1,0 +1,13 @@
+specs: tzkv-runtime 1014029 to tzkv-runtime 1014031
+Aleph: no difference in what the shapes state
+ComputeChannel: no difference in what the shapes state
+FlopSessionKeys: no difference in what the shapes state
+HwCalibration: no difference in what the shapes state
+MinerStaking: no difference in what the shapes state
+ModelRegistry: no difference in what the shapes state
+System.Events value each.event: variant Assets added at index 150 (_: Event)
+System.Events value each.event: variant Campaign added at index 153 (_: Event)
+System.Events value each.event: variant Holder added at index 151 (_: Event)
+System.Events value each.event: variant Ledger added at index 152 (_: Event)
+System.Events value each.event: variant RetainedBootstrap added at index 154 (_: Event)
+System.Events value each.event: variant RetainedIssuer added at index 155 (_: Event)

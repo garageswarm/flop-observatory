@@ -1,0 +1,21 @@
+{
+  "calls": [
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x130ba67ef498736437f36679a246a7547759ccc18de172078306ca5973251a7b53fb5c29c9f984502c5e538c680d76e3b9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba",
+        "0xe4d8ecaf9b66593a944026a5de53ce25ac824d049ff2c41c50524741c88f7e86"
+      ],
+      "why": "Read ComputeChannel.Channels before block 456258 extrinsic 5 for channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x130ba67ef498736437f36679a246a7547759ccc18de172078306ca5973251a7b53fb5c29c9f984502c5e538c680d76e3b9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba",
+        "0xd79651942198bfeb8359517df918caa50ca9b6d89c676982accfd631d4048107"
+      ],
+      "why": "Read ComputeChannel.Channels after block 456258 extrinsic 5 for channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

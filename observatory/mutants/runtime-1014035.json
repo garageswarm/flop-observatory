@@ -1,0 +1,18 @@
+[
+  {
+    "id": "r54-line-1014035-another-genesis",
+    "file": "src/scale/shape.ts",
+    "find": "    specVersion: 1014035,\n    genesisHash: \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",",
+    "replace": "    specVersion: 1014035,\n    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",",
+    "test": "test/genesis-pin.test.ts",
+    "why": "the line of flop-testnet 1014035 is reviewed for testnet's genesis, the answer of p1 to chain_getBlockHash [0], never devnet's: a devnet head is refused by it"
+  },
+  {
+    "id": "r54-line-1014035-another-metadata",
+    "file": "src/scale/shape.ts",
+    "find": "    metadataSha256: \"6f6edec085d80a4a886a89012990caa7c5b8a7f487dd51e494ea4ef7c32bd1c0\",",
+    "replace": "    metadataSha256: \"5b697251a95483551e83338ec35a02555dcc438f4ba5eaf64e03ef46cbe9b390\",",
+    "test": "test/runtime-1014035.test.ts",
+    "why": "the line of flop-testnet 1014035 names the metadata of p3 by its sha256, not 1014031's"
+  }
+]

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "rbr-hash-rule-dropped",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (b.hash.result !== b.batch.blockHash) return null;\n",
+    "replace": "",
+    "test": "test/batch-results.test.ts",
+    "why": "a block is read only at the hash the node answered for its height"
+  },
+  {
+    "id": "rbr-empty-as-absent",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "list.length === 0 ? \"empty\" : list",
+    "replace": "list.length === 0 ? \"absent\" : list",
+    "test": "test/batch-results.test.ts",
+    "why": "a stored empty list is empty, never absent"
+  },
+  {
+    "id": "rbr-rotation-absent-as-null",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (!r.stored) return { absent: true };\n  return { timestamps",
+    "replace": "  return { timestamps",
+    "test": "test/batch-results.test.ts",
+    "why": "RotationHistory not stored is absent"
+  },
+  {
+    "id": "rbr-consumers-from-sufficients",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "consumers: text(v.consumers)",
+    "replace": "consumers: text(v.sufficients)",
+    "test": "test/review-brec-holds.test.ts",
+    "why": "each account field from its own place; consumers and sufficients are 0 at every block of the tape; left alive by test/batch-results.test.ts"
+  },
+  {
+    "id": "rbr-reserved-from-frozen",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "reserved: text(data.reserved)",
+    "replace": "reserved: text(data.frozen)",
+    "test": "test/review-brec-holds.test.ts",
+    "why": "reserved and frozen are 0 at every block of the tape; left alive by test/batch-results.test.ts"
+  },
+  {
+    "id": "rbr-flags-from-free",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "flags: text(data.flags) };",
+    "replace": "flags: text(data.free) };",
+    "test": "test/batch-results.test.ts",
+    "why": "flags is its own field"
+  },
+  {
+    "id": "rbr-index-twice-allowed",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "return at.length === 1 ? (at[0] as number) : null;",
+    "replace": "return at.length >= 1 ? (at[0] as number) : null;",
+    "test": "test/batch-results.test.ts",
+    "why": "the run extrinsic is found exactly once"
+  },
+  {
+    "id": "rbr-header-height-dropped",
+    "file": "test/helpers/batch-fill.ts",
+    "find": " || Number.parseInt(header.number.slice(2), 16) !== height) return null;",
+    "replace": ") return null;",
+    "test": "test/batch-results.test.ts",
+    "why": "the body is at the height asked"
+  },
+  {
+    "id": "rbr-raw-null-as-empty",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "raw[key] = a === null ? null : hex(a);",
+    "replace": "raw[key] = a === null ? \"0x\" : hex(a);",
+    "test": "test/batch-results.test.ts",
+    "why": "a key the node holds nothing for is null in raw_reads"
+  },
+  {
+    "id": "rbr-reason-dropped",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "    if (o.why !== null) notDecoded[field] = { entry: `${r.pallet}.${r.entry}`, why: o.why };\n",
+    "replace": "",
+    "test": "test/batch-results.test.ts",
+    "why": "a read that does not decode carries its refusal"
+  },
+  {
+    "id": "rbr-unknown-runtime-read",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (pin === null) return unknownReads();\n  const notDecoded",
+    "replace": "  if (pin === null) return { ...unknownReads(), raw_reads: {} };\n  const notDecoded",
+    "test": "test/batch-results.test.ts",
+    "why": "a runtime no reviewed line names leaves every read unknown"
+  },
+  {
+    "id": "rbr-count-absent-as-zero",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "export const sessionCountText = (r: ReadOutcome): string | null => (otherForm(r, SESSION_COUNT_FORM) ? null : sessionNonceText(r));",
+    "replace": "export const sessionCountText = (r: ReadOutcome): string | null => (otherForm(r, SESSION_COUNT_FORM) ? null : !r.decoded ? null : r.stored ? sessionNonceText(r) : \"0\");",
+    "test": "test/batch-results.test.ts",
+    "why": "SessionCount not stored is absent, never 0"
+  },
+  {
+    "id": "rbr-delegate-other-form-empty",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (!r.decoded || otherForm(r, DELEGATE_SESSIONS_FORM)) return null;",
+    "replace": "  if (!r.decoded) return null;\n  if (otherForm(r, DELEGATE_SESSIONS_FORM)) return \"empty\";",
+    "test": "test/review-brec-holds.test.ts",
+    "why": "a delegate list decoded as no list is unknown, never empty; left alive by test/batch-results.test.ts"
+  },
+  {
+    "id": "rbr-rotation-last-only",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "return { timestamps: (r.value as Rec).timestamps as Value[] };",
+    "replace": "return { timestamps: ((r.value as Rec).timestamps as Value[]).slice(-1) };",
+    "test": "test/batch-results.test.ts",
+    "why": "the whole list as the door gives it"
+  },
+  {
+    "id": "rbr-run-nonce-from-plan",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "nonce: String((s.signed_check as Rec).nonce)",
+    "replace": "nonce: String(Number((s.signed_check as Rec).nonce) + 1)",
+    "test": "test/batch-results.test.ts",
+    "why": "the nonce the lab signed at"
+  },
+  {
+    "id": "rbr-lru-pin-any",
+    "file": "test/helpers/block-fill.ts",
+    "find": "  const rt = runtimeOfBlock(lastRuntimeUpgrade, genesisHash);\n  if (!rt.found) return null;\n  return {",
+    "replace": "  const rt = runtimeOfBlock(lastRuntimeUpgrade, genesisHash);\n  if (!rt.found) return pinOfRuntime(Uint8Array.from([0x12, 0xe4, 0x3d, 0x00, 0x30, 0x74, 0x7a, 0x6b, 0x76, 0x2d, 0x72, 0x75, 0x6e, 0x74, 0x69, 0x6d, 0x65]), metadata, genesisHash);\n  return {",
+    "test": "test/batch-results.test.ts",
+    "why": "a runtime no reviewed line names is refused, never read at a reviewed one"
+  },
+  {
+    "id": "rbr-fee-two-allowed",
+    "file": "test/helpers/block-fill.ts",
+    "find": "const fee = fees.length === 1 ? (fees[0]?.fields as Rec).actual_fee : null;",
+    "replace": "const fee = fees.length >= 1 ? (fees[0]?.fields as Rec).actual_fee : null;",
+    "test": "test/review-brec-holds.test.ts",
+    "why": "one TransactionFeePaid, never the first of two; left alive by test/batch-results.test.ts"
+  },
+  {
+    "id": "rbr-parent-batch-events-needed",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  const pin = lru instanceof Uint8Array ? pinOfRuntime(lru, metadata, genesisHash) : null;",
+    "replace": "  const pin = lru instanceof Uint8Array && b.batch.reads.some((r) => r.entry === \"Events\") ? pinOfRuntime(lru, metadata, genesisHash) : null;",
+    "test": "test/batch-results.test.ts",
+    "why": "a parent batch with no Events is pinned the same way"
+  }
+]

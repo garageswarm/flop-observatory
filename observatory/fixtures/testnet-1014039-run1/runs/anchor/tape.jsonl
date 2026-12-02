@@ -1,0 +1,5 @@
+{"schema":"flop-observatory/tape@0"}
+{"answer":{"result":"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800"},"request":{"kind":"rpc","method":"chain_getBlockHash","params":[0]},"seq":0}
+{"answer":{"result":"0x783a3065b7ed66ae45f820fdeaeed23888ce0ad5233cc14875763471b98d275e"},"request":{"kind":"rpc","method":"chain_getFinalizedHead","params":[]},"seq":1}
+{"answer":{"result":"FLOP Testnet"},"request":{"kind":"rpc","method":"system_chain","params":[]},"seq":2}
+{"answer":{"result":{"ss58Format":42,"tokenDecimals":18,"tokenSymbol":"FLOP"}},"request":{"kind":"rpc","method":"system_properties","params":[]},"seq":3}

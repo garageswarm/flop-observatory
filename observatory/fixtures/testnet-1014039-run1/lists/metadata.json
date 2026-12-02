@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "state_getMetadata",
+      "params": [
+        "0x783a3065b7ed66ae45f820fdeaeed23888ce0ad5233cc14875763471b98d275e"
+      ],
+      "why": "Record the full SCALE metadata at this exact block."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

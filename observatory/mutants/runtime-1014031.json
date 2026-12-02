@@ -1,0 +1,402 @@
+[
+  {
+    "id": "r46-answer-twice-taken",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "    if (first !== undefined && other !== undefined) throw",
+    "replace": "    if (first !== undefined && other !== undefined && false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "two answers to one call that differ are refused, never one of them taken"
+  },
+  {
+    "id": "r46-answer-by-method-only",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "  const asked = (method: string, params: readonly unknown[]) => `${method} ${canonicalJson(params)}`;",
+    "replace": "  const asked = (method: string, _params: readonly unknown[]) => method;",
+    "test": "test/recorded-facts.test.ts",
+    "why": "an answer is found by its method and its params, so a version at one block is not the version at another"
+  },
+  {
+    "id": "r46-no-genesis-taken",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "  if (genesis === undefined) throw",
+    "replace": "  if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a recording that answered no chain_getBlockHash [0] names no chain, and says so"
+  },
+  {
+    "id": "r46-genesis-not-text-taken",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "  if (typeof genesis !== \"string\") throw",
+    "replace": "  if (genesis === null) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a genesis that is no text is refused, whatever it is"
+  },
+  {
+    "id": "r46-metadata-not-bytes-read",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "    if (typeof c.result !== \"string\") throw new Error(`${recording} answers metadata that is not bytes at ${where(c)}`);\n",
+    "replace": "",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a metadata answer that is not text is refused, naming its tape and seq"
+  },
+  {
+    "id": "r46-failed-call-answered",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "calls.flatMap((c, seq) => (\"result\" in c.answer ?",
+    "replace": "calls.flatMap((c, seq) => (true ?",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a failed call is unknown: no fact comes from it"
+  },
+  {
+    "id": "r46-metadata-by-place",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "    metadataBySha: (sha) => metadataOf(sha)?.bytes,",
+    "replace": "    metadataBySha: (sha) => [...metadata.values()][0]?.[0]?.bytes,",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a metadata is found by its sha256, never by its place: the third recording's first is 1014014's"
+  },
+  {
+    "id": "r46-metadata-place-other-param",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "at: c.params.at(0), bytes, key:",
+    "replace": "at: c.params.at(1), bytes, key:",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the place of a metadata names the block hash it was asked at"
+  },
+  {
+    "id": "r46-record-not-held",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (sha256(record) !== manifest.recordSha256) throw",
+    "replace": "  if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "the record the hold reads is the one the manifest names by sha256"
+  },
+  {
+    "id": "r46-stray-folder-read",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  for (const f of folders) if (!named.has(f)) throw",
+    "replace": "  for (const f of folders) if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a folder that is no call of the manifest is refused, never left unread"
+  },
+  {
+    "id": "r46-manifest-name-any",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "!/^[0-9]{2}-[a-z-]+$/.test(c.n) || ",
+    "replace": "",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a call's name is its folder's: two digits and a word, never a path"
+  },
+  {
+    "id": "r46-manifest-record-any",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (typeof recordSha256 !== \"string\") throw",
+    "replace": "  if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a manifest that names no record by sha256 holds nothing to hold call 04 to"
+  },
+  {
+    "id": "r46-list-refusal-taken",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (typeof list === \"string\") throw new Error(`${folder}${c.file}: ${list}`);",
+    "replace": "  if (typeof list === \"string\") throw new Error(`${folder}${c.file} has sha256 ${list}`);",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a list readRequests refuses is refused with its words"
+  },
+  {
+    "id": "r46-list-sha-unchecked",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (list.sha256 !== c.sha256) throw",
+    "replace": "  if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "each call's list is the one the manifest names by sha256"
+  },
+  {
+    "id": "r46-list-two-calls",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  const one = list.calls.length === 1 ? list.calls[0] : undefined;",
+    "replace": "  const one = list.calls[0];",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a call's list asks one call, the manifest's"
+  },
+  {
+    "id": "r46-list-call-unchecked",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (one === undefined || canonicalJson([one.method, one.params]) !== canonicalJson([c.method, c.params])) {",
+    "replace": "  if (one === undefined || one.method !== c.method) {",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a call's list asks the manifest's method with the manifest's params"
+  },
+  {
+    "id": "r46-stray-entry-read",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "    if (t === null) throw",
+    "replace": "    if (t === null) continue;\n    if (t === null) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a call's folder holds its list, its tries and their notices, and nothing else"
+  },
+  {
+    "id": "r46-tries-gap",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (tries.size !== last) throw",
+    "replace": "  if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "the tries are try-1 up, with none missing"
+  },
+  {
+    "id": "r46-no-try",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (tries.size === 0) throw",
+    "replace": "  if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a call's folder with its list alone holds no try, and is refused"
+  },
+  {
+    "id": "r46-try-after-answer",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "    if (answer !== null) throw",
+    "replace": "    if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a try after one that answered is refused: the owner's page stops at the first answer"
+  },
+  {
+    "id": "r46-try-unjudged",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "    if (!j.usable) throw",
+    "replace": "    if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "each try is judged with its list by judgeRecording before its answer is read"
+  },
+  {
+    "id": "r46-head-not-held",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (got !== hash) throw",
+    "replace": "  if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "call 04 holds inside the reader: the height of line 6 answers the hash of line 5"
+  },
+  {
+    "id": "r46-head-hash-line",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "const HEAD_HASH_LINE = 5;",
+    "replace": "const HEAD_HASH_LINE = 4;",
+    "test": "test/recorded-facts.test.ts",
+    "why": "the finalized head's hash is line 5 of the committed record"
+  },
+  {
+    "id": "r46-head-height-line",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "const HEAD_HEIGHT_LINE = 6;",
+    "replace": "const HEAD_HEIGHT_LINE = 7;",
+    "test": "test/recorded-facts.test.ts",
+    "why": "the finalized head's height is line 6 of the committed record"
+  },
+  {
+    "id": "r46-not-run-dropped",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "notRun: calls.filter((c) => c.tries === 0)",
+    "replace": "notRun: calls.filter((c) => c.tries < 0)",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "a call of the manifest with no folder is listed as not run"
+  },
+  {
+    "id": "r46-set-not-looked-in",
+    "file": "test/helpers/recorded-upgrade.ts",
+    "find": "  { name: SET_RECORDING, facts: () => recordedSet().facts },\n",
+    "replace": "",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the metadata of 1014031 is found in the set of 2026-11-20"
+  },
+  {
+    "id": "r46-line-1014031-another-metadata",
+    "file": "src/scale/shape.ts",
+    "find": "    metadataSha256: \"5b697251a95483551e83338ec35a02555dcc438f4ba5eaf64e03ef46cbe9b390\",",
+    "replace": "    metadataSha256: \"9de970ed8aeb8c99582ffb559581d642024303c64aa7bef3955d465b0d35d13b\",",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the 1014031 line names the metadata of call 00, by the notice's sha256"
+  },
+  {
+    "id": "r46-line-1014031-bytes-off-by-one",
+    "file": "src/scale/shape.ts",
+    "find": "    metadataBytes: 511921,",
+    "replace": "    metadataBytes: 511920,",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the 1014031 line names the metadata's length as call 00 and its notice give it"
+  },
+  {
+    "id": "r46-line-1014031-another-genesis",
+    "file": "src/scale/shape.ts",
+    "find": "    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",\n    metadataSha256: \"5b697251a95483551e83338ec35a02555dcc438f4ba5eaf64e03ef46cbe9b390\",",
+    "replace": "    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d630\",\n    metadataSha256: \"5b697251a95483551e83338ec35a02555dcc438f4ba5eaf64e03ef46cbe9b390\",",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the 1014031 line names the genesis of call 02"
+  },
+  {
+    "id": "r46-line-1014031-another-shape",
+    "file": "src/scale/shape.ts",
+    "find": "    shapeSha256: \"de2e8b641a567c8bbc4a96b222ea7e0d03d7d214d7da997a001cfb7f584380ba\",",
+    "replace": "    shapeSha256: \"11203cea268625b03b627a2851e389498ab6e1f347b11235ecaeb92976ffe587\",",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the 1014031 line names its own shape file by sha256, not the 1014029 one"
+  },
+  {
+    "id": "r46-line-1014031-another-spec",
+    "file": "src/scale/shape.ts",
+    "find": "    specVersion: 1014031,",
+    "replace": "    specVersion: 1014030,",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the line names the spec call 01 names at the head's hash"
+  },
+  {
+    "id": "r46-line-1014031-another-file",
+    "file": "src/scale/shape.ts",
+    "find": "    shapeFile: \"shapes/tzkv-runtime-1014031.json\",",
+    "replace": "    shapeFile: \"shapes/tzkv-runtime-1014029.json\",",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the line names the shape file of its own spec"
+  },
+  {
+    "id": "r46-diff-index-moved",
+    "file": "shapes/diff-tzkv-runtime-1014029-1014031.txt",
+    "find": "variant RetainedIssuer added at index 155",
+    "replace": "variant RetainedIssuer added at index 156",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the committed diff of 1014029 to 1014031 is a fresh run of shape-diff byte for byte"
+  },
+  {
+    "id": "r46-diff-difference-dropped",
+    "file": "shapes/diff-tzkv-runtime-1014029-1014031.txt",
+    "find": "ComputeChannel: no difference in what the shapes state\n",
+    "replace": "",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the diff says ComputeChannel has no difference, as a fresh run does"
+  },
+  {
+    "id": "r46-shape-1014031-edited",
+    "file": "shapes/tzkv-runtime-1014031.json",
+    "find": "  \"spec_version\": 1014031,",
+    "replace": "  \"spec_version\": 1014029,",
+    "test": "scripts/cli-checks.mjs",
+    "why": "the writer's compare, run by the check for each of the five lines, says a committed shape file that is not the derived one"
+  },
+  {
+    "id": "r46-rules-height-off",
+    "file": "RULES.md",
+    "find": "4177247, at a distance after",
+    "replace": "4177246, at a distance after",
+    "test": "test/rules-exception.test.ts",
+    "why": "each height section 10 gives is on the line of the record it names"
+  },
+  {
+    "id": "r46-readme-variants-off",
+    "file": "README.md",
+    "find": "(150 to 155)",
+    "replace": "(150 to 156)",
+    "test": "test/runtime-1014031.test.ts",
+    "why": "the README names the outer variants the diff adds, by their indexes"
+  },
+  {
+    "id": "q23t2-head-hash-unanchored",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "chain_getFinalizedHead: (0x[0-9a-f]{64})$/.exec(",
+    "replace": "chain_getFinalizedHead: (0x[0-9a-f]{64})/.exec(",
+    "test": "test/recorded-facts.test.ts",
+    "why": "line 5 of the committed record is read whole: a hash with a digit or words after it states no head hash, so call 04 is held to a hash and not to its first 64 characters"
+  },
+  {
+    "id": "q23t2-head-height-unanchored",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "\\(chain_getHeader\\): ([1-9][0-9]*)$/.exec(",
+    "replace": "\\(chain_getHeader\\): ([1-9][0-9]*)/.exec(",
+    "test": "test/recorded-facts.test.ts",
+    "why": "line 6 of the committed record is read whole: a height with words after it states no height"
+  },
+  {
+    "id": "q23t2-metadata-conflict-unchecked",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "    for (const m of found) answersTo(m.key);\n",
+    "replace": "",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a metadata found by its sha256 or its place is refused when a call that answered it answered twice, differently (R1)"
+  },
+  {
+    "id": "q23t2-upgrade-record-conflict-unchecked",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "      for (const r of reads) answersTo(asked(r.method, r.params));\n",
+    "replace": "",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a LastRuntimeUpgrade found by its bytes is refused when the call that read it answered twice, differently (R1)"
+  },
+  {
+    "id": "q23t2-notice-not-held",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "    holdNotice(`${at}-notice.txt`, files[`${at}-notice.txt`], j.run);\n",
+    "replace": "",
+    "test": "test/recorded-facts.test.ts",
+    "why": "every try that ran is held to its notice (R2)"
+  },
+  {
+    "id": "q23t2-notice-missing-allowed",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "if (text === undefined) throw new Error(`${name} is missing: every try that ran has its notice`);",
+    "replace": "if (text === undefined) return;",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a try with no notice is refused (R2)"
+  },
+  {
+    "id": "q23t2-notice-head-unchecked",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "if (text.startsWith(NOTICE_HEAD) && text.indexOf(\"\\n\") === text.length - 1) said",
+    "replace": "if (text.indexOf(\"\\n\") === text.length - 1) said",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a notice that does not begin as the recorder's does is refused (R2)"
+  },
+  {
+    "id": "q23t2-notice-one-line-unchecked",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "if (text.startsWith(NOTICE_HEAD) && text.indexOf(\"\\n\") === text.length - 1) said",
+    "replace": "if (text.startsWith(NOTICE_HEAD)) said",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a notice is one line with its line break at the end, and nothing after it (R2)"
+  },
+  {
+    "id": "q23t2-notice-asked-unchecked",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "if (n.asked !== held[0] || n.answered !== held[1]",
+    "replace": "if (n.answered !== held[1]",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a notice's count of calls asked is its run.json's (R2)"
+  },
+  {
+    "id": "q23t2-notice-answered-unchecked",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "|| n.answered !== held[1] ||",
+    "replace": "||",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a notice's count of calls answered is its run.json's (R2)"
+  },
+  {
+    "id": "q23t2-notice-failed-unchecked",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": " || n.failed !== held[2]) {",
+    "replace": ") {",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a notice's count of calls failed is its run.json's (R2)"
+  },
+  {
+    "id": "q23t2-notice-list-sha-unchecked",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "  if (n.request_list_sha256 !== run.request_list_sha256) throw",
+    "replace": "  if (false) throw",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a notice names its run.json's request list, so another call's notice is refused (R2)"
+  },
+  {
+    "id": "q23t2-manifest-twice-read",
+    "file": "test/helpers/recorded-facts.ts",
+    "find": "    if (named.has(c.n)) throw new Error(`the manifest names ${c.n} twice`);\n",
+    "replace": "",
+    "test": "test/recorded-facts.test.ts",
+    "why": "a manifest names each call once, so one try is not two calls (R3)"
+  }
+]

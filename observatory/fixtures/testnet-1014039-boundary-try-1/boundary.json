@@ -1,0 +1,47 @@
+{
+  "calls": 64,
+  "endpoint": "wss://testnet.flop.network",
+  "genesis": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+  "finalized": 188170,
+  "head": "0x7ad8fda60307ca742d47038cd8383397584b14e5fccd8e1ce75e9c2c0a6f5ca5",
+  "upgradeBlock": 144104,
+  "firstNewExecution": 144105,
+  "witnesses": [
+    {
+      "n": 144103,
+      "hash": "0x92c3ba69205825d9e7662e944948755e57a5fddccea8db22808cf3a225527681",
+      "executed": 1014038,
+      "parentHash": "0x5cba2b9038f23453d2d58cc674e561c51bcb51bf532a680a0da8d56288125c3c",
+      "nextVersion": 1014038,
+      "eventsSha256": "1ddcb8632d01e3273a135cbc359c0d1a3f17bb42fbbc68f1b8c5510041164417",
+      "metadataSha256": "16f4a75ed4ba6ccb2cbefa6743ddb8d435142e6bd62db1ee973d5ce408aaed21",
+      "metadataBytes": 482985
+    },
+    {
+      "n": 144104,
+      "hash": "0xcd5e70a3c16675e185895604befaa6f6f9e4b94643f0127a1a6f10f7ccbc7100",
+      "executed": 1014038,
+      "parentHash": "0x92c3ba69205825d9e7662e944948755e57a5fddccea8db22808cf3a225527681",
+      "nextVersion": 1014039,
+      "eventsSha256": "8f120a5eb7c96feb6d0e1d904fd6cbc97a026247977d16581d1c32a659caa64b",
+      "metadataSha256": "2924379fef736f0d59102a4e133d7da6182a8c2b9e7743524719f33c71465a89",
+      "metadataBytes": 482985
+    },
+    {
+      "n": 144105,
+      "hash": "0x81b71605f8b057c041127250ed8fb910a0f80ee5830dbcd1650feda4828c0183",
+      "executed": 1014039,
+      "parentHash": "0xcd5e70a3c16675e185895604befaa6f6f9e4b94643f0127a1a6f10f7ccbc7100",
+      "nextVersion": 1014039,
+      "eventsSha256": "717a9322c1e716947b1e4ba48bb75e3ab9b49d9e58f256709b35bb313a07806a"
+    },
+    {
+      "n": 144106,
+      "hash": "0x9e5a3cc6669e30978f4f4662db200b060f657ec087046ade9d115151e7b6c5dc",
+      "executed": 1014039,
+      "parentHash": "0x81b71605f8b057c041127250ed8fb910a0f80ee5830dbcd1650feda4828c0183",
+      "nextVersion": 1014039,
+      "eventsSha256": "bb236aa8897c9ad097b25cfbf9c067c743aa7b64cc800ef6f6dbd5d3bd7006f2"
+    }
+  ]
+}

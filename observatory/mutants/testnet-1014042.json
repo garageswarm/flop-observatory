@@ -1,0 +1,162 @@
+[
+  {
+    "id": "row-1014042-drop",
+    "file": "src/scale/shape.ts",
+    "find": "  Object.freeze({\n    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014042,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    \"metadataBytes\": 501008,\n    \"metadataSha256\": \"ad65bef0eccea8e848ef69ae5ab99700e13156788728cb4a2a784c9044294cd0\",\n    \"shapeSha256\": \"37fd9b502f34919979c643d3bbc6afbf333e349079adfb42d8e01b6c68ad76e0\",\n    \"shapeFile\": \"shapes/flop-testnet-1014042.json\"\n  }),\n",
+    "replace": "",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "Dropping the 1014042 row refuses every 1014042 block."
+  },
+  {
+    "id": "row-1014042-spec-name",
+    "file": "src/scale/shape.ts",
+    "find": "    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014042,",
+    "replace": "    \"specName\": \"tzkv-runtime\",\n    \"specVersion\": 1014042,",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The 1014042 row is keyed by testnet's spec name flop-testnet."
+  },
+  {
+    "id": "row-1014042-spec-version",
+    "file": "src/scale/shape.ts",
+    "find": "    \"specVersion\": 1014042,",
+    "replace": "    \"specVersion\": 1014041,",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The row names exact spec version 1014042."
+  },
+  {
+    "id": "row-1014042-genesis",
+    "file": "src/scale/shape.ts",
+    "find": "    \"specVersion\": 1014042,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",",
+    "replace": "    \"specVersion\": 1014042,\n    \"genesisHash\": \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The 1014042 row is pinned to testnet's genesis hash."
+  },
+  {
+    "id": "row-1014042-metadata-bytes",
+    "file": "src/scale/shape.ts",
+    "find": "    \"metadataBytes\": 501008,",
+    "replace": "    \"metadataBytes\": 501009,",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The 1014042 row pins the exact 501008 metadata byte length."
+  },
+  {
+    "id": "row-1014042-metadata-sha",
+    "file": "src/scale/shape.ts",
+    "find": "    \"metadataSha256\": \"ad65bef0eccea8e8",
+    "replace": "    \"metadataSha256\": \"ad65bef0eccea8e9",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The 1014042 row pins the exact metadata sha256 digest."
+  },
+  {
+    "id": "row-1014042-shape-sha",
+    "file": "src/scale/shape.ts",
+    "find": "    \"shapeSha256\": \"37fd9b502f349199",
+    "replace": "    \"shapeSha256\": \"37fd9b502f349198",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The 1014042 row pins the exact shape file sha256 digest."
+  },
+  {
+    "id": "row-1014042-shape-file",
+    "file": "src/scale/shape.ts",
+    "find": "    \"shapeFile\": \"shapes/flop-testnet-1014042.json\"",
+    "replace": "    \"shapeFile\": \"shapes/flop-testnet-1014040.json\"",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The 1014042 row names shapes/flop-testnet-1014042.json, never an earlier shape."
+  },
+  {
+    "id": "diff-1014040-1014042-mint",
+    "file": "shapes/diff-flop-testnet-1014040-1014042.txt",
+    "find": "variant RetainedMint added at index 156",
+    "replace": "variant RetainedMint added at index 155",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The committed shape diff matches a fresh shapeDiff run byte for byte."
+  },
+  {
+    "id": "readme-1014042-listed",
+    "file": "README.md",
+    "find": "This tree includes testnet 1014035, 1014039, 1014040 and 1014042.",
+    "replace": "This tree includes testnet 1014035, 1014039 and 1014040. The separate 1014042 row is absent here.",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "The README lists 1014042 among the tree's reviewed testnet rows."
+  },
+  {
+    "id": "cost-reader-meta-param-count",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "if (call.params.length !== 1) throw Error(\"state_getMetadata needs one block hash\");",
+    "replace": "if (false) throw Error(\"state_getMetadata needs one block hash\");",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "An unpinned state_getMetadata call without a single block hash param must refuse."
+  },
+  {
+    "id": "cost-reader-meta-null-version",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "if (at === undefined) {",
+    "replace": "if (!at) {",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "A recorded state_getRuntimeVersion answer of null at a metadata hash is malformed, never treated as not asked."
+  },
+  {
+    "id": "cost-reader-events-param-count",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "if (c.params.length !== 2) throw Error(\"System.Events read needs key and block hash\");",
+    "replace": "if (false) throw Error(\"System.Events read needs key and block hash\");",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "A System.Events read must have exactly two params: the storage key and the block hash."
+  },
+  {
+    "id": "cost-reader-testnet-guard",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "if (specName !== \"flop-testnet\") throw Error(\"channel-cost requires a testnet recording\");",
+    "replace": "if (false) throw Error(\"channel-cost requires a testnet recording\");",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "A reviewed non-testnet runtime row in System.LastRuntimeUpgrade is refused by channel-cost."
+  },
+  {
+    "id": "cost-reader-parent-version-optional",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "if (parentAt !== undefined) {",
+    "replace": "if (true) {",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "A block's executing runtime comes from System.LastRuntimeUpgrade even when state_getRuntimeVersion at parentHash was not asked."
+  },
+  {
+    "id": "cost-reader-parent-version-name",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "parentVersion.specName !== specName",
+    "replace": "false",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "When state_getRuntimeVersion at parentHash is recorded, a differing specName must refuse."
+  },
+  {
+    "id": "cost-reader-parent-version-number",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "parentVersion.specVersion !== specVersion",
+    "replace": "false",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "When state_getRuntimeVersion at parentHash is recorded, a differing specVersion must refuse."
+  },
+  {
+    "id": "cost-reader-metadata-by-sha",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "?? metadataBySha.get(metadataSha256);",
+    "replace": "?? undefined;",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "Fallback metadata is matched by the reviewed row's metadataSha256 when state_getRuntimeVersion was not asked at the metadata hash."
+  },
+  {
+    "id": "cost-reader-exact-parent-false",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "exactParent: exact !== undefined,",
+    "replace": "exactParent: true,",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "exactParent is false when metadata came from a fallback call rather than parentHash."
+  },
+  {
+    "id": "cost-reader-unverified-metadata",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "if (!reviewedDigests.has(digest)) throw Error(\"conflicting runtime metadata\");",
+    "replace": "if (false) throw Error(\"conflicting runtime metadata\");",
+    "test": "test/runtime-testnet-1014042-reader.test.ts",
+    "why": "An unversioned state_getMetadata answer that matches no block's reviewed runtime digest must refuse whole."
+  }
+]

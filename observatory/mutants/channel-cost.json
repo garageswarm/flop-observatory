@@ -1,0 +1,218 @@
+[
+  {
+    "id": "channel-cost-ambiguous",
+    "file": "src/channel-cost/index.ts",
+    "find": "transfers.length === 1",
+    "replace": "transfers.length >= 1",
+    "test": "test/channel-cost.test.ts",
+    "why": "Two matching transfers must leave the credit unknown."
+  },
+  {
+    "id": "channel-cost-net",
+    "file": "src/channel-cost/index.ts",
+    "find": "String(p.received - p.fees)",
+    "replace": "String(p.received + p.fees)",
+    "test": "test/channel-cost.test.ts",
+    "why": "Fees reduce the recorded net."
+  },
+  {
+    "id": "channel-cost-fork",
+    "file": "src/channel-cost/index.ts",
+    "find": " || heights.has(block.height)",
+    "replace": "",
+    "test": "test/channel-cost.test.ts",
+    "why": "Two blocks at one height must refuse."
+  },
+  {
+    "id": "channel-cost-events-key",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "1072c9d7\"",
+    "replace": "1072c9d8\"",
+    "test": "test/channel-cost.test.ts",
+    "why": "The System.Events key is twox128 of System then of Events; one changed digit must fail the test that derives it."
+  },
+  {
+    "id": "channel-cost-audit-fee-settlement",
+    "file": "src/channel-cost/index.ts",
+    "find": "e.event === \"AuditFeeEarmarked\"",
+    "replace": "false",
+    "test": "test/channel-cost.test.ts",
+    "why": "An AuditFeeEarmarked event of the channel is a settlement event and is listed."
+  },
+  {
+    "id": "channel-cost-validator-fee-branch",
+    "file": "src/channel-cost/index.ts",
+    "find": "else if (e.event === \"ValidatorFeeAccrued\") {",
+    "replace": "else if (false) {",
+    "test": "test/channel-cost.test.ts",
+    "why": "A ValidatorFeeAccrued event with one matching transfer credits the validator fee account."
+  },
+  {
+    "id": "channel-cost-duplicate-hash",
+    "file": "src/channel-cost/index.ts",
+    "find": "seen.has(block.hash) || ",
+    "replace": "",
+    "test": "test/channel-cost.test.ts",
+    "why": "The same block hash given twice refuses even at another height."
+  },
+  {
+    "id": "channel-cost-mixed-phase-credit",
+    "file": "src/channel-cost/index.ts",
+    "find": "if (!single) continue;",
+    "replace": "if (false) continue;",
+    "test": "test/channel-cost.test.ts",
+    "why": "A phase that names more than one channel never credits a settlement transfer."
+  },
+  {
+    "id": "channel-cost-tip",
+    "file": "src/channel-cost/index.ts",
+    "find": "tip: f.tip",
+    "replace": "tip: \"0\"",
+    "test": "test/channel-cost.test.ts",
+    "why": "The tip of an attributed fee is kept as the event gave it, never 0."
+  },
+  {
+    "id": "channel-cost-unlisted-run",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "if (runs.some((n) => !names.includes(n)))",
+    "replace": "if (false)",
+    "test": "test/channel-cost-cli.test.ts",
+    "why": "A run directory with no original list refuses."
+  },
+  {
+    "id": "channel-cost-conflicting-metadata",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "if (metadataByVersion.has(key) && metadataByVersion.get(key)?.result !== call.result)",
+    "replace": "if (false)",
+    "test": "test/channel-cost-cli.test.ts",
+    "why": "Two different metadata answers for one spec name and version refuse."
+  },
+  {
+    "id": "channel-cost-transfer-once",
+    "file": "src/channel-cost/index.ts",
+    "find": "!taken.has(t) && ",
+    "replace": "",
+    "test": "test/channel-cost.test.ts",
+    "why": "CC-1: a transfer answers at most one named event, so one transfer of 20 is never received twice."
+  },
+  {
+    "id": "channel-cost-bare-event-mixed",
+    "file": "src/channel-cost/index.ts",
+    "find": "ids.size === 1 && !bare",
+    "replace": "ids.size === 1",
+    "test": "test/channel-cost.test.ts",
+    "why": "CC-2: a channel event with no channel_id makes its phase mixed, so the phase's fee is unattributed."
+  },
+  {
+    "id": "channel-cost-amount-unit",
+    "file": "src/channel-cost/index.ts",
+    "find": "if (Object.hasOwn(e.fields, \"amount_unit\")) {",
+    "replace": "if (false) {",
+    "test": "test/channel-cost.test.ts",
+    "why": "CC-3: an event that names an amount_unit is refused whole, as a unit the view does not read."
+  },
+  {
+    "id": "channel-cost-fees-unknown",
+    "file": "src/channel-cost/index.ts",
+    "find": "if (selected) feeGaps.add(\"fee in a phase without a unique channel\");",
+    "replace": "",
+    "test": "test/channel-cost.test.ts",
+    "why": "CC-4: an unattributed fee of a phase that names this channel leaves each party's fees seen and net unknown, never 0."
+  },
+  {
+    "id": "channel-cost-one-node",
+    "file": "src/channel-cost/index.ts",
+    "find": "The recordings come from one RPC node: they show what that node answered, not what the network agreed. ",
+    "replace": "",
+    "test": "test/channel-cost.test.ts",
+    "why": "CC-4: the limits line says the recordings come from one RPC node."
+  },
+  {
+    "id": "same-role-needs-transfer",
+    "file": "src/channel-cost/index.ts",
+    "find": " && !roles.has(role)",
+    "replace": "",
+    "test": "test/escrow-correlation.test.ts",
+    "why": "Each settlement for the same role needs a separate receipt."
+  },
+  {
+    "id": "canonical-claim-amount",
+    "file": "src/channel-cost/index.ts",
+    "find": "if (!canonical(amount)) {",
+    "replace": "if (false) {",
+    "test": "test/channel-cost-boundaries.test.ts",
+    "why": "A claim amount that is not a canonical integer is no amount the view sums, even where a transfer spells it the same."
+  },
+  {
+    "id": "canonical-fee-amount",
+    "file": "src/channel-cost/index.ts",
+    "find": "if (canonical(actual)) party(payer, \"payer\").fees += BigInt(actual);",
+    "replace": "if (true) party(payer, \"payer\").fees += BigInt(actual);",
+    "test": "test/channel-cost-reasons.test.ts",
+    "why": "A fee whose actual_fee is not a canonical integer is summed nowhere: fees seen and net are UNKNOWN, with why."
+  },
+  {
+    "id": "canonical-unattributed-fee",
+    "file": "src/channel-cost/index.ts",
+    "find": "unattributed === null || !canonical(actual) ? null",
+    "replace": "unattributed === null ? null",
+    "test": "test/channel-cost-reasons.test.ts",
+    "why": "A fee without a unique channel whose actual_fee is not a canonical integer leaves the unattributed total UNKNOWN, never a sum."
+  },
+  {
+    "id": "canonical-fee-line",
+    "file": "src/channel-cost/index.ts",
+    "find": "(f.amount ?? \"UNKNOWN (\" + f.reason + \")\")",
+    "replace": "f.amount",
+    "test": "test/channel-cost-reasons.test.ts",
+    "why": "A fee line prints UNKNOWN with why for an amount that is not a canonical integer, never the spelling as an amount."
+  },
+  {
+    "id": "claim-names-no-account",
+    "file": "src/channel-cost/index.ts",
+    "find": "unplaced.push({",
+    "replace": "void ({",
+    "test": "test/channel-cost-reasons.test.ts",
+    "why": "A claim that names no account of its role, with none of that role seen, is not dropped: it prints on its own line, received UNKNOWN with why."
+  },
+  {
+    "id": "receipt-reasons-kept",
+    "file": "src/channel-cost/index.ts",
+    "find": "receiptGaps.get(addr)!.add(reason);",
+    "replace": "receiptGaps.set(addr, new Set([reason]));",
+    "test": "test/channel-cost-reasons.test.ts",
+    "why": "Every reason an account's receipt is UNKNOWN is kept: a later reason never erases an earlier one."
+  },
+  {
+    "id": "fee-amount-null",
+    "file": "src/channel-cost/index.ts",
+    "find": "amount: canonical(actual) ? actual : null",
+    "replace": "amount: actual",
+    "test": "test/channel-cost-fee-json.test.ts",
+    "why": "A fee whose actual_fee is not a canonical integer has no amount in the JSON: null, never the spelling as recorded."
+  },
+  {
+    "id": "fee-reason-kept",
+    "file": "src/channel-cost/index.ts",
+    "find": "...(canonical(actual) ? {} : { reason: notCanonical })",
+    "replace": "...(canonical(actual) ? {} : {})",
+    "test": "test/channel-cost-fee-json.test.ts",
+    "why": "A fee with no amount says why in the JSON."
+  },
+  {
+    "id": "fee-reason-only-unknown",
+    "file": "src/channel-cost/index.ts",
+    "find": "...(canonical(actual) ? {} : { reason: notCanonical })",
+    "replace": "...{ reason: notCanonical }",
+    "test": "test/channel-cost-fee-json.test.ts",
+    "why": "A fee with a canonical amount carries no reason, so its JSON is as before."
+  },
+  {
+    "id": "fee-line-reason",
+    "file": "src/channel-cost/index.ts",
+    "find": "\"UNKNOWN (\" + f.reason + \")\"",
+    "replace": "\"UNKNOWN\"",
+    "test": "test/channel-cost-fee-json.test.ts",
+    "why": "The fee line prints the reason the JSON carries."
+  }
+]

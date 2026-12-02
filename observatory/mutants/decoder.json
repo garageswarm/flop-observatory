@@ -1,0 +1,1834 @@
+[
+  {
+    "id": "reader-compact-two-byte-long-form",
+    "file": "src/scale/reader.ts",
+    "find": "if (v < 1n << 6n) throw",
+    "replace": "if (v < 0n) throw",
+    "test": "test/scale-reader.test.ts",
+    "why": "a compact in two bytes that fits one has a second spelling and is refused"
+  },
+  {
+    "id": "reader-compact-big-mode-top-zero",
+    "file": "src/scale/reader.ts",
+    "find": "if (n === 4 ? v < 1n << 30n : b.at(n - 1) === 0) throw",
+    "replace": "if (n === 4 ? v < 1n << 30n : false) throw",
+    "test": "test/scale-reader.test.ts",
+    "why": "a big compact whose top byte is zero is not its shortest form"
+  },
+  {
+    "id": "reader-length-past-bytes-left",
+    "file": "src/scale/reader.ts",
+    "find": "if (n > BigInt(this.left)) throw",
+    "replace": "if (n > BigInt(this.left) + 1n) throw",
+    "test": "test/scale-reader.test.ts",
+    "why": "a length that cannot fit in the bytes left is refused before anything is read"
+  },
+  {
+    "id": "reader-take-past-end",
+    "file": "src/scale/reader.ts",
+    "find": "if (n > this.left) throw",
+    "replace": "if (n > this.left + 1) throw",
+    "test": "test/scale-reader.test.ts",
+    "why": "a read never takes more bytes than are left"
+  },
+  {
+    "id": "reader-bool-two",
+    "file": "src/scale/reader.ts",
+    "find": "if (b > 1) throw",
+    "replace": "if (b > 2) throw",
+    "test": "test/scale-reader.test.ts",
+    "why": "a bool is 0 or 1 only"
+  },
+  {
+    "id": "reader-signed-as-unsigned",
+    "file": "src/scale/reader.ts",
+    "find": "return BigInt.asIntN(width * 8, this.unsigned(width, what));",
+    "replace": "return this.unsigned(width, what);",
+    "test": "test/scale-reader.test.ts",
+    "why": "a signed integer is read in two's complement"
+  },
+  {
+    "id": "reader-utf8-not-fatal",
+    "file": "src/scale/reader.ts",
+    "find": "new TextDecoder(\"utf-8\", { fatal: true, ignoreBOM: true })",
+    "replace": "new TextDecoder(\"utf-8\", { fatal: false, ignoreBOM: true })",
+    "test": "test/scale-reader.test.ts",
+    "why": "text that is not strict UTF-8 is refused, never replaced"
+  },
+  {
+    "id": "reader-end-allows-one-left",
+    "file": "src/scale/reader.ts",
+    "find": "if (this.left !== 0) throw",
+    "replace": "if (this.left > 1) throw",
+    "test": "test/scale-reader.test.ts",
+    "why": "a whole value ends exactly at the end of its bytes"
+  },
+  {
+    "id": "xxhash-prime-changed",
+    "file": "src/hash/xxhash64.ts",
+    "find": "const P4 = 0x85ebca77c2b2ae63n;",
+    "replace": "const P4 = 0x85ebca77c2b2ae64n;",
+    "test": "test/hash.test.ts",
+    "why": "xxHash64 gives the published values"
+  },
+  {
+    "id": "xxhash-tail-rotation",
+    "file": "src/hash/xxhash64.ts",
+    "find": "rotl(h ^ u64(BigInt(view.getUint8(at)) * P5), 11n)",
+    "replace": "rotl(h ^ u64(BigInt(view.getUint8(at)) * P5), 13n)",
+    "test": "test/hash.test.ts",
+    "why": "the last bytes of an input are mixed as the specification says"
+  },
+  {
+    "id": "xxhash-lanes-skipped",
+    "file": "src/hash/xxhash64.ts",
+    "find": "for (; at + 32 <= n; at += 32) {",
+    "replace": "for (; at + 64 <= n; at += 32) {",
+    "test": "test/hash.test.ts",
+    "why": "every 32 byte stripe of a long input is read"
+  },
+  {
+    "id": "blake2b-counter-full-blocks",
+    "file": "src/hash/blake2b.ts",
+    "find": "BigInt(last ? bytes.length : (i + 1) * BLOCK)",
+    "replace": "BigInt((i + 1) * BLOCK)",
+    "test": "test/hash.test.ts",
+    "why": "the final block counts the bytes taken, not a whole block"
+  },
+  {
+    "id": "blake2b-length-not-in-parameters",
+    "file": "src/hash/blake2b.ts",
+    "find": "0x01010000n | BigInt(outLength)",
+    "replace": "0x01010000n | 64n",
+    "test": "test/hash.test.ts",
+    "why": "a shorter BLAKE2b digest is not a cut of the 512 bit one"
+  },
+  {
+    "id": "blake2b-rotation",
+    "file": "src/hash/blake2b.ts",
+    "find": "rotr(at(v, ib) ^ at(v, ic), 63n)",
+    "replace": "rotr(at(v, ib) ^ at(v, ic), 62n)",
+    "test": "test/hash.test.ts",
+    "why": "BLAKE2b's G function rotates as RFC 7693 says"
+  },
+  {
+    "id": "metadata-other-version-read",
+    "file": "src/scale/metadata.ts",
+    "find": "if (version !== 14) throw",
+    "replace": "if (version < 14) throw",
+    "test": "test/scale-metadata.test.ts",
+    "why": "only version 14 is read"
+  },
+  {
+    "id": "metadata-ids-out-of-order",
+    "file": "src/scale/metadata.ts",
+    "find": "if (id !== i) throw",
+    "replace": "if (id < i) throw",
+    "test": "test/scale-metadata.test.ts",
+    "why": "type ids count from 0 in order"
+  },
+  {
+    "id": "metadata-bytes-left-over",
+    "file": "src/scale/metadata.ts",
+    "find": "  r.end(\"the metadata\");\n",
+    "replace": "",
+    "test": "test/scale-metadata.test.ts",
+    "why": "the metadata must end exactly at the end of its bytes"
+  },
+  {
+    "id": "metadata-dangling-id-off-by-one",
+    "file": "src/scale/metadata.ts",
+    "find": "if (id !== null && id >= n) throw",
+    "replace": "if (id !== null && id > n) throw",
+    "test": "test/scale-metadata.test.ts",
+    "why": "a type id past the last type names nothing"
+  },
+  {
+    "id": "metadata-variant-index-twice",
+    "file": "src/scale/metadata.ts",
+    "find": "if (indices.has(v.index)) throw",
+    "replace": "if (indices.has(-1)) throw",
+    "test": "test/scale-metadata.test.ts",
+    "why": "one variant index has one meaning"
+  },
+  {
+    "id": "metadata-two-hashers-any-key",
+    "file": "src/scale/metadata.ts",
+    "find": "if (e.hashers.length > 1 && (k?.kind",
+    "replace": "if (e.hashers.length > 2 && (k?.kind",
+    "test": "test/scale-metadata.test.ts",
+    "why": "a map of two hashers has a key of two types"
+  },
+  {
+    "id": "metadata-hasher-table-order",
+    "file": "src/scale/metadata.ts",
+    "find": "\"Twox128\", \"Twox256\", \"Twox64Concat\", \"Identity\"] as const);",
+    "replace": "\"Twox128\", \"Twox64Concat\", \"Twox256\", \"Identity\"] as const);",
+    "test": "test/scale-metadata.test.ts",
+    "why": "hasher 5 is Twox64Concat"
+  },
+  {
+    "id": "metadata-pallet-index-twice",
+    "file": "src/scale/metadata.ts",
+    "find": "if (indices.has(p.index)) throw",
+    "replace": "if (indices.has(-1)) throw",
+    "test": "test/scale-metadata.test.ts",
+    "why": "two pallets never share an index"
+  },
+  {
+    "id": "decode-u64-as-number",
+    "file": "src/scale/decode.ts",
+    "find": "const AS_NUMBER = new Set<Primitive>([\"u8\", \"u16\", \"u32\", \"i8\", \"i16\", \"i32\"]);",
+    "replace": "const AS_NUMBER = new Set<Primitive>([\"u8\", \"u16\", \"u32\", \"u64\", \"i8\", \"i16\", \"i32\"]);",
+    "test": "test/scale-decode.test.ts",
+    "why": "every u64 is a decimal string, never a float"
+  },
+  {
+    "id": "decode-depth-unchecked",
+    "file": "src/scale/decode.ts",
+    "find": "  const label = labelOf(d.md, id);\n  if (depth >= MAX_DEPTH) throw",
+    "replace": "  const label = labelOf(d.md, id);\n  if (depth >= MAX_DEPTH + 64) throw",
+    "test": "test/scale-decode.test.ts",
+    "why": "a type nests at most MAX_DEPTH levels"
+  },
+  {
+    "id": "decode-step-free",
+    "file": "src/scale/decode.ts",
+    "find": "  step(d, label);\n  const t = entry(d.md, id);\n  const def = t.def;",
+    "replace": "  const t = entry(d.md, id);\n  const def = t.def;",
+    "test": "test/scale-decode.test.ts",
+    "why": "every type a decode visits costs one step of the budget"
+  },
+  {
+    "id": "decode-compact-step-free",
+    "file": "src/scale/decode.ts",
+    "find": "levels`);\n  step(d, label);\n  const t = entry(d.md, id);\n  if (t.def.kind === \"primitive\"",
+    "replace": "levels`);\n  const t = entry(d.md, id);\n  if (t.def.kind === \"primitive\"",
+    "test": "test/scale-decode.test.ts",
+    "why": "a type a compact wraps costs a step too"
+  },
+  {
+    "id": "decode-compact-overflow",
+    "file": "src/scale/decode.ts",
+    "find": "if (v >= 1n << BigInt(8 * widthOf(p))) throw",
+    "replace": "if (v > 1n << BigInt(8 * widthOf(p))) throw",
+    "test": "test/scale-decode.test.ts",
+    "why": "a compact must fit its type"
+  },
+  {
+    "id": "decode-bytes-as-list",
+    "file": "src/scale/decode.ts",
+    "find": "if (el.kind === \"primitive\" && el.primitive === \"u8\") return toHex",
+    "replace": "if (el.kind === \"primitive\" && el.primitive === \"u16\") return toHex",
+    "test": "test/scale-decode.test.ts",
+    "why": "byte arrays and vectors are hex"
+  },
+  {
+    "id": "decode-single-field-wrapped",
+    "file": "src/scale/decode.ts",
+    "find": "  if (list.length === 1) return decodeAt(d, (list.at(0) as Field).type, depth);",
+    "replace": "",
+    "test": "test/scale-decode.test.ts",
+    "why": "one unnamed field is the field itself, so an H256 is hex"
+  },
+  {
+    "id": "decode-fractional-id",
+    "file": "src/scale/decode.ts",
+    "find": "const t = Number.isSafeInteger(id) && id >= 0 ? md.types.at(id) : undefined;",
+    "replace": "const t = md.types.at(id);",
+    "test": "test/scale-decode.test.ts",
+    "why": "an id that is not a whole number from 0 names no type"
+  },
+  {
+    "id": "decode-array-count-unchecked",
+    "file": "src/scale/decode.ts",
+    "find": "      if (def.kind === \"array\") count(d, n, label);\n",
+    "replace": "",
+    "test": "test/scale-decode.test.ts",
+    "why": "an array holds no more elements than bytes left"
+  },
+  {
+    "id": "key-twox128-one-seed",
+    "file": "src/scale/storage-key.ts",
+    "find": "export const twox128 = (bytes: Uint8Array): Uint8Array => twox(bytes, 2);",
+    "replace": "export const twox128 = (bytes: Uint8Array): Uint8Array => cat(twox(bytes, 1), twox(bytes, 1));",
+    "test": "test/storage-key.test.ts",
+    "why": "twox128 is xxHash64 with seeds 0 and 1"
+  },
+  {
+    "id": "key-concat-drops-key",
+    "file": "src/scale/storage-key.ts",
+    "find": "export const blake2_128concat = (bytes: Uint8Array): Uint8Array => cat(blake2b(bytes, 16), bytes);",
+    "replace": "export const blake2_128concat = (bytes: Uint8Array): Uint8Array => blake2b(bytes, 16);",
+    "test": "test/storage-key.test.ts",
+    "why": "Blake2_128Concat ends with the key itself"
+  },
+  {
+    "id": "key-pallet-name-for-prefix",
+    "file": "src/scale/storage-key.ts",
+    "find": "return cat(twox128(UTF8.encode(prefix)), twox128(UTF8.encode(entry)), ...parts);",
+    "replace": "return cat(twox128(UTF8.encode(pallet)), twox128(UTF8.encode(entry)), ...parts);",
+    "test": "test/storage-key.test.ts",
+    "why": "a key starts with the storage prefix the metadata states"
+  },
+  {
+    "id": "key-part-unchecked",
+    "file": "src/scale/storage-key.ts",
+    "find": "      decodeValue(md, type, k);\n",
+    "replace": "",
+    "test": "test/storage-key.test.ts",
+    "why": "a map key must be one whole value of its key type"
+  },
+  {
+    "id": "key-twox64concat-unconcatenated",
+    "file": "src/scale/storage-key.ts",
+    "find": "    case \"Twox64Concat\":\n      return twox64concat(bytes);",
+    "replace": "    case \"Twox64Concat\":\n      return twox64(bytes);",
+    "test": "test/storage-key.test.ts",
+    "why": "Twox64Concat ends with the key itself"
+  },
+  {
+    "id": "key-count-unchecked",
+    "file": "src/scale/storage-key.ts",
+    "find": "if (keys.length !== types.length) {",
+    "replace": "if (keys.length > types.length) {",
+    "test": "test/storage-key.test.ts",
+    "why": "a map is given one key for each hasher"
+  },
+  {
+    "id": "key-hashers-swapped",
+    "file": "src/scale/storage-key.ts",
+    "find": "    const hasher = e.hashers.at(i) as Hasher;",
+    "replace": "    const hasher = (e.hashers.length > 0 ? \"Blake2_128\" : e.hashers.at(i)) as Hasher;",
+    "test": "test/storage-key.test.ts",
+    "why": "each key part is hashed with the hasher the metadata states for it"
+  },
+  {
+    "id": "events-pallet-index-unchecked",
+    "file": "src/scale/events.ts",
+    "find": "if (p.index !== v.index) throw",
+    "replace": "if (p.index < 0) throw",
+    "test": "test/events.test.ts",
+    "why": "the event enum puts each pallet at its own index"
+  },
+  {
+    "id": "events-pallet-index-from-place",
+    "file": "src/scale/events.ts",
+    "find": "      palletIndex: pallet.index,",
+    "replace": "      palletIndex: index,",
+    "test": "test/events.test.ts",
+    "why": "an event's pallet index is its pallet's"
+  },
+  {
+    "id": "events-event-index-from-place",
+    "file": "src/scale/events.ts",
+    "find": "      eventIndex: event.index,",
+    "replace": "      eventIndex: index,",
+    "test": "test/events.test.ts",
+    "why": "an event's variant index is its own"
+  },
+  {
+    "id": "events-record-fields-unchecked",
+    "file": "src/scale/events.ts",
+    "find": "if (record?.kind !== \"composite\" || !exact) {",
+    "replace": "if (record?.kind !== \"composite\" || names.length < 2) {",
+    "test": "test/events.test.ts",
+    "why": "an event record has exactly phase, event and topics"
+  },
+  {
+    "id": "events-other-event-type",
+    "file": "src/scale/events.ts",
+    "find": "only.type !== p.event",
+    "replace": "only.type < 0",
+    "test": "test/events.test.ts",
+    "why": "a pallet's variant holds exactly that pallet's event type"
+  },
+  {
+    "id": "events-phase-dropped",
+    "file": "src/scale/events.ts",
+    "find": "      phase: record.phase ?? null,",
+    "replace": "      phase: null,",
+    "test": "test/events.test.ts",
+    "why": "each event keeps its phase"
+  },
+  {
+    "id": "shape-any-spec-version",
+    "file": "src/scale/shape.ts",
+    "find": "(r) => r.specName === specName && r.specVersion === specVersion",
+    "replace": "(r) => r.specName === specName",
+    "test": "test/shape.test.ts",
+    "why": "only a reviewed spec version is decoded"
+  },
+  {
+    "id": "shape-metadata-hash-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": " || hash !== reviewed.metadataSha256) {",
+    "replace": ") {",
+    "test": "test/shape.test.ts",
+    "why": "the metadata bytes must be the reviewed bytes"
+  },
+  {
+    "id": "shape-file-hash-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "  if (sha256(i.shapeText) !== reviewed.shapeSha256) {",
+    "replace": "  if (false) {",
+    "test": "test/shape.test.ts",
+    "why": "the shape file must be the reviewed file"
+  },
+  {
+    "id": "shape-channel-fields-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "  beside(ccs, \"channels\", { fields: fieldsOf(n, channel) });",
+    "replace": "",
+    "test": "test/shape.test.ts",
+    "why": "the shape holds the fields of the channel value, and the file is held to the shape derived again"
+  },
+  {
+    "id": "shape-upgrade-spec-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "u.spec_version !== reviewed.specVersion",
+    "replace": "u.spec_version === -1",
+    "test": "test/shape.test.ts",
+    "why": "the block's LastRuntimeUpgrade must name the reviewed spec"
+  },
+  {
+    "id": "shape-name-depth-off-by-one",
+    "file": "src/scale/shape.ts",
+    "find": "if (depth >= MAX_NAME_DEPTH || visits.left < 0) throw",
+    "replace": "if (depth > MAX_NAME_DEPTH || visits.left < 0) throw",
+    "test": "test/shape.test.ts",
+    "why": "a type name nests at most MAX_NAME_DEPTH levels"
+  },
+  {
+    "id": "block-pin-ignored",
+    "file": "src/scale/block.ts",
+    "find": "  const pin = pinLine(pinInput);",
+    "replace": "  const pin = pinLine({ ...pinInput, specVersion: 1014014 });",
+    "test": "test/shape.test.ts",
+    "why": "a block's events are decoded only once its own spec is pinned"
+  },
+  {
+    "id": "scan-pure-imports-anything",
+    "file": "scripts/source-scan.mjs",
+    "find": "  return PURE_MODULES.has(name) ? null : `imports ${JSON.stringify(name)} into the pure folder src/${file.split(\"/\").at(0)}`;",
+    "replace": "  return null;",
+    "test": "scripts/source-scan.mjs",
+    "why": "a pure folder imports only createHash from node:crypto beyond its own modules"
+  },
+  {
+    "id": "scan-pure-relative-anywhere",
+    "file": "scripts/source-scan.mjs",
+    "find": "    return isPure(inside) ? null : `imports ${JSON.stringify(name)}, which is outside the pure folders src/scale and src/hash`;",
+    "replace": "    return null;",
+    "test": "scripts/source-scan.mjs",
+    "why": "a pure folder imports no other src module, which could read a file"
+  },
+  {
+    "id": "scan-pure-random-allowed",
+    "file": "scripts/source-scan.mjs",
+    "find": "        if (isPure(file) && member === \"random\") out.push",
+    "replace": "        if (isPure(file) && member === \"rand\") out.push",
+    "test": "scripts/source-scan.mjs",
+    "why": "a pure folder names no random source"
+  },
+  {
+    "id": "scan-reference-in-src",
+    "file": "src/scale/decode.ts",
+    "find": "import { Reader, ScaleError, type Width, toHex, withinSize } from \"./reader.js\";",
+    "replace": "import { Reader, ScaleError, type Width, toHex, withinSize } from \"./reader.js\";\nimport { Twox128 } from \"@polkadot-api/substrate-bindings\";\nexport const referenceTwox128 = Twox128;",
+    "test": "scripts/source-scan.mjs",
+    "why": "the reference decoder is for tests only: a src module that imports it fails the scan"
+  },
+  {
+    "id": "scan-clock-in-scale",
+    "file": "src/scale/decode.ts",
+    "find": "export const MAX_DEPTH = 32;",
+    "replace": "export const MAX_DEPTH = 32 + Math.min(0, Date.now());",
+    "test": "scripts/source-scan.mjs",
+    "why": "a decoder module that reads the clock fails the scan"
+  },
+  {
+    "id": "r18-decode-char-top-edge",
+    "file": "src/scale/decode.ts",
+    "find": "if (c > 0x10ffff ||",
+    "replace": "if (c > 0x110000 ||",
+    "test": "test/review-decoder.test.ts",
+    "why": "U+110000 is no char"
+  },
+  {
+    "id": "r18-decode-surrogate-low-edge",
+    "file": "src/scale/decode.ts",
+    "find": "(c >= 0xd800 && c <= 0xdfff)",
+    "replace": "(c >= 0xd800 && c < 0xdfff)",
+    "test": "test/review-decoder.test.ts",
+    "why": "U+DFFF, the last surrogate, is no char"
+  },
+  {
+    "id": "r18-metadata-param-dangling",
+    "file": "src/scale/metadata.ts",
+    "find": "    for (const p of t.params) exists(p.type, `type ${t.id}`);\n",
+    "replace": "",
+    "test": "test/review-decoder.test.ts",
+    "why": "a type parameter that names no type is refused"
+  },
+  {
+    "id": "r18-metadata-extension-dangling",
+    "file": "src/scale/metadata.ts",
+    "find": "    exists(s.additionalSigned, `the signed extension ${s.identifier}`);\n",
+    "replace": "",
+    "test": "test/review-decoder.test.ts",
+    "why": "a signed extension's additional type must exist"
+  },
+  {
+    "id": "r18-metadata-modifier-bound",
+    "file": "src/scale/metadata.ts",
+    "find": "if (m > 1) throw",
+    "replace": "if (m > 2) throw",
+    "test": "test/review-decoder.test.ts",
+    "why": "a storage modifier is 0 or 1"
+  },
+  {
+    "id": "r18-shape-name-steps-off-by-one",
+    "file": "src/scale/shape.ts",
+    "find": "if (depth >= MAX_NAME_DEPTH || visits.left < 0) throw",
+    "replace": "if (depth >= MAX_NAME_DEPTH || visits.left < -1) throw",
+    "test": "test/review-decoder.test.ts",
+    "why": "a name visits at most 256 types"
+  },
+  {
+    "id": "r18-events-unnamed-wrapper",
+    "file": "src/scale/events.ts",
+    "find": "if (only === undefined || only.name !== null || p.event === null",
+    "replace": "if (only === undefined || p.event === null",
+    "test": "test/review-decoder.test.ts",
+    "why": "a pallet's events sit in an unnamed field of the outer enum"
+  },
+  {
+    "id": "r18-shape-steps-unbounded",
+    "file": "src/scale/shape.ts",
+    "find": "  if (n.steps.left < 0) throw new ScaleError(`the shape takes more than",
+    "replace": "  if (n.steps.left < -1e12) throw new ScaleError(`the shape takes more than",
+    "test": "test/review-decoder.test.ts",
+    "why": "one deriveShape takes at most MAX_SHAPE_STEPS steps"
+  },
+  {
+    "id": "r18-shape-chars-unbounded",
+    "file": "src/scale/shape.ts",
+    "find": "  if (n.chars.left < 0) throw",
+    "replace": "  if (n.chars.left < -1e12) throw",
+    "test": "test/review-decoder.test.ts",
+    "why": "one deriveShape writes at most MAX_SHAPE_CHARS characters"
+  },
+  {
+    "id": "r18-shape-name-length-unbounded",
+    "file": "src/scale/shape.ts",
+    "find": "export const MAX_NAME_LENGTH = 2048;",
+    "replace": "export const MAX_NAME_LENGTH = 2 ** 30;",
+    "test": "test/review-decoder.test.ts",
+    "why": "a name past its stated length is a ScaleError, never the engine's RangeError"
+  },
+  {
+    "id": "r18-shape-memo-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "    if (known !== undefined) return said(n, known);\n",
+    "replace": "",
+    "test": "test/review-decoder.test.ts",
+    "why": "a name is built once per type id, so the shape's work is linear"
+  },
+  {
+    "id": "r18-shape-params-free",
+    "file": "src/scale/shape.ts",
+    "find": "        // Every parameter costs a step, one of no type too.\n        spend(n, t);\n",
+    "replace": "",
+    "test": "test/review-decoder.test.ts",
+    "why": "every type parameter costs a step"
+  },
+  {
+    "id": "r18-decode-label-eager",
+    "file": "src/scale/decode.ts",
+    "find": "const labelOf = (md: Metadata, id: number): Label => () => typeLabel(md, id);",
+    "replace": "const labelOf = (md: Metadata, id: number): Label => {\n  const l = typeLabel(md, id);\n  return () => l;\n};",
+    "test": "test/review-decoder.test.ts",
+    "why": "a label is built only when a refusal is thrown"
+  },
+  {
+    "id": "r18-decode-label-unbounded",
+    "file": "src/scale/decode.ts",
+    "find": "    if (next.length > MAX_LABEL_PATH) return `type ${id} (${next.slice(0, MAX_LABEL_PATH)}...)`;\n",
+    "replace": "",
+    "test": "test/review-decoder.test.ts",
+    "why": "a refusal shows at most MAX_LABEL_PATH characters of a path"
+  },
+  {
+    "id": "r18-pin-parses-input-again",
+    "file": "src/scale/shape.ts",
+    "find": "    const md = parseMetadata(i.metadata);",
+    "replace": "    const md = parseMetadata(input.metadata);",
+    "test": "test/review-decoder.test.ts",
+    "why": "pinShape parses the one copy it hashed"
+  },
+  {
+    "id": "r18-pin-bytes-not-copied",
+    "file": "src/scale/shape.ts",
+    "find": "  return own;",
+    "replace": "  return v as Uint8Array;",
+    "test": "test/review-decoder.test.ts",
+    "why": "the pin copies the bytes it is given"
+  },
+  {
+    "id": "r18-events-record-joined",
+    "file": "src/scale/events.ts",
+    "find": "  const exact = names.length === RECORD_FIELDS.length && names.every((n, i) => n === RECORD_FIELDS.at(i));",
+    "replace": "  const exact = names.join(\",\") === RECORD_FIELDS.join(\",\");",
+    "test": "test/review-decoder.test.ts",
+    "why": "an event record holds exactly three fields, compared one by one"
+  },
+  {
+    "id": "r18-metadata-constant-twice",
+    "file": "src/scale/metadata.ts",
+    "find": "    if (named.has(c.name)) throw",
+    "replace": "    if (named.has(\"\\u0000\")) throw",
+    "test": "test/review-decoder.test.ts",
+    "why": "a constant name has one meaning in a pallet"
+  },
+  {
+    "id": "r18-metadata-extension-twice",
+    "file": "src/scale/metadata.ts",
+    "find": "    if (identifiers.has(s.identifier)) throw",
+    "replace": "    if (identifiers.has(\"\\u0000\")) throw",
+    "test": "test/review-decoder.test.ts",
+    "why": "a signed extension is listed once"
+  },
+  {
+    "id": "r18-metadata-prefix-shared",
+    "file": "src/scale/metadata.ts",
+    "find": "    if (other !== undefined) throw",
+    "replace": "    if (other === \"\\u0000\") throw",
+    "test": "test/review-decoder.test.ts",
+    "why": "two pallets never share a storage prefix"
+  },
+  {
+    "id": "r18-metadata-digit-names",
+    "file": "src/scale/metadata.ts",
+    "find": "const DIGITS = /^[0-9]+$/;",
+    "replace": "const DIGITS = /^$/;",
+    "test": "test/review-decoder.test.ts",
+    "why": "a field or variant name of only digits is refused"
+  },
+  {
+    "id": "r18-size-cap-raised",
+    "file": "src/scale/reader.ts",
+    "find": "export const MAX_INPUT_BYTES = 16 * 1024 * 1024;",
+    "replace": "export const MAX_INPUT_BYTES = 16 * 1024 * 1024 + 1;",
+    "test": "test/scale-fuzz.test.ts",
+    "why": "the cap is 16 MiB"
+  },
+  {
+    "id": "r18-size-cap-value-dropped",
+    "file": "src/scale/decode.ts",
+    "find": "  withinSize(bytes, \"the value\");\n",
+    "replace": "",
+    "test": "test/scale-fuzz.test.ts",
+    "why": "decodeValue refuses more than 16 MiB"
+  },
+  {
+    "id": "r18-size-cap-metadata-dropped",
+    "file": "src/scale/metadata.ts",
+    "find": "  withinSize(bytes, \"the metadata\");\n",
+    "replace": "",
+    "test": "test/scale-fuzz.test.ts",
+    "why": "parseMetadata refuses more than 16 MiB"
+  },
+  {
+    "id": "r18-size-cap-events-dropped",
+    "file": "src/scale/events.ts",
+    "find": "  withinSize(bytes, \"System.Events\");\n",
+    "replace": "",
+    "test": "test/scale-fuzz.test.ts",
+    "why": "decodeEvents refuses more than 16 MiB"
+  },
+  {
+    "id": "r18-compact-unit-refused",
+    "file": "src/scale/decode.ts",
+    "find": "  if (t.def.kind === \"tuple\" && t.def.types.length === 0) return null;\n",
+    "replace": "",
+    "test": "test/review-decoder.test.ts",
+    "why": "Compact<()> is null from no bytes"
+  },
+  {
+    "id": "r18-hasher-unknown-undefined",
+    "file": "src/scale/storage-key.ts",
+    "find": "      throw new ScaleError(`${JSON.stringify(String(hasher))} is no storage hasher`);",
+    "replace": "      return undefined as never;",
+    "test": "test/review-decoder.test.ts",
+    "why": "an unknown hasher is a ScaleError"
+  },
+  {
+    "id": "r18-closure-variants-unnamed",
+    "file": "src/scale/shape.ts",
+    "find": "    return { index: v.index, name: said(n, v.name), fields: fieldsOf(n, v.fields) };",
+    "replace": "    return { index: v.index, fields: fieldsOf(n, v.fields) };",
+    "test": "test/shape.test.ts",
+    "why": "variant names are in the shape, so ModelPrecision's variants swapped change it"
+  },
+  {
+    "id": "r18-closure-array-len-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "      return { desc: { ...base, element: nameOf(n, d.type), len: d.len }, names: [...params, d.type] };",
+    "replace": "      return { desc: { ...base, element: nameOf(n, d.type) }, names: [...params, d.type] };",
+    "test": "test/shape.test.ts",
+    "why": "an array's length is in the shape, so H256 turned into [u8; 20] changes it"
+  },
+  {
+    "id": "r18-closure-composite-undescribed",
+    "file": "src/scale/shape.ts",
+    "find": "      return { desc: { ...base, fields: fieldsOf(n, d.fields) }, names: [...params, ...d.fields.map((f) => f.type)] };",
+    "replace": "      return { desc: { ...base }, names: [...params, ...d.fields.map((f) => f.type)] };",
+    "test": "test/shape.test.ts",
+    "why": "a composite's fields are in the shape, so Sla.max_turns turned into u128 changes it"
+  },
+  {
+    "id": "r18-closure-root-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "  const roots = [version.type, ...held.flatMap((e) => [e.value, ...keyOf(e)]), ...constants.flatMap((c) => c.constants.flatMap((k) => (k.constant === null ? [] : [k.constant.type])))];",
+    "replace": "  const roots = [version.type];",
+    "test": "test/shape.test.ts",
+    "why": "the closure starts from every root the observatory relies on"
+  },
+  {
+    "id": "r18-scan-free-names-unread",
+    "file": "scripts/source-scan.mjs",
+    "find": "  if (isPure(file)) out.push(...pureProblems(ast, file));",
+    "replace": "",
+    "test": "scripts/source-scan.mjs",
+    "why": "a pure module names only the globals on PURE_GLOBALS"
+  },
+  {
+    "id": "r18-scan-shadow-allowed",
+    "file": "scripts/source-scan.mjs",
+    "find": "  for (const b of binds) if (GLOBAL_NAMES.has(b)) out.push",
+    "replace": "  for (const b of binds) if (b === \"\\u0000\") out.push",
+    "test": "scripts/source-scan.mjs",
+    "why": "a pure module declares no name of a global, so no local hides one"
+  },
+  {
+    "id": "r18-scan-destructured-random",
+    "file": "scripts/source-scan.mjs",
+    "find": "  for (const k of keys) if (PURE_MEMBERS.has(k)) out.push",
+    "replace": "  for (const k of keys) if (k === \"\\u0000\") out.push",
+    "test": "scripts/source-scan.mjs",
+    "why": "a key taken by destructuring is held to the member rule"
+  },
+  {
+    "id": "r18-scan-scale-entry-any",
+    "file": "scripts/source-scan.mjs",
+    "find": "    return into.startsWith(\"scale/\") && into !== SCALE_ENTRY ?",
+    "replace": "    return false ?",
+    "test": "scripts/source-scan.mjs",
+    "why": "outside src/scale only block.ts may be imported from it"
+  },
+  {
+    "id": "r19-entry-default-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "value: nameOf(n, e.value), default: hexOf(n, e.fallback) };",
+    "replace": "value: nameOf(n, e.value) };",
+    "test": "test/shape.test.ts",
+    "why": "each stated entry gives the default bytes the metadata states for it"
+  },
+  {
+    "id": "r19-session-roots-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "...held.flatMap((e) => [e.value, ...keyOf(e)])",
+    "replace": "...held.slice(0, 4).flatMap((e) => [e.value, ...keyOf(e)])",
+    "test": "test/shape.test.ts",
+    "why": "the type closure starts from the keys and values of every stated entry, FlopSessionKeys', ModelRegistry's, MinerStaking's and HwCalibration's too"
+  },
+  {
+    "id": "r19-session-pallet-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "  if (p === undefined) throw new ScaleError(`the metadata has no ${name} pallet`);",
+    "replace": "",
+    "test": "test/review-decoder.test.ts",
+    "why": "metadata without a stated pallet (FlopSessionKeys, ModelRegistry, MinerStaking and HwCalibration included) is refused with a ScaleError, not a TypeError"
+  },
+  {
+    "id": "r19-session-index-wrong",
+    "file": "src/scale/shape.ts",
+    "find": "      setPart(section, t.section, \"index\", p.index);",
+    "replace": "      setPart(section, t.section, \"index\", cc.index);",
+    "test": "test/shape.test.ts",
+    "why": "the shape states each stated pallet's own index"
+  },
+  {
+    "id": "r19-nonces-stated-as-sessions",
+    "file": "src/scale/shape.ts",
+    "find": "section.set(e.key, e.entry === null ? { ...ABSENT } : entryShape(n, e.entry));",
+    "replace": "section.set(e.key, e.entry === null ? { ...ABSENT } : entryShape(n, (stated.at(i) ?? []).at(0)?.entry ?? e.entry));",
+    "test": "test/shape.test.ts",
+    "why": "each entry is stated by its own modifier, key, value and default"
+  },
+  {
+    "id": "r19-stated-breakers-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "    [\"CircuitBreakers\", \"circuit_breakers\"],\n",
+    "replace": "",
+    "test": "test/storage-values.test.ts",
+    "why": "the door reads every entry the shape states"
+  },
+  {
+    "id": "r19-stated-extra-entry",
+    "file": "src/scale/shape.ts",
+    "find": "= statedEntriesOf(STATED_TABLE);",
+    "replace": "= Object.freeze([...statedEntriesOf(STATED_TABLE), Object.freeze([\"ModelRegistry\", \"ModelsByMiner\"] as const)]);",
+    "test": "test/stated-table.test.ts",
+    "why": "the door reads no entry the shape does not state: the list is the table's"
+  },
+  {
+    "id": "r19-door-stated-unchecked",
+    "file": "src/scale/block.ts",
+    "find": "  if (!market && !STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) throw",
+    "replace": "  if (false) throw",
+    "test": "test/storage-values.test.ts",
+    "why": "an entry the reviewed shape does not state is refused before anything else (Changed: block.ts names ModelRegistry.MarketStates beside STATED_ENTRIES in this check, so the find holds the line as it reads now)"
+  },
+  {
+    "id": "r19-door-key-unchecked",
+    "file": "src/scale/block.ts",
+    "find": "if (asked.at(b) !== built.at(b)) return fail(",
+    "replace": "if (false) return fail(",
+    "test": "test/storage-values.test.ts",
+    "why": "a value is never decoded under a key other than the entry's key for its parts"
+  },
+  {
+    "id": "r19-door-unpinned",
+    "file": "src/scale/block.ts",
+    "find": "  if (!pin.pinned) throw new InputRefusal(pin.refused);\n  if (market && !statesMarketPrice(",
+    "replace": "  if (!pin.pinned && false) throw new InputRefusal(pin.refused);\n  if (market && !statesMarketPrice(",
+    "test": "test/storage-values.test.ts",
+    "why": "a storage value is decoded only once the block pins to the reviewed shape (Changed: block.ts checks MarketStates against the pinned line right after the pin, so the find holds the pin's check and that next line)"
+  },
+  {
+    "id": "r19-door-optional-null-decoded",
+    "file": "src/scale/block.ts",
+    "find": "    if (e.modifier === \"Optional\") return",
+    "replace": "    if (false) return",
+    "test": "test/storage-values.test.ts",
+    "why": "an absent Optional value is null, never the metadata's placeholder bytes decoded"
+  },
+  {
+    "id": "r19-door-default-null-stored",
+    "file": "src/scale/block.ts",
+    "find": "return decoded(false, decodeValue(md, e.value, e.fallback));",
+    "replace": "return decoded(true, decodeValue(md, e.value, e.fallback));",
+    "test": "test/storage-values.test.ts",
+    "why": "a default the node did not send is never reported as stored"
+  },
+  {
+    "id": "r19-door-default-null-is-null",
+    "file": "src/scale/block.ts",
+    "find": "return decoded(false, decodeValue(md, e.value, e.fallback));",
+    "replace": "return decoded(false, null);",
+    "test": "test/storage-values.test.ts",
+    "why": "an absent Default value is the default the metadata states"
+  },
+  {
+    "id": "r19-door-bytes-not-stored",
+    "file": "src/scale/block.ts",
+    "find": "if (answer !== null) return decoded(true, decodeValue(md, e.value, answer));",
+    "replace": "if (answer !== null) return decoded(false, decodeValue(md, e.value, answer));",
+    "test": "test/storage-values.test.ts",
+    "why": "an answer with bytes is a stored value"
+  },
+  {
+    "id": "r19-door-answer-read-twice",
+    "file": "src/scale/block.ts",
+    "find": "const answer = raw === null ? null : copyBytes(raw, \"the answer\");",
+    "replace": "const answer = raw === null ? null : copyBytes(i.answer, \"the answer\");",
+    "test": "test/storage-values.test.ts",
+    "why": "each field of the input is read once, so a getter cannot give the check one value and the decode another"
+  },
+  {
+    "id": "r19-door-key-parts-uncopied",
+    "file": "src/scale/block.ts",
+    "find": "keys.push(copyBytes(readField(() => Array.prototype.at.call(list, k), `key part ${k}`), `key part ${k}`));",
+    "replace": "keys.push(Array.prototype.at.call(list, k) as Uint8Array);",
+    "test": "test/storage-values.test.ts",
+    "why": "every key part must be bytes, and is copied"
+  },
+  {
+    "id": "r19-door-strings-unchecked",
+    "file": "src/scale/block.ts",
+    "find": "  if (typeof pallet !== \"string\" || typeof name !== \"string\" || pallet.length > MAX_NAME_INPUT || name.length > MAX_NAME_INPUT) {",
+    "replace": "  if (false) {",
+    "test": "test/storage-values.test.ts",
+    "why": "the pallet and entry are refused unless they are strings"
+  },
+  {
+    "id": "rs-door-default-stored-true",
+    "file": "src/scale/block.ts",
+    "find": "return decoded(false, decodeValue(md, e.value, e.fallback));",
+    "replace": "return decoded(true, decodeValue(md, e.value, e.fallback));",
+    "test": "test/storage-values.test.ts",
+    "why": "a default the chain did not send is marked stored"
+  },
+  {
+    "id": "rs-door-optional-as-default",
+    "file": "src/scale/block.ts",
+    "find": "    if (e.modifier === \"Optional\") return",
+    "replace": "    if (e.modifier === \"Optional\" && entry === \"Channels\") return",
+    "test": "test/storage-values.test.ts",
+    "why": "an absent Optional session or breaker decodes the 0x00 default instead of null"
+  },
+  {
+    "id": "rs-door-stored-when-differs",
+    "file": "src/scale/block.ts",
+    "find": "if (answer !== null) return decoded(true, decodeValue(md, e.value, answer));",
+    "replace": "if (answer !== null) return decoded(answer.length !== e.fallback.length || answer.some((x, j) => x !== e.fallback.at(j)), decodeValue(md, e.value, answer));",
+    "test": "test/storage-values.test.ts",
+    "why": "bytes equal to the default are marked not stored"
+  },
+  {
+    "id": "rs-door-key-prefix-match",
+    "file": "src/scale/block.ts",
+    "find": "if (askedLength !== built.length) return fail(",
+    "replace": "if (askedLength < built.length) return fail(",
+    "test": "test/storage-values.test.ts",
+    "why": "a key asked with bytes after the built key is taken"
+  },
+  {
+    "id": "rs-door-key-last-byte-ignored",
+    "file": "src/scale/block.ts",
+    "find": "for (let b = 0; b < built.length; b++) if",
+    "replace": "for (let b = 0; b < built.length - 1; b++) if",
+    "test": "test/storage-values.test.ts",
+    "why": "the last byte of the key asked is not compared"
+  },
+  {
+    "id": "rs-door-key-entry-only",
+    "file": "src/scale/block.ts",
+    "find": "for (let b = 0; b < built.length; b++) if",
+    "replace": "for (let b = 0; b < 32; b++) if",
+    "test": "test/storage-values.test.ts",
+    "why": "only the pallet and entry hashes of the key are compared"
+  },
+  {
+    "id": "rs-door-key-unchecked-plain",
+    "file": "src/scale/block.ts",
+    "find": "if (asked.at(b) !== built.at(b)) return fail(",
+    "replace": "if (keys.length > 0 && asked.at(b) !== built.at(b)) return fail(",
+    "test": "test/storage-values.test.ts",
+    "why": "the key of a plain entry is not compared"
+  },
+  {
+    "id": "rs-door-stated-or",
+    "file": "src/scale/block.ts",
+    "find": "p === pallet && e === entry",
+    "replace": "p === pallet || e === entry",
+    "test": "test/storage-values.test.ts",
+    "why": "an entry is stated when only its pallet or only its name matches"
+  },
+  {
+    "id": "rs-door-stated-case",
+    "file": "src/scale/block.ts",
+    "find": "p === pallet && e === entry",
+    "replace": "p.toLowerCase() === pallet.toLowerCase() && e === entry",
+    "test": "test/storage-values.test.ts",
+    "why": "a pallet name in another case reaches the door"
+  },
+  {
+    "id": "rs-door-stated-trim",
+    "file": "src/scale/block.ts",
+    "find": "p === pallet && e === entry",
+    "replace": "p === pallet && e === entry.trim()",
+    "test": "test/storage-values.test.ts",
+    "why": "an entry name with a trailing space reaches the door"
+  },
+  {
+    "id": "rs-door-answer-uncopied",
+    "file": "src/scale/block.ts",
+    "find": "const answer = raw === null ? null : copyBytes(raw, \"the answer\");",
+    "replace": "const answer = raw === null ? null : (raw as Uint8Array);",
+    "test": "test/storage-values.test.ts",
+    "why": "the answer is not checked to be bytes"
+  },
+  {
+    "id": "rs-door-keys-uncopied",
+    "file": "src/scale/block.ts",
+    "find": "keys.push(copyBytes(readField(() => Array.prototype.at.call(list, k), `key part ${k}`), `key part ${k}`));",
+    "replace": "keys.push(Array.prototype.at.call(list, k) as Uint8Array);",
+    "test": "test/storage-values.test.ts",
+    "why": "the key parts are not checked to be bytes"
+  },
+  {
+    "id": "rs-door-undefined-answer-absent",
+    "file": "src/scale/block.ts",
+    "find": "const answer = raw === null ? null : copyBytes(raw, \"the answer\");",
+    "replace": "const answer = raw === null || raw === undefined ? null : copyBytes(raw, \"the answer\");",
+    "test": "test/storage-values.test.ts",
+    "why": "a missing answer is taken as absent"
+  },
+  {
+    "id": "rs-shape-one-hasher",
+    "file": "src/scale/shape.ts",
+    "find": "return { modifier: said(n, e.modifier), hashers: e.hashers.map((h) => said(n, h)), key:",
+    "replace": "return { modifier: said(n, e.modifier), hashers: e.hashers.slice(0, 1).map((h) => said(n, h)), key:",
+    "test": "test/shape.test.ts",
+    "why": "a double map is stated with one hasher"
+  },
+  {
+    "id": "rs-shape-keyOf-empty",
+    "file": "src/scale/shape.ts",
+    "find": "const keyOf = (e: StorageEntry): number[] => (e.key === null ? [] : [e.key]);",
+    "replace": "const keyOf = (e: StorageEntry): number[] => (e.key === null || e.hashers.length > 1 ? [] : [e.key]);",
+    "test": "test/shape.test.ts",
+    "why": "the key type of a double map is not in the closure"
+  },
+  {
+    "id": "rs-shape-breakers-as-sessions",
+    "file": "src/scale/shape.ts",
+    "find": "section.set(e.key, e.entry === null ? { ...ABSENT } : entryShape(n, e.entry));",
+    "replace": "section.set(e.key, e.entry === null ? { ...ABSENT } : entryShape(n, (stated.at(i) ?? []).at(-1)?.entry ?? e.entry));",
+    "test": "test/shape.test.ts",
+    "why": "an entry is stated as another of its pallet"
+  },
+  {
+    "id": "rs-shape-sessions-modifier",
+    "file": "src/scale/shape.ts",
+    "find": "return { modifier: said(n, e.modifier), hashers: e.hashers.map((h) => said(n, h)), key:",
+    "replace": "return { modifier: said(n, e.hashers.length > 1 ? \"Optional\" : e.modifier), hashers: e.hashers.map((h) => said(n, h)), key:",
+    "test": "test/shape.test.ts",
+    "why": "a Default double map is stated Optional"
+  },
+  {
+    "id": "rs-shape-default-optional-hidden",
+    "file": "src/scale/shape.ts",
+    "find": "default: hexOf(n, e.fallback) };",
+    "replace": "default: e.modifier === \"Default\" ? hexOf(n, e.fallback) : \"0x00\" };",
+    "test": "test/review-decoder.test.ts",
+    "why": "an Optional entry's default bytes are stated as the metadata gives them, shown on a synthetic metadata whose Optional default is not 0x00"
+  },
+  {
+    "id": "r20-copy-through-iterator",
+    "file": "src/scale/shape.ts",
+    "find": "    const length = Uint8Array.prototype.findLastIndex.call(v, () => true) + 1;",
+    "replace": "    const length = (v as Uint8Array).byteLength;",
+    "test": "test/storage-values.test.ts",
+    "why": "the length of the bytes is read from the typed array's internal slots, so a Proxy over a Uint8Array is refused and nothing of it is read"
+  },
+  {
+    "id": "r20-foreign-message-shown",
+    "file": "src/scale/shape.ts",
+    "find": "  } catch {\n    throw new ScaleError(`${what} could not be read`);",
+    "replace": "  } catch (x) {\n    throw new ScaleError(String((x as Error).message));",
+    "test": "test/storage-values.test.ts",
+    "why": "anything thrown while a field is read is a refusal of ours, never the foreign error's message"
+  },
+  {
+    "id": "r20-input-object-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "  if (typeof input !== \"object\" || input === null) throw new ScaleError(\"the input is not an object\");",
+    "replace": "",
+    "test": "test/storage-values.test.ts",
+    "why": "an input that is not an object is refused as such"
+  },
+  {
+    "id": "r20-spec-name-unbounded",
+    "file": "src/scale/shape.ts",
+    "find": "  if (specName.length > MAX_NAME_INPUT) throw",
+    "replace": "  if (false) throw",
+    "test": "test/storage-values.test.ts",
+    "why": "a spec name longer than the bound is refused unread"
+  },
+  {
+    "id": "r20-shape-prefix-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "      setPart(section, t.section, \"storage_prefix\", prefixOf(p));\n",
+    "replace": "",
+    "test": "test/shape.test.ts",
+    "why": "the shape states the storage prefix of each stated pallet"
+  },
+  {
+    "id": "r20-door-reads-keys-first",
+    "file": "src/scale/block.ts",
+    "find": "  const pallet = readField(() => i.pallet, \"the pallet\");",
+    "replace": "  readField(() => i.keys, \"the key parts\");\n  const pallet = readField(() => i.pallet, \"the pallet\");",
+    "test": "test/storage-values.test.ts",
+    "why": "an unstated entry is refused before any field but the pallet and the entry is read"
+  },
+  {
+    "id": "r20-door-key-length-unchecked",
+    "file": "src/scale/block.ts",
+    "find": "if (askedLength !== built.length) return fail(",
+    "replace": "if (false) return fail(",
+    "test": "test/storage-values.test.ts",
+    "why": "a key asked of another length is refused by its length"
+  },
+  {
+    "id": "r20-door-name-unbounded",
+    "file": "src/scale/block.ts",
+    "find": "pallet.length > MAX_NAME_INPUT || name.length > MAX_NAME_INPUT",
+    "replace": "pallet.length > 2 * MAX_NAME_INPUT || name.length > MAX_NAME_INPUT",
+    "test": "test/storage-values.test.ts",
+    "why": "the pallet and entry names are bounded"
+  },
+  {
+    "id": "r20-door-count-unchecked",
+    "file": "src/scale/block.ts",
+    "find": "  if (count !== parts) return fail(",
+    "replace": "  if (false) return fail(",
+    "test": "test/storage-values.test.ts",
+    "why": "the key parts are read only once their count is the entry's"
+  },
+  {
+    "id": "r20-copy-size-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "  if (length > MAX_INPUT_BYTES) throw new ScaleError(",
+    "replace": "  if (false) throw new ScaleError(",
+    "test": "test/storage-values.test.ts",
+    "why": "bytes past MAX_INPUT_BYTES are refused by their length, before anything is copied"
+  },
+  {
+    "id": "r20-copy-through-species",
+    "file": "src/scale/shape.ts",
+    "find": "    Uint8Array.prototype.set.call(own, v as Uint8Array);",
+    "replace": "    own.set(Uint8Array.prototype.slice.call(v as Uint8Array));",
+    "test": "test/storage-values.test.ts",
+    "why": "the copy asks nothing of the caller's object: not its constructor, not its species"
+  },
+  {
+    "id": "r22-runtime-trailing-byte",
+    "file": "src/scale/block.ts",
+    "find": "    r.end(\"the LastRuntimeUpgrade\");\n",
+    "replace": "",
+    "test": "test/block-runtime.test.ts",
+    "why": "a record with a byte after it names no runtime"
+  },
+  {
+    "id": "r22-runtime-name-ignored",
+    "file": "src/scale/block.ts",
+    "find": "REVIEWED.find((x) => x.specName === name && BigInt(x.specVersion) === version)",
+    "replace": "REVIEWED.find((x) => BigInt(x.specVersion) === version)",
+    "test": "test/block-runtime.test.ts",
+    "why": "the spec name must match as well as the version"
+  },
+  {
+    "id": "r22-runtime-u32-unchecked",
+    "file": "src/scale/block.ts",
+    "find": "    if (version > U32_MAX) throw",
+    "replace": "    if (false) throw",
+    "test": "test/block-runtime.test.ts",
+    "why": "a spec version past u32 is no Compact<u32>"
+  },
+  {
+    "id": "r22-runtime-name-unbounded",
+    "file": "src/scale/block.ts",
+    "find": "    if (name.length > MAX_NAME_INPUT) throw new ScaleError(`the spec name is longer than ${MAX_NAME_INPUT} characters`);\n",
+    "replace": "",
+    "test": "test/block-runtime.test.ts",
+    "why": "a spec name past 256 characters is refused before it is printed"
+  },
+  {
+    "id": "r22-runtime-version-first-line",
+    "file": "src/scale/block.ts",
+    "find": "  if (line === undefined) return { found: false, refused: `no reviewed runtime:",
+    "replace": "  if (line === undefined && version < 0n) return { found: false, refused: `no reviewed runtime:",
+    "test": "test/block-runtime.test.ts",
+    "why": "a spec no line names is refused, never answered with no line"
+  },
+  {
+    "id": "r22-diff-field-types-ignored",
+    "file": "scripts/shape-diff.mjs",
+    "find": "const fields = (fs) => fs.map((f) => `${f.name ?? \"\"}:${of(f.type)}`).join(\",\");",
+    "replace": "const fields = (fs) => fs.map((f) => `${f.name ?? \"\"}`).join(\",\");",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "the structure of a type holds the types of its fields, so a changed field type is a difference"
+  },
+  {
+    "id": "r22-diff-by-name",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    if (sa(x) === sb(y)) return;",
+    "replace": "    if (x === y) return;\n    if (sa(x) === sb(y)) return;",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "types are compared by structure; a name equal in both shapes is no proof the type is the same"
+  },
+  {
+    "id": "r22-diff-index-ignored",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    same(`${name} index`, a[k].index, b[k].index);\n",
+    "replace": "",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a pallet's index is a difference"
+  },
+  {
+    "id": "r22-diff-added-event-dropped",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    for (const [n, v] of mb) if (!ma.has(n)) out.add(",
+    "replace": "    for (const [n, v] of mb) if (false) out.add(",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "an added event is a difference"
+  },
+  {
+    "id": "r22-metadata-by-block-not-sha",
+    "file": "test/helpers/recorded-upgrade.ts",
+    "find": "      const m = metadata.get(sha);",
+    "replace": "      const m = [...metadata.values()].at(-1);",
+    "test": "test/upgrade-decode.test.ts",
+    "why": "a block's metadata is found by the sha256 its runtime's line names, not taken from what the block answered last"
+  },
+  {
+    "id": "reviewed-metadata-unknown-spec-takes-first",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "  if (typeof line === \"string\") throw new Error(line);\n  return line;\n",
+    "replace": "  if (typeof line === \"string\") return lines[0] as ReviewedShape;\n  return line;\n",
+    "test": "test/upgrade-recording.test.ts",
+    "why": "a spec no reviewed line names is refused, never read with another spec's metadata (list 5)"
+  },
+  {
+    "id": "r23-pin-line-not-copied",
+    "file": "src/scale/shape.ts",
+    "find": "{ pinned: true, metadata: p.metadata, reviewed: reviewedCopy(p.reviewed) }",
+    "replace": "{ pinned: true, metadata: p.metadata, reviewed: p.reviewed }",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "pinShape answers a fresh copy of the line"
+  },
+  {
+    "id": "r23-events-line-not-copied",
+    "file": "src/scale/block.ts",
+    "find": "reviewed: reviewedCopy(pin.reviewed), events:",
+    "replace": "reviewed: pin.reviewed, events:",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "decodeBlockEvents answers a fresh copy of the line"
+  },
+  {
+    "id": "r23-storage-line-not-copied",
+    "file": "src/scale/block.ts",
+    "find": "reviewed: reviewedCopy(pin.reviewed), stored,",
+    "replace": "reviewed: pin.reviewed, stored,",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "decodeStorageValue answers a fresh copy of the line"
+  },
+  {
+    "id": "r23-runtime-line-not-copied",
+    "file": "src/scale/block.ts",
+    "find": "return { found: true, reviewed: reviewedCopy(ofChain) };",
+    "replace": "return { found: true, reviewed: ofChain };",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "runtimeOfBlock answers a fresh copy of the line"
+  },
+  {
+    "id": "r23-reviewed-not-frozen",
+    "file": "src/scale/shape.ts",
+    "find": "export const REVIEWED: readonly ReviewedShape[] = Object.freeze([",
+    "replace": "export const REVIEWED: readonly ReviewedShape[] = ([",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "REVIEWED is frozen: no line is added or removed"
+  },
+  {
+    "id": "r23-reviewed-old-line-not-frozen",
+    "file": "src/scale/shape.ts",
+    "find": "  Object.freeze({\n    specName: \"tzkv-runtime\",\n    specVersion: 1014014,",
+    "replace": "  ({\n    specName: \"tzkv-runtime\",\n    specVersion: 1014014,",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "the line of 1014014 is frozen"
+  },
+  {
+    "id": "r23-reviewed-new-line-not-frozen",
+    "file": "src/scale/shape.ts",
+    "find": "  Object.freeze({\n    specName: \"tzkv-runtime\",\n    specVersion: 1014020,",
+    "replace": "  ({\n    specName: \"tzkv-runtime\",\n    specVersion: 1014020,",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "the line of 1014020 is frozen"
+  },
+  {
+    "id": "r23-stated-not-frozen",
+    "file": "src/scale/shape.ts",
+    "find": "  return Object.freeze(table.flatMap((p) => p.entries.map(",
+    "replace": "  return (table.flatMap((p) => p.entries.map(",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "STATED_ENTRIES is frozen: no entry is added"
+  },
+  {
+    "id": "r23-stated-pair-not-frozen",
+    "file": "src/scale/shape.ts",
+    "find": "p.entries.map((e) => Object.freeze([p.pallet, e.entry] as const))",
+    "replace": "p.entries.map((e) => [p.pallet, e.entry] as const)",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "a stated pair is frozen"
+  },
+  {
+    "id": "r23-primitives-not-frozen",
+    "file": "src/scale/metadata.ts",
+    "find": "export const PRIMITIVES = Object.freeze([",
+    "replace": "export const PRIMITIVES = ([",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "PRIMITIVES is frozen"
+  },
+  {
+    "id": "r23-hashers-not-frozen",
+    "file": "src/scale/metadata.ts",
+    "find": "export const HASHERS = Object.freeze([",
+    "replace": "export const HASHERS = ([",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "HASHERS is frozen"
+  },
+  {
+    "id": "rv-rt-u32-off-by-one",
+    "file": "src/scale/block.ts",
+    "find": "if (version > U32_MAX)",
+    "replace": "if (version >= U32_MAX)",
+    "test": "test/block-runtime.test.ts",
+    "why": "the largest u32, 4294967295, is a spec version, not a refusal"
+  },
+  {
+    "id": "rv-diff-cyclic-memo",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    if (!cyclic) memo.set(name, h);",
+    "replace": "    memo.set(name, h);",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a type's structure is the same whatever was asked before it, a recursive type included"
+  },
+  {
+    "id": "rv-diff-variant-index-not-in-structure",
+    "file": "scripts/shape-diff.mjs",
+    "find": "`${v.index} ${v.name}(${fields(v.fields)})`",
+    "replace": "`${v.name}(${fields(v.fields)})`",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a variant's index is part of a type's structure"
+  },
+  {
+    "id": "rv-diff-array-len-not-in-structure",
+    "file": "scripts/shape-diff.mjs",
+    "find": "text = `array ${t.len} ${of(t.element)}`",
+    "replace": "text = `array ${of(t.element)}`",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "an array's length is part of a type's structure"
+  },
+  {
+    "id": "rv-diff-path-not-in-structure",
+    "file": "scripts/shape-diff.mjs",
+    "find": "text = `composite ${t.path.join(\"::\")} {${fields(t.fields)}}`",
+    "replace": "text = `composite {${fields(t.fields)}}`",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a composite's path is part of a type's structure, so H256 is not AccountId32"
+  },
+  {
+    "id": "rv-diff-names-unchecked",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    if (na !== nb) {",
+    "replace": "    if (false) {",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a renamed or moved field is a difference"
+  },
+  {
+    "id": "rv-diff-removed-dropped",
+    "file": "scripts/shape-diff.mjs",
+    "find": "for (const [n, v] of ma) if (!mb.has(n)) out.add(",
+    "replace": "for (const [n, v] of ma) if (false) out.add(",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a removed variant or event is a difference"
+  },
+  {
+    "id": "rv-diff-moved-dropped",
+    "file": "scripts/shape-diff.mjs",
+    "find": "if (x.index !== y.index) out.add(",
+    "replace": "if (false) out.add(",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a variant moved to another index is a difference"
+  },
+  {
+    "id": "rv-diff-modifier-dropped",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    same(`${name} modifier`, x.modifier, y.modifier);\n",
+    "replace": "",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "an entry's modifier is a difference"
+  },
+  {
+    "id": "rv-diff-key-dropped",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    else if (x.key !== null) typeDiff(x.key, y.key, `${name} key`);\n",
+    "replace": "\n",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "an entry's key type is a difference"
+  },
+  {
+    "id": "rv-diff-version-dropped",
+    "file": "scripts/shape-diff.mjs",
+    "find": "  typeDiff(a.system.version, b.system.version, \"System.Version\");\n",
+    "replace": "",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "the System.Version type is a difference"
+  },
+  {
+    "id": "rv-diff-tuple-not-in-structure",
+    "file": "scripts/shape-diff.mjs",
+    "find": "text = `tuple (${t.types.map(of).join(\",\")})`",
+    "replace": "text = `tuple ${t.types.length}`",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a tuple's types are part of its structure"
+  },
+  {
+    "id": "rv-diff-compact-not-in-structure",
+    "file": "scripts/shape-diff.mjs",
+    "find": "text = `compact ${of(t.type)}`",
+    "replace": "text = `compact`",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a compact's inner type is part of its structure"
+  },
+  {
+    "id": "rv-diff-tuple-length",
+    "file": "scripts/shape-diff.mjs",
+    "find": "if (ta.types.length !== tb.types.length) out.add",
+    "replace": "if (false) out.add",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a tuple that lost a part is a difference"
+  },
+  {
+    "id": "r23-diff-schema-unchecked",
+    "file": "scripts/shape-diff.mjs",
+    "find": "  if (s.schema !== SHAPE_SCHEMA) refuse(",
+    "replace": "  if (false) refuse(",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a shape of another format version is refused"
+  },
+  {
+    "id": "r23-diff-extra-part-allowed",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    if (extra.length > 0) refuse(",
+    "replace": "    if (false) refuse(",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a part the diff does not read is refused, so none is missed"
+  },
+  {
+    "id": "r23-diff-refusal-exit-0",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    if (e instanceof ShapeRefused) return { code: 2,",
+    "replace": "    if (e instanceof ShapeRefused) return { code: 0,",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "a refused input exits 2, never 0"
+  },
+  {
+    "id": "r23-diff-specs-line-dropped",
+    "file": "scripts/shape-diff.mjs",
+    "find": "  return [`specs: ${a.spec_name} ${a.spec_version} to ${b.spec_name} ${b.spec_version}`, ...lines.sort()];",
+    "replace": "  return lines.sort();",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "the first line names both specs"
+  },
+  {
+    "id": "r23-diff-stated-lists-dropped",
+    "file": "scripts/shape-diff.mjs",
+    "find": "  fieldsDiff(a.compute_channel.channels.fields, b.compute_channel.channels.fields, \"ComputeChannel.Channels fields\");\n",
+    "replace": "",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "the stated lists are compared"
+  },
+  {
+    "id": "r23-diff-seen-by-label",
+    "file": "scripts/shape-diff.mjs",
+    "find": "    const key = JSON.stringify([x, y]);",
+    "replace": "    const key = JSON.stringify([x, y, label]);",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "each pair of types is followed once, so a changed recursive type ends"
+  },
+  {
+    "id": "uw-runtime-named-dropped",
+    "file": "src/scale/block.ts",
+    "find": "named: { specName: name, specVersion: Number(version) } };",
+    "replace": "named: null };",
+    "test": "test/block-runtime.test.ts",
+    "why": "a refusal of a whole record names the spec it states (upgrade watch, D3)"
+  },
+  {
+    "id": "uw-runtime-named-on-no-record",
+    "file": "src/scale/block.ts",
+    "find": "refused: `no reviewed runtime: ${e.message}`, named: null };",
+    "replace": "refused: `no reviewed runtime: ${e.message}`, named: { specName: \"\", specVersion: 0 } };",
+    "test": "test/block-runtime.test.ts",
+    "why": "bytes that are no whole record name no spec (upgrade watch, D3)"
+  },
+  {
+    "id": "uw-runtime-named-version-as-text",
+    "file": "src/scale/block.ts",
+    "find": "specVersion: Number(version) } };",
+    "replace": "specVersion: version } };",
+    "test": "test/block-runtime.test.ts",
+    "why": "the named version is a number, as a REVIEWED line holds it (upgrade watch, D3)"
+  },
+  {
+    "id": "uw-runtime-named-name-trimmed",
+    "file": "src/scale/block.ts",
+    "find": "named: { specName: name,",
+    "replace": "named: { specName: name.trim(),",
+    "test": "test/block-runtime.test.ts",
+    "why": "the named spec name is the record's own, never cleaned (upgrade watch, D3)"
+  },
+  {
+    "id": "uw-runtime-named-on-found",
+    "file": "src/scale/block.ts",
+    "find": "return { found: true, reviewed: reviewedCopy(ofChain) };",
+    "replace": "return { found: true, reviewed: reviewedCopy(ofChain), named: null };",
+    "test": "test/block-runtime.test.ts",
+    "why": "a found answer is the line alone (upgrade watch, D3)"
+  },
+  {
+    "id": "r29-table-entry-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "    [\"Account\", \"account\"],\n",
+    "replace": "",
+    "test": "test/stated-table.test.ts",
+    "why": "the table states System.Account, so the list and the shape hold it"
+  },
+  {
+    "id": "r29-table-key-not-snake",
+    "file": "src/scale/shape.ts",
+    "find": "[\"FailedAcks\", \"failed_acks\"]",
+    "replace": "[\"FailedAcks\", \"failedacks\"]",
+    "test": "test/stated-table.test.ts",
+    "why": "an entry's key is its name in snake case"
+  },
+  {
+    "id": "r29-table-entries-not-frozen",
+    "file": "src/scale/shape.ts",
+    "find": "entries: Object.freeze(entries.map(([entry, key]) => Object.freeze({ entry, key })))",
+    "replace": "entries: entries.map(([entry, key]) => ({ entry, key }))",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "a stated pallet's entry list and each entry are frozen"
+  },
+  {
+    "id": "r29-table-not-frozen",
+    "file": "src/scale/shape.ts",
+    "find": "export const STATED_TABLE: readonly StatedPallet[] = Object.freeze([",
+    "replace": "export const STATED_TABLE: readonly StatedPallet[] = ([",
+    "test": "test/reviewed-frozen.test.ts",
+    "why": "the stated table is frozen: no pallet is added"
+  },
+  {
+    "id": "r29-section-entries-dropped",
+    "file": "src/scale/shape.ts",
+    "find": "      for (const e of stated.at(i) ?? []) section.set(e.key, e.entry === null ? { ...ABSENT } : entryShape(n, e.entry));\n",
+    "replace": "",
+    "test": "test/stated-table.test.ts",
+    "why": "deriveShape writes one entry for each line of the table"
+  },
+  {
+    "id": "r29-pin-format-unnamed",
+    "file": "src/scale/shape.ts",
+    "find": "    return refuse(`the shape file given is not the reviewed ${reviewed.shapeFile}${named",
+    "replace": "    return refuse(`the shape file given is not the reviewed ${reviewed.shapeFile}${null",
+    "test": "test/shape-at-2.test.ts",
+    "why": "the pin's refusal of a shape file of another format names both formats"
+  },
+  {
+    "id": "r29-schema-named-any-indent",
+    "file": "src/scale/shape.ts",
+    "find": "/\\n {2}\"schema\"",
+    "replace": "/\\n {2,}\"schema\"",
+    "test": "test/shape-at-2.test.ts",
+    "why": "the schema is read only from the top level line shapeText writes"
+  },
+  {
+    "id": "r29-writer-writes-unasked",
+    "file": "test/helpers/shape-file.ts",
+    "find": "  if (write) {",
+    "replace": "  if (true) {",
+    "test": "test/write-shape.test.ts",
+    "why": "the shape writer writes only with --write"
+  },
+  {
+    "id": "r29-writer-format-unnamed",
+    "file": "test/helpers/shape-file.ts",
+    "find": "const format = named !== null && named !== SHAPE_SCHEMA ?",
+    "replace": "const format = false ?",
+    "test": "test/shape-at-2.test.ts",
+    "why": "the writer's compare names both formats for a committed file of another"
+  },
+  {
+    "id": "r29-writer-leading-zero",
+    "file": "test/helpers/shape-file.ts",
+    "find": "/^[1-9][0-9]*$/",
+    "replace": "/^[0-9]+$/",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer's --spec takes no leading zero"
+  },
+  {
+    "id": "r29-writer-derive-throws",
+    "file": "test/helpers/shape-file.ts",
+    "find": "    derived = io.derive(key, lines);\n  } catch (e) {",
+    "replace": "    derived = io.derive(key, lines);\n  } catch (e) {\n    if (e !== null) throw e;",
+    "test": "test/write-shape.test.ts",
+    "why": "the writer refuses in one line, exit 2, when the metadata cannot be derived"
+  },
+  {
+    "id": "r29-diff-entry-unread",
+    "file": "scripts/shape-diff.mjs",
+    "find": "  [\"miner_staking\", \"miners\", \"MinerStaking.Miners\"],\n",
+    "replace": "",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "the shape diff compares every stated entry, the ones decoder-shape@3 adds too"
+  },
+  {
+    "id": "r29-diff-schema-at-2",
+    "file": "scripts/shape-diff.mjs",
+    "find": "export const SHAPE_SCHEMA = \"flop-observatory/decoder-shape@5\";",
+    "replace": "export const SHAPE_SCHEMA = \"flop-observatory/decoder-shape@2\";",
+    "test": "test/shape-at-2.test.ts",
+    "why": "the shape diff reads decoder-shape@5 and refuses @2"
+  },
+  {
+    "id": "pin-derived-shape-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "    if (derived !== i.shapeText) return refuse(`the shape derived from the metadata differs from ${reviewed.shapeFile}`);\n",
+    "replace": "",
+    "test": "test/shape-pin-derived.test.ts",
+    "why": "the pin's fourth refusal: a shape derived again from the metadata that differs from the reviewed file is refused (audit 56b900b note 5)"
+  },
+  {
+    "id": "r36-absent-entry-read-as-nothing-stored",
+    "file": "src/scale/block.ts",
+    "find": "  if (e === null) throw absent(pin.reviewed, \"storage entry\", name);",
+    "replace": "  if (e === null) return decoded(false, null);",
+    "test": "test/stated-entries.test.ts",
+    "why": "a stated entry the runtime does not have is refused in words that name the spec and the entry, never read as nothing stored"
+  },
+  {
+    "id": "r36-absent-entry-given-a-type",
+    "file": "src/scale/shape.ts",
+    "find": "e.entry === null ? { ...ABSENT } : entryShape(n, e.entry)",
+    "replace": "e.entry === null ? { ...ABSENT, value: \"u8\" } : entryShape(n, e.entry)",
+    "test": "test/stated-table.test.ts",
+    "why": "an absent entry is written in the one absent form, which says it is absent and nothing else"
+  },
+  {
+    "id": "r36-absent-constant-given-a-type",
+    "file": "src/scale/shape.ts",
+    "find": "k.constant === null ? { ...ABSENT } : { type:",
+    "replace": "k.constant === null ? { ...ABSENT, type: \"u32\" } : { type:",
+    "test": "test/stated-constants.test.ts",
+    "why": "an absent constant is written in the one absent form"
+  },
+  {
+    "id": "r36-constant-value-of-another",
+    "file": "src/scale/shape.ts",
+    "find": "value: hexOf(n, k.constant.value) }",
+    "replace": "value: hexOf(n, (c.constants.at(0)?.constant ?? k.constant).value) }",
+    "test": "test/stated-constants.test.ts",
+    "why": "each constant is stated with its own value bytes"
+  },
+  {
+    "id": "r36-constant-type-dropped-from-roots",
+    "file": "src/scale/shape.ts",
+    "find": ", ...constants.flatMap((c) => c.constants.flatMap((k) => (k.constant === null ? [] : [k.constant.type])))];",
+    "replace": "];",
+    "test": "test/review-decoder.test.ts",
+    "why": "each stated constant's type is a root of the type closure"
+  },
+  {
+    "id": "r36-constant-table-section-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "    if (p.section !== c.section) throw",
+    "replace": "    if (false) throw",
+    "test": "test/stated-constants.test.ts",
+    "why": "a pallet of the constant table writes into its own section of the shape"
+  },
+  {
+    "id": "r36-door-unstated-constant-answered",
+    "file": "src/scale/block.ts",
+    "find": "  if (!STATED_CONSTANTS.some(([p, c]) => p === pallet && c === constant)) throw",
+    "replace": "  if (false) throw",
+    "test": "test/stated-constants.test.ts",
+    "why": "the door refuses a constant the shape does not state, before any other field is read"
+  },
+  {
+    "id": "r36-door-absent-constant-answered",
+    "file": "src/scale/block.ts",
+    "find": "  if (c === null) throw absent(pin.reviewed, \"constant\", name);",
+    "replace": "  if (c === null) return { decoded: true, reviewed: reviewedCopy(pin.reviewed), value: null };",
+    "test": "test/stated-constants.test.ts",
+    "why": "an absent constant is refused in words that name the spec and the constant"
+  },
+  {
+    "id": "r36-door-constant-pin-skipped",
+    "file": "src/scale/block.ts",
+    "find": "  if (!pin.pinned) throw new InputRefusal(pin.refused);\n  const name = `${pallet}.${constant}`;",
+    "replace": "  if (!pin.pinned && false) throw new InputRefusal(pin.refused);\n  const name = `${pallet}.${constant}`;",
+    "test": "test/stated-constants.test.ts",
+    "why": "a constant's value is given only once the runtime pins to the reviewed shape, the pin a stored value's read passes"
+  },
+  {
+    "id": "r36-door-constant-of-another",
+    "file": "src/scale/block.ts",
+    "find": "value: decodeValue(pin.metadata, c.type, c.value) }",
+    "replace": "value: decodeValue(pin.metadata, c.type, (statedConstantIn(pin.metadata, pallet, \"BasePerTurn\") ?? c).value) }",
+    "test": "test/stated-constants.test.ts",
+    "why": "the door gives the value of the constant asked, not another's"
+  },
+  {
+    "id": "r36-record-shape-of-today",
+    "file": "test/helpers/shape-of-its-day.ts",
+    "find": "  \"research/2026-11-12-session-rerun-1014020/results.json\": \"flop-observatory/decoder-shape@3\",",
+    "replace": "  \"research/2026-11-12-session-rerun-1014020/results.json\": \"flop-observatory/decoder-shape@4\",",
+    "test": "test/rerun-results.test.ts",
+    "why": "a committed record keeps the shape name of its day"
+  },
+  {
+    "id": "r36-final-record-shape-of-today",
+    "file": "test/helpers/shape-of-its-day.ts",
+    "find": "  \"research/2026-11-12-encoder-devnet-test/results.final.json\": \"flop-observatory/decoder-shape@3\",",
+    "replace": "  \"research/2026-11-12-encoder-devnet-test/results.final.json\": \"flop-observatory/decoder-shape@4\",",
+    "test": "test/encoder-results.test.ts",
+    "why": "a committed record keeps the shape name of its day"
+  },
+  {
+    "id": "r36f-pallet-without-storage",
+    "file": "src/scale/shape.ts",
+    "find": "  if (storage === null) throw new ScaleError(`pallet ${pallet} has no storage`);",
+    "replace": "  if (storage === null) return null;",
+    "test": "test/shape4-review-fixes.test.ts",
+    "why": "a stated pallet with no storage part refuses the whole shape, never six absent entries under an empty prefix"
+  },
+  {
+    "id": "r36f-entry-key-part-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "      if (sectionParts(p.section).includes(e.key)) throw new ScaleError(",
+    "replace": "      if (sectionParts(p.section).includes(e.key) && false) throw new ScaleError(",
+    "test": "test/shape4-review-fixes.test.ts",
+    "why": "an entry keyed by a part name of its section refuses when the module loads"
+  },
+  {
+    "id": "r36f-set-part-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "  if (!sectionParts(section).includes(part)) throw new ScaleError(",
+    "replace": "  if (!sectionParts(section).includes(part) && false) throw new ScaleError(",
+    "test": "test/shape4-review-fixes.test.ts",
+    "why": "deriveShape sets only a part on its section's list"
+  },
+  {
+    "id": "r36f-version-not-a-part",
+    "file": "src/scale/shape.ts",
+    "find": "  system: Object.freeze([...PARTS_OF_EVERY_SECTION, \"version\"]),",
+    "replace": "  system: Object.freeze([...PARTS_OF_EVERY_SECTION]),",
+    "test": "test/shape4-review-fixes.test.ts",
+    "why": "the one list of a section's parts is the list deriveShape sets them by"
+  },
+  {
+    "id": "genesis-not-compared",
+    "file": "src/scale/shape.ts",
+    "find": "const matches = ofSpec.filter(r => r.genesisHash === genesisHash);",
+    "replace": "const matches = ofSpec;",
+    "test": "test/genesis-pin.test.ts",
+    "why": "a block read on a chain of another genesis is never pinned to a reviewed line (the pin's sixth check)"
+  },
+  {
+    "id": "genesis-taken-from-the-line",
+    "file": "src/scale/shape.ts",
+    "find": "  const genesisHash = readField(() => i.genesisHash, \"the genesis hash\");",
+    "replace": "  const genesisHash = readField(() => REVIEWED.find((r) => r.specName === specName)?.genesisHash, \"the genesis hash\");",
+    "test": "test/genesis-pin.test.ts",
+    "why": "the genesis is the chain's, handed in by the caller, never the one the line names"
+  },
+  {
+    "id": "genesis-form-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "  if (!GENESIS_FORM.test(genesisHash)) return \"the chain's genesis hash is not 0x and 64 lower case hex\";\n",
+    "replace": "",
+    "test": "test/genesis-pin.test.ts",
+    "why": "a genesis not in its one form is refused as that, and never echoed into a refusal's words"
+  },
+  {
+    "id": "genesis-type-unchecked",
+    "file": "src/scale/shape.ts",
+    "find": "if (typeof genesisHash !== \"string\" || genesisHash.length > MAX_NAME_INPUT) throw",
+    "replace": "if (false) throw",
+    "test": "test/genesis-pin.test.ts",
+    "why": "a pin input with no genesis, or one that is no string of at most 256 characters, is refused before the spec is looked up"
+  },
+  {
+    "id": "genesis-dropped-from-the-copy",
+    "file": "src/scale/shape.ts",
+    "find": "genesisHash: r.genesisHash, metadataSha256: r.metadataSha256",
+    "replace": "genesisHash: \"\", metadataSha256: r.metadataSha256",
+    "test": "test/genesis-pin.test.ts",
+    "why": "every door answers a copy of the line that names the genesis it pinned"
+  },
+  {
+    "id": "genesis-line-of-another-chain",
+    "file": "src/scale/shape.ts",
+    "find": "    specVersion: 1014020,\n    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",",
+    "replace": "    specVersion: 1014020,\n    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d630\",",
+    "test": "test/genesis-pin.test.ts",
+    "why": "each line names the genesis its recording answered at chain_getBlockHash [0]"
+  },
+  {
+    "id": "rob-genesis-ignored",
+    "file": "src/scale/block.ts",
+    "find": "lineFor(line.specName, line.specVersion, genesisHash)",
+    "replace": "lineFor(line.specName, line.specVersion, line.genesisHash)",
+    "test": "test/genesis-pin.test.ts",
+    "why": "runtimeOfBlock names a line only for the chain of the genesis it is handed, never the one the line names"
+  },
+  {
+    "id": "rob-genesis-type-unchecked",
+    "file": "src/scale/block.ts",
+    "find": "typeof genesisHash === \"string\" && genesisHash.length <= MAX_NAME_INPUT ? ",
+    "replace": "true ? ",
+    "test": "test/genesis-pin.test.ts",
+    "why": "a genesis that is not a string is a refusal of runtimeOfBlock's own, never another exception"
+  },
+  {
+    "id": "rob-genesis-length-unchecked",
+    "file": "src/scale/block.ts",
+    "find": "genesisHash.length <= MAX_NAME_INPUT ? ",
+    "replace": "genesisHash.length <= 1000000000 ? ",
+    "test": "test/genesis-pin.test.ts",
+    "why": "a genesis past 256 characters is refused as that, as the pin input refuses it"
+  },
+  {
+    "id": "rob-genesis-refusal-names-nothing",
+    "file": "src/scale/block.ts",
+    "find": "named: { specName: line.specName, specVersion: line.specVersion } };",
+    "replace": "named: null };",
+    "test": "test/genesis-pin.test.ts",
+    "why": "a refusal for the chain still names the spec the whole record states, a property of the bytes"
+  },
+  {
+    "id": "r48-aleph-not-stated",
+    "file": "src/scale/shape.ts",
+    "find": "  stated(\"Aleph\", \"aleph\", [[\"LastFinalized\", \"last_finalized\"]]),\n",
+    "replace": "",
+    "test": "test/aleph-last-finalized.test.ts",
+    "why": "the shape states the pallet Aleph with its one entry LastFinalized (decoder-shape@5)"
+  },
+  {
+    "id": "r48-last-finalized-other-key",
+    "file": "src/scale/shape.ts",
+    "find": "[[\"LastFinalized\", \"last_finalized\"]]",
+    "replace": "[[\"LastFinalized\", \"last_finalised\"]]",
+    "test": "test/aleph-last-finalized.test.ts",
+    "why": "LastFinalized is stated under the key last_finalized, its name in snake case"
+  },
+  {
+    "id": "r48-diff-aleph-section-not-read",
+    "file": "scripts/shape-diff.mjs",
+    "find": "  [\"aleph\", \"Aleph\"],\n",
+    "replace": "",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "the diff reads the section aleph: its index and storage prefix, and a line when nothing changed"
+  },
+  {
+    "id": "r48-diff-last-finalized-not-compared",
+    "file": "scripts/shape-diff.mjs",
+    "find": "  [\"aleph\", \"last_finalized\", \"Aleph.LastFinalized\"],\n",
+    "replace": "",
+    "test": "test/upgrade-shape.test.ts",
+    "why": "the diff compares Aleph.LastFinalized as it compares every stated entry"
+  },
+  {
+    "id": "r48-day-of-miner-list-today",
+    "file": "test/helpers/shape-of-its-day.ts",
+    "find": "  \"research/2026-11-14-miner-list/listed.json\": \"flop-observatory/decoder-shape@4\",",
+    "replace": "  \"research/2026-11-14-miner-list/listed.json\": \"flop-observatory/decoder-shape@5\",",
+    "test": "test/miner-list.test.ts",
+    "why": "the miner list keeps the shape name of its day, @4, so a new shape version writes no committed record again"
+  }
+]

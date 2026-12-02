@@ -1,0 +1,784 @@
+// All assertions here describe answers in one recorded RPC exchange.
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { readRegularFile } from "./files.js";
+import { parseZoned } from "./strict.js";
+import { SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
+import { readAnsweredRecording, type AnsweredCall, type RecordRun } from "./recording-reader.js";
+import { decodeBlockEvents, decodeStorageValue, escrowAccountOf, runtimeOfBlock } from "./scale/block.js";
+import { UPGRADE_KEYS } from "./upgrade-watch.js";
+import {
+  checkPaymentReceipt,
+  type PaymentReceiptReport,
+  type ReceiptClaim,
+  type ReceiptClaimStatus,
+} from "./payment-receipt.js";
+export type { PaymentReceiptReport, ReceiptClaim, ReceiptClaimStatus };
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const hashPattern = /^0x[0-9a-f]{64}$/;
+export type PartyRole = "buyer" | "miner" | "another account";
+export type ChannelStateVariant = "Open" | "Settling" | "Closed" | "PendingAck";
+export interface PaymentChannelAfter {
+  recordPresent: boolean | null;
+  state: ChannelStateVariant | null;
+  openingDepositRaw: string | null;
+  stillReserved: null;
+  stillReservedReason: string;
+  summary: string;
+  evidence: string;
+}
+function channelStateVariant(value: unknown): ChannelStateVariant | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const v = (value as Record<string, unknown>).variant;
+  if (v === "Open" || v === "Settling" || v === "Closed" || v === "PendingAck") return v;
+  return null;
+}
+export interface PaymentIssuance {
+  asset: string;
+  beneficiary: string;
+  beneficiaryRole: PartyRole | null;
+  beneficiaryRoleEvidence: string;
+  unitsRaw: string;
+  paired: boolean;
+  pallets: readonly ("Assets" | "Ledger")[];
+  events: readonly number[];
+  evidence: string;
+}
+interface EventItem {
+  index: number;
+  phase: unknown;
+  pallet: string;
+  event: string;
+  fields: unknown;
+}
+interface FeeEntry {
+  kind: string;
+  raw: string;
+  event: number;
+  payer?: unknown;
+  payerRole?: PartyRole | null;
+  payerRoleEvidence?: string;
+}
+export function classifyParty(account: unknown, parentRecord: { agent: string; miner: string } | null): PartyRole | null {
+  if (parentRecord === null) return null;
+  if (typeof account !== "string" || !hashPattern.test(account)) return null;
+  if (parentRecord.agent === parentRecord.miner && account === parentRecord.agent) return null;
+  if (account === parentRecord.agent) return "buyer";
+  if (account === parentRecord.miner) return "miner";
+  return "another account";
+}
+function roleEvidence(
+  role: PartyRole | null,
+  beneficiary: string,
+  parentRecord: { agent: string; miner: string; seq?: number } | null,
+  roleContext?: { parentHash: string; channelCallSeq: number | null },
+): string {
+  if (role !== null) {
+    return roleContext && parentRecord?.seq !== undefined
+      ? "ComputeChannel.Channels seq " + parentRecord.seq + " at " + roleContext.parentHash
+      : "parent channel record";
+  }
+  if (parentRecord === null) {
+    return roleContext && roleContext.channelCallSeq !== null
+      ? "ComputeChannel.Channels seq " + roleContext.channelCallSeq + " at " + roleContext.parentHash + " returned null"
+      : "no parent channel record";
+  }
+  if (parentRecord.agent === parentRecord.miner && beneficiary === parentRecord.agent) {
+    return "ambiguous beneficiary identity: parent channel record names one account as both agent and miner";
+  }
+  return "invalid beneficiary account";
+}
+function extrinsicOf(phase: unknown): number | null {
+  if (typeof phase !== "object" || phase === null) return null;
+  const p = record(phase);
+  if (p.variant !== "ApplyExtrinsic" || !Number.isSafeInteger(p.fields) || Number(p.fields) < 0) return null;
+  return Number(p.fields);
+}
+export function pairIssuances(
+  events: readonly EventItem[],
+  sourceSeq: number,
+  parentRecord: { agent: string; miner: string; seq?: number } | null,
+  roleContext?: { parentHash: string; channelCallSeq: number | null },
+): PaymentIssuance[] {
+  function parseIssued(e: EventItem) {
+    if (e.event !== "Issued" || (e.pallet !== "Assets" && e.pallet !== "Ledger")) return null;
+    const f = record(e.fields);
+    const asset = e.pallet === "Assets" ? f.asset_id : f.instrument;
+    const beneficiary = e.pallet === "Assets" ? f.owner : f.beneficiary;
+    const units = e.pallet === "Assets" ? f.amount : f.units;
+    if (typeof asset !== "string" || !hashPattern.test(asset) || typeof beneficiary !== "string" || !hashPattern.test(beneficiary)) {
+      throw Error("invalid issuance event");
+    }
+    return {
+      pallet: e.pallet as "Assets" | "Ledger",
+      index: e.index,
+      ext: extrinsicOf(e.phase),
+      asset,
+      beneficiary,
+      unitsRaw: raw(units),
+    };
+  }
+  const buildRow = (
+    cur: NonNullable<ReturnType<typeof parseIssued>>,
+    paired: boolean,
+    pallets: readonly ("Assets" | "Ledger")[],
+    evIndexes: readonly number[],
+    evidence: string,
+  ): PaymentIssuance => {
+    const beneficiaryRole = classifyParty(cur.beneficiary, parentRecord);
+    return {
+      asset: cur.asset,
+      beneficiary: cur.beneficiary,
+      beneficiaryRole,
+      beneficiaryRoleEvidence: roleEvidence(beneficiaryRole, cur.beneficiary, parentRecord, roleContext),
+      unitsRaw: cur.unitsRaw,
+      paired,
+      pallets,
+      events: evIndexes,
+      evidence,
+    };
+  };
+  const rows: PaymentIssuance[] = [];
+  for (let i = 0; i < events.length; ) {
+    const cur = parseIssued(events.at(i)!);
+    if (!cur) {
+      i += 1;
+      continue;
+    }
+    const next = i + 1 < events.length ? parseIssued(events.at(i + 1)!) : null;
+    if (
+      next !== null &&
+      cur.pallet !== next.pallet &&
+      cur.ext !== null &&
+      next.ext === cur.ext &&
+      next.index === cur.index + 1 &&
+      cur.asset === next.asset &&
+      cur.beneficiary === next.beneficiary &&
+      cur.unitsRaw === next.unitsRaw
+    ) {
+      rows.push(
+        buildRow(
+          cur,
+          true,
+          [cur.pallet, next.pallet],
+          [cur.index, next.index],
+          "System.Events seq " +
+            sourceSeq +
+            ", events " +
+            cur.index +
+            " and " +
+            next.index +
+            ", " +
+            cur.pallet +
+            ".Issued and " +
+            next.pallet +
+            ".Issued (paired)",
+        ),
+      );
+      i += 2;
+      continue;
+    }
+    rows.push(
+      buildRow(
+        cur,
+        false,
+        [cur.pallet],
+        [cur.index],
+        "System.Events seq " + sourceSeq + ", event " + cur.index + ", " + cur.pallet + ".Issued (unpaired)",
+      ),
+    );
+    i += 1;
+  }
+  return rows;
+}
+function hex(value: unknown): Buffer {
+  if (typeof value !== "string" || !/^0x(?:[0-9a-f]{2})+$/.test(value)) throw Error("invalid recorded bytes");
+  return Buffer.from(value.slice(2), "hex");
+}
+function record(value: unknown): Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) throw Error("expected a recorded object");
+  return value as Record<string, unknown>;
+}
+const read = (file: string) => readRegularFile(file).toString("utf8");
+function answered(dir: string, list: string, name = "recording"): { run: RecordRun; calls: AnsweredCall[] } {
+  const files = Object.fromEntries(["SHA256SUMS","run.json","tape.jsonl"].map(file => [file, read(join(dir,file))]));
+  const result = readAnsweredRecording(files,read(list),"rpc wss://testnet.flop.network",name);
+  if (!result.usable) throw Error(result.refused.join(", "));
+  return { run: result.run, calls: result.calls };
+}
+// A bundle preserves each recorder run and its original request list and checksums.
+// Each run's start and end, as its run.json records them. A time that cannot be read stays unknown (null), never 0.
+type RunTimes = { started: number | null; ended: number | null };
+function runTimes(run: RecordRun): RunTimes {
+  return { started: parseZoned(run.started_at), ended: parseZoned(run.ended_at) };
+}
+function paymentCalls(dir: string): { calls: AnsweredCall[]; endpoints: Map<string, string>; times: Map<string, RunTimes> } {
+  const endpoints = new Map<string, string>();
+  const times = new Map<string, RunTimes>();
+  if (!existsSync(join(dir, "runs"))) {
+    const single = answered(dir, join(dir, "requests.json"));
+    endpoints.set("recording", single.run.endpoint);
+    times.set("recording", runTimes(single.run));
+    return { calls: single.calls, endpoints, times };
+  }
+  if (existsSync(join(dir, "requests.json"))) throw Error("ambiguous payment recording format");
+  const runs = readdirSync(join(dir, "runs"), { withFileTypes: true });
+  const lists = new Set(readdirSync(join(dir, "lists")));
+  if (!runs.length || lists.size !== runs.length) throw Error("payment bundle needs one list per run");
+  const calls = runs.flatMap(run => {
+    if (!run.isDirectory() || !lists.has(run.name + ".json")) throw Error("payment run missing its original list");
+    const one = answered(join(dir, "runs", run.name), join(dir, "lists", run.name + ".json"), run.name);
+    endpoints.set(run.name, one.run.endpoint);
+    times.set(run.name, runTimes(one.run));
+    return one.calls;
+  });
+  return { calls, endpoints, times };
+}
+function answerCall(calls: AnsweredCall[], method: string, ...params: unknown[]): AnsweredCall | undefined {
+  const rows = calls.filter(c => c.method === method && JSON.stringify(c.params) === JSON.stringify(params));
+  if (rows.length > 1) throw Error("ambiguous recorded answer for " + method);
+  return rows[0];
+}
+function answer(calls: AnsweredCall[], method: string, ...params: unknown[]) {
+  return answerCall(calls, method, ...params)?.result;
+}
+function height(value: unknown) {
+  const n = record(value).number;
+  if (typeof n !== "string" || !/^0x[0-9a-f]{1,8}$/i.test(n)) throw Error("invalid header height");
+  return Number(n);
+}
+export function compareFinalizedHeight(blockHash: string, blockHeight: number, head: unknown, header: unknown) {
+  if (head === undefined || head === null) return null;
+  if (typeof head !== "string" || !hashPattern.test(head)) throw Error("invalid finalized head");
+  if (head === blockHash) return true;
+  if (header === undefined || header === null) return null;
+  const h=height(header);
+  if(h<=blockHeight)return false;
+  if(h===blockHeight+1 && record(header).parentHash===blockHash)return true;
+  return null;
+}
+function raw(value: unknown) {
+  if (typeof value !== "string" || !/^(0|[1-9]\d*)$/.test(value)) throw Error("invalid event amount");
+  return value;
+}
+function expectedRaw(amount: string | undefined) {
+  if (amount === undefined) return null;
+  if (!/^(0|[1-9]\d{0,38})(\.\d{1,18})?$/.test(amount)) throw Error("expected an exact FLOP amount");
+  const [whole, fraction = ""] = amount.split(".");
+  const expected = BigInt(whole! + fraction.padEnd(18,"0"));
+  if (expected >= 1n << 128n) throw Error("amount exceeds u128");
+  return expected;
+}
+export const NO_AMOUNT = "No --amount given, so nothing is compared.";
+export function checkPayment(dir: string, channel: string, amount?: string, receiptPath?: string) {
+  if (!hashPattern.test(channel)) throw Error("expected a 32-byte channel ID");
+  const expected = expectedRaw(amount);
+  const { calls, endpoints, times } = paymentCalls(dir);
+  const vectors = calls.filter(c => c.method === "state_getStorage" && c.params[0] === SYSTEM_EVENTS_KEY);
+  if (vectors.length !== 1) throw Error("expected a single recorded block event vector");
+  const vector = vectors[0]!, hash = vector.params[1];
+  if (typeof hash !== "string" || !hashPattern.test(hash)) throw Error("event vector needs a block hash");
+  const headerCall = answerCall(calls,"chain_getHeader",hash);
+  const header = headerCall?.result, number = height(header);
+  const genesisCall = answerCall(calls,"chain_getBlockHash",0);
+  const genesis = genesisCall?.result;
+  const marker = hex(answer(calls,"state_getStorage",UPGRADE_KEYS.lastRuntimeUpgrade,hash));
+  const markerSeq = calls.find(c=>c.method==="state_getStorage" && c.params[0]===UPGRADE_KEYS.lastRuntimeUpgrade && c.params[1]===hash)!.seq;
+  if (typeof genesis !== "string") throw Error("missing genesis");
+  const execution = runtimeOfBlock(marker,genesis);
+  if (!execution.found) throw Error(execution.refused);
+  const {specName,specVersion,shapeFile} = execution.reviewed;
+  if(specName!=="flop-testnet" || execution.reviewed.genesisHash!==genesis)throw Error("check-payment requires a testnet recording matching its reviewed genesis");
+  const parent = record(header).parentHash;
+  if (typeof parent !== "string" || !hashPattern.test(parent)) throw Error("invalid parent hash");
+  const metadata = answer(calls,"state_getMetadata",parent);
+  if(metadata===undefined)throw Error("missing recorded parent metadata at "+parent);
+  const metadataSource="parent metadata at "+parent;
+  const input = {specName,specVersion,genesisHash:genesis,metadata:hex(metadata),
+    lastRuntimeUpgrade:marker,shapeText:read(join(root,shapeFile)),events:hex(vector.result)};
+  const decoded=decodeBlockEvents(input);
+  if (!decoded.decoded) throw Error(decoded.refused);
+  const settlements = decoded.events.filter(e => e.pallet === "ComputeChannel" && e.event === "Settled" && record(e.fields).channel_id === channel);
+  if (settlements.length > 1) throw Error("ambiguous settlements");
+  const settled = settlements[0];
+  const fees: FeeEntry[] = [];
+  let settledGroup: EventItem[] = [];
+  let settledMixed = false;
+  let settledExtrinsic: number | null = null;
+  if (settled) {
+    const phase = record(settled.phase);
+    if (phase.variant !== "ApplyExtrinsic" || !Number.isInteger(phase.fields)) throw Error("settlement phase unknown");
+    settledExtrinsic = Number(phase.fields);
+    const group = decoded.events.filter(e => {
+      if (typeof e.phase === "string") return false;
+      const p = record(e.phase);
+      return p.variant === phase.variant && p.fields === phase.fields;
+    });
+    settledGroup = group;
+    const mixed = group.some(e => e.pallet === "ComputeChannel" && record(e.fields).channel_id !== channel);
+    settledMixed = mixed;
+    for (const e of group) {
+      if (e.pallet === "ComputeChannel" && record(e.fields).channel_id === channel) {
+        if (e.event === "ValidatorFeeAccrued" || e.event === "AuditFeeEarmarked")
+          fees.push({kind:e.event === "ValidatorFeeAccrued" ? "validator" : "audit earmark",raw:raw(record(e.fields).amount),event:e.index});
+      } else if (!mixed && e.pallet === "TransactionPayment" && e.event === "TransactionFeePaid") {
+        fees.push({kind:"transaction",raw:raw(record(e.fields).actual_fee),event:e.index,payer:record(e.fields).who});
+      }
+    }
+  }
+  const reportedMinerRaw = settled ? raw(record(settled.fields).miner_paid) : null;
+  const settledBurnedRaw =
+    settled && typeof record(settled.fields).burned === "string" && /^(0|[1-9]\d*)$/.test(record(settled.fields).burned as string)
+      ? (record(settled.fields).burned as string)
+      : null;
+  const headCall = answerCall(calls, "chain_getFinalizedHead");
+  const head = headCall?.result;
+  const mismatchedHeadHeaders = calls.filter(
+    (c) => c.method === "chain_getHeader" && c.params[0] !== hash && (head === undefined || c.params[0] !== head),
+  );
+  if (mismatchedHeadHeaders.length > 0) {
+    throw Error("recorded finalized head header param does not match the anchor's finalized head");
+  }
+  const finalizedHeaderCall = head === undefined ? undefined : answerCall(calls, "chain_getHeader", head);
+  const finalizedHeader = finalizedHeaderCall?.result;
+  const heightHashCall = answerCall(calls, "chain_getBlockHash", number);
+  const ancestry = compareFinalizedHeight(hash, number, head, finalizedHeader);
+  const finalizedHeight = head !== hash && finalizedHeader != null ? height(finalizedHeader) : null;
+  const anchorEndpoint = headCall === undefined ? undefined : endpoints.get(headCall.attemptName);
+  const anchorPairSameRun =
+    headCall !== undefined &&
+    heightHashCall !== undefined &&
+    headCall.attemptName === heightHashCall.attemptName;
+  const headerInLaterRun =
+    finalizedHeaderCall !== undefined &&
+    headCall !== undefined &&
+    finalizedHeaderCall.attemptName !== headCall.attemptName;
+  const endpointJoin =
+    ancestry === null &&
+    finalizedHeight !== null &&
+    anchorPairSameRun &&
+    headerInLaterRun &&
+    heightHashCall.result === hash &&
+    anchorEndpoint !== undefined;
+  // A later run is one that started at or after the anchor run ended, by the times the two run.json files record.
+  const anchorTimes = headCall === undefined ? undefined : times.get(headCall.attemptName);
+  const headerTimes = finalizedHeaderCall === undefined ? undefined : times.get(finalizedHeaderCall.attemptName);
+  const headerAfterAnchor =
+    anchorTimes?.ended != null && headerTimes?.started != null && headerTimes.started >= anchorTimes.ended;
+  const endpointFinalized = endpointJoin && headerAfterAnchor;
+  const headerNotLater = endpointJoin && !headerAfterAnchor;
+  if (head !== hash && finalizedHeader != null && ancestry !== true && finalizedHeight! >= number && !endpointFinalized && !headerNotLater)
+    throw Error("different finalized head at or above the payment height; this recording cannot establish ancestry");
+  const events=decoded.events;
+  const applied=(phase:unknown)=>typeof phase==="object" && phase!==null && record(phase).variant==="ApplyExtrinsic" && Number.isSafeInteger(record(phase).fields) && Number(record(phase).fields)>=0;
+  function field(event:string, name:"agent" | "miner" | "escrow" | "refunded" | "aggregate_gn", account=false){
+    const matches=events.filter(e=>e.pallet==="ComputeChannel" && e.event===event && (event!=="ChannelOpened" || applied(e.phase)) && record(e.fields).channel_id===channel);
+    const path="ComputeChannel."+event+"."+name;
+    if(matches.length!==1)return {value:null,evidence:(matches.length?"Ambiguous ":"Missing ")+path+" for this channel in the recorded block."};
+    const e=matches[0]!, values=record(e.fields);
+    const value = name === "agent" ? values.agent : name === "miner" ? values.miner :
+      name === "escrow" ? values.escrow : name === "refunded" ? values.refunded : values.aggregate_gn;
+    if(typeof value!=="string" || !(account?hashPattern:/^(0|[1-9]\d*)$/).test(value))
+      return {value:null,evidence:"Missing or invalid "+path+" at event "+e.index+"."};
+    return {value,evidence:"System.Events seq "+vector.seq+", event "+e.index+", "+path};
+  }
+  const shapeText = read(join(root, shapeFile));
+  const channelMatchesAt = (targetHash: string) => {
+    const candidates = calls.filter(
+      (c) =>
+        c.method === "state_getStorage" &&
+        c.params.length === 2 &&
+        c.params[1] === targetHash &&
+        typeof c.params[0] === "string" &&
+        /^0x(?:[0-9a-f]{2})+$/.test(c.params[0]) &&
+        c.params[0] !== SYSTEM_EVENTS_KEY &&
+        c.params[0] !== UPGRADE_KEYS.lastRuntimeUpgrade,
+    );
+    const out: { call: AnsweredCall; decoded: ReturnType<typeof decodeStorageValue>; badResult: boolean }[] = [];
+    for (const c of candidates) {
+      const rawKey = c.params[0] as string;
+      const validHexResult = typeof c.result === "string" && /^0x(?:[0-9a-f]{2})+$/.test(c.result);
+      const decodedChannel = decodeStorageValue({
+        specName,
+        specVersion,
+        genesisHash: genesis,
+        metadata: hex(metadata),
+        lastRuntimeUpgrade: marker,
+        shapeText,
+        pallet: "ComputeChannel",
+        entry: "Channels",
+        keys: [hex(channel)],
+        key: hex(rawKey),
+        answer: validHexResult ? hex(c.result) : null,
+      });
+      if (!decodedChannel.decoded && decodedChannel.refused.startsWith("ComputeChannel.Channels: the key asked is ")) continue;
+      out.push({ call: c, decoded: decodedChannel, badResult: c.result !== null && !validHexResult });
+    }
+    return out;
+  };
+  const channelMatches = channelMatchesAt(parent);
+  if (channelMatches.length > 1) throw Error("ambiguous recorded answer for state_getStorage");
+  const hasChannelRead = channelMatches.length === 1;
+  const parentAttemptName = hasChannelRead ? channelMatches[0]!.call.attemptName : null;
+  let parentRecord: { agent: string; miner: string; escrow: string; seq: number } | null = null;
+  let channelCallSeq: number | null = null;
+  if (hasChannelRead) {
+    const m = channelMatches[0]!;
+    if (m.badResult) throw Error("invalid recorded bytes");
+    if (!m.decoded.decoded) throw Error(m.decoded.refused);
+    channelCallSeq = m.call.seq;
+    if (m.decoded.stored) {
+      const rec = record(m.decoded.value);
+      if (
+        typeof rec.agent !== "string" ||
+        !hashPattern.test(rec.agent) ||
+        typeof rec.miner !== "string" ||
+        !hashPattern.test(rec.miner) ||
+        typeof rec.escrow !== "string" ||
+        !/^(0|[1-9]\d*)$/.test(rec.escrow)
+      ) {
+        throw Error("invalid ComputeChannel.Channels record");
+      }
+      parentRecord = { agent: rec.agent, miner: rec.miner, escrow: rec.escrow, seq: m.call.seq };
+    }
+  }
+  const openedEvents = events.filter(
+    (e) => e.pallet === "ComputeChannel" && e.event === "ChannelOpened" && applied(e.phase) && record(e.fields).channel_id === channel,
+  );
+  let buyer = field("ChannelOpened", "agent", true);
+  let miner = field("ChannelOpened", "miner", true);
+  let escrow = field("ChannelOpened", "escrow");
+  if (parentRecord !== null) {
+    if (openedEvents.length > 1) throw Error("ambiguous ChannelOpened for this channel in the recorded block");
+    if (openedEvents.length === 1) {
+      if (buyer.value !== parentRecord.agent || miner.value !== parentRecord.miner || escrow.value !== parentRecord.escrow) {
+        throw Error("ChannelOpened disagrees with ComputeChannel.Channels parent record");
+      }
+    }
+    const parentEvPrefix = "ComputeChannel.Channels seq " + parentRecord.seq + " at " + parent + ", ";
+    buyer = { value: parentRecord.agent, evidence: parentEvPrefix + "agent" };
+    miner = { value: parentRecord.miner, evidence: parentEvPrefix + "miner" };
+    escrow = { value: parentRecord.escrow, evidence: parentEvPrefix + "escrow" };
+  } else {
+    const opening = openedEvents[0];
+    if (escrow.value !== null && opening) {
+      for (const e of events.filter(e => e.pallet === "ComputeChannel" && e.event === "EscrowToppedUp" && record(e.fields).channel_id === channel)) {
+        const f = record(e.fields);
+        if (!applied(e.phase) || e.index <= opening.index || typeof f.total !== "string" || typeof f.added !== "string" ||
+           !/^\d+$/.test(f.total) || !/^\d+$/.test(f.added) || BigInt(escrow.value!) + BigInt(f.added) !== BigInt(f.total)) {
+          escrow = { value: null, evidence: "Inconsistent opening and top-up evidence." }; break;
+        }
+        escrow = { value: f.total, evidence: "System.Events seq " + vector.seq + ", event " + e.index + ", ComputeChannel.EscrowToppedUp.total" };
+      }
+    }
+    if (hasChannelRead && channelCallSeq !== null && openedEvents.length === 0) {
+      const nullPrefix = "ComputeChannel.Channels seq " + channelCallSeq + " at " + parent + " returned null; ";
+      buyer = { value: null, evidence: nullPrefix + buyer.evidence };
+      miner = { value: null, evidence: nullPrefix + miner.evidence };
+      escrow = { value: null, evidence: nullPrefix + escrow.evidence };
+    }
+  }
+  const refundNames=["TimedOutRefunded","DegradedRefunded"];
+  const refunds=events.filter(e=>e.pallet==="ComputeChannel" && refundNames.includes(e.event) && record(e.fields).channel_id===channel);
+  const refund=refunds.length===1?field(refunds[0]!.event,"refunded"):{value:null,evidence:refunds.length ? "Multiple refund events for this channel in the recorded block." : "No refund event for this channel in the recorded block."};
+  const escrowAccount=escrowAccountOf(input);
+  function matchedTransfer(claim:typeof settled,amount:string|null,to:string|null){
+    if(!claim||!amount||!to||!escrowAccount||escrowAccount===to)return null;
+    if(!applied(claim.phase))return null;
+    const phase=record(claim.phase);
+    if(phase.variant!=="ApplyExtrinsic"||!Number.isInteger(phase.fields))return null;
+    const same=events.filter(e=>typeof e.phase==="object" && e.phase!==null && record(e.phase).variant==="ApplyExtrinsic" && record(e.phase).fields===phase.fields);
+    if(same.some(e=>e.pallet==="ComputeChannel" && record(e.fields).channel_id!==channel))return null;
+    const found=same.filter(e=>e.pallet==="Balances" && e.event==="Transfer" && record(e.fields).from===escrowAccount && record(e.fields).to===to && record(e.fields).amount===amount);
+    return found.length===1?found[0]!:null;
+  }
+  const transfer=matchedTransfer(settled,reportedMinerRaw,miner.value);
+  const returned=matchedTransfer(refunds[0],refund.value,buyer.value);
+  const shared=Boolean(transfer && returned && transfer.index===returned.index);
+  const minerPaidRaw=transfer&&!shared?reportedMinerRaw:null;
+  const refundRaw=returned&&!shared?refund.value:null;
+  const compute=field("Settled","aggregate_gn");
+  const activation="No recorded scoring or voucher activation block establishes applicability.";
+  if (hasChannelRead) {
+    for (const f of fees) {
+      if (f.kind !== "transaction") continue;
+      const role = classifyParty(f.payer, parentRecord);
+      f.payerRole = role;
+      f.payerRoleEvidence =
+        role !== null
+          ? "ComputeChannel.Channels seq " + parentRecord!.seq + " at " + parent
+          : parentRecord === null
+            ? "ComputeChannel.Channels seq " + channelCallSeq + " at " + parent + " returned null"
+            : "missing or ambiguous payer identity";
+    }
+  }
+  let grossSettlementRaw: string | null = null;
+  let grossEvidence = "";
+  let issuances: PaymentIssuance[] | null = null;
+  let issuancesEvidence = "";
+  if (hasChannelRead) {
+    if (!settled) {
+      grossEvidence = "Missing ComputeChannel.Settled for this channel in the recorded block.";
+      issuancesEvidence = "Missing ComputeChannel.Settled for this channel in the recorded block.";
+    } else {
+      const validatorFees = fees.filter((f) => f.kind === "validator");
+      const auditFees = fees.filter((f) => f.kind === "audit earmark");
+      const burnedRaw = settledBurnedRaw;
+      const missingGross: string[] = [];
+      if (validatorFees.length !== 1)
+        missingGross.push((validatorFees.length ? "Ambiguous " : "Missing ") + "ComputeChannel.ValidatorFeeAccrued.amount for this channel in the settlement extrinsic.");
+      if (auditFees.length !== 1)
+        missingGross.push((auditFees.length ? "Ambiguous " : "Missing ") + "ComputeChannel.AuditFeeEarmarked.amount for this channel in the settlement extrinsic.");
+      if (burnedRaw === null) missingGross.push("Missing or invalid ComputeChannel.Settled.burned at event " + settled.index + ".");
+      if (missingGross.length === 0) {
+        grossSettlementRaw = String(BigInt(reportedMinerRaw!) + BigInt(validatorFees[0]!.raw) + BigInt(auditFees[0]!.raw) + BigInt(burnedRaw!));
+        grossEvidence =
+          "System.Events seq " +
+          vector.seq +
+          ", ComputeChannel.Settled.miner_paid event " +
+          settled.index +
+          " + ComputeChannel.ValidatorFeeAccrued.amount event " +
+          validatorFees[0]!.event +
+          " + ComputeChannel.AuditFeeEarmarked.amount event " +
+          auditFees[0]!.event +
+          " + ComputeChannel.Settled.burned event " +
+          settled.index;
+      } else {
+        grossEvidence = missingGross.join(" ");
+      }
+      if (settledMixed) {
+        issuancesEvidence = "Settlement extrinsic is shared with another channel; issuances cannot be attributed to this channel.";
+      } else {
+        issuances = pairIssuances(settledGroup, vector.seq, parentRecord, { parentHash: parent, channelCallSeq });
+        issuancesEvidence =
+          issuances.length > 0
+            ? "System.Events seq " + vector.seq + ", extrinsic " + settledExtrinsic + ", " + issuances.length + " issuance(s) in the settlement extrinsic"
+            : "System.Events seq " + vector.seq + ", extrinsic " + settledExtrinsic + ", no Assets.Issued or Ledger.Issued events in the settlement extrinsic.";
+      }
+    }
+  }
+  let channelAfter: PaymentChannelAfter | undefined;
+  if (hasChannelRead) {
+    const afterMatches = channelMatchesAt(hash);
+    const sameRunMatches = afterMatches.filter((m) => m.call.attemptName === parentAttemptName);
+    const otherRunMatches = afterMatches.filter((m) => m.call.attemptName !== parentAttemptName);
+    const unknownAfter = (evidence: string): PaymentChannelAfter => ({
+      recordPresent: null,
+      state: null,
+      openingDepositRaw: null,
+      stillReserved: null,
+      stillReservedReason: evidence,
+      summary: "UNKNOWN",
+      evidence,
+    });
+    if (sameRunMatches.length === 0) {
+      channelAfter = unknownAfter(
+        otherRunMatches.length > 0
+          ? "ComputeChannel.Channels read at " + hash + " is not in the parent channel run " + parentAttemptName + "."
+          : "Missing ComputeChannel.Channels read at block hash " + hash + ".",
+      );
+    } else if (sameRunMatches.length > 1) {
+      channelAfter = unknownAfter("Ambiguous recorded answer for ComputeChannel.Channels at " + hash + ".");
+    } else {
+      const m = sameRunMatches[0]!;
+      if (m.badResult) {
+        channelAfter = unknownAfter("Invalid recorded bytes for ComputeChannel.Channels at " + hash + ".");
+      } else if (!m.decoded.decoded) {
+        channelAfter = unknownAfter("ComputeChannel.Channels at " + hash + " refused: " + m.decoded.refused);
+      } else if (!m.decoded.stored) {
+        const absentEv = "ComputeChannel.Channels seq " + m.call.seq + " at " + hash + " returned null";
+        channelAfter = {
+          recordPresent: false,
+          state: null,
+          openingDepositRaw: null,
+          stillReserved: null,
+          stillReservedReason: absentEv,
+          summary: "UNKNOWN (record absent at block hash)",
+          evidence: absentEv,
+        };
+      } else if (typeof m.decoded.value === "object" && m.decoded.value !== null && !Array.isArray(m.decoded.value)) {
+        const rec = record(m.decoded.value);
+        const stateName = channelStateVariant(rec.state);
+        if (typeof rec.escrow === "string" && /^(0|[1-9]\d*)$/.test(rec.escrow) && stateName !== null) {
+          const openingDepositReason = "the record's escrow field is the opening deposit and does not fall on settle";
+          channelAfter = {
+            recordPresent: true,
+            state: stateName,
+            openingDepositRaw: rec.escrow,
+            stillReserved: null,
+            stillReservedReason: openingDepositReason,
+            summary:
+              "record present; state " +
+              stateName +
+              "; opening deposit " +
+              rec.escrow +
+              " raw; remaining reserved UNKNOWN (" +
+              openingDepositReason +
+              ")",
+            evidence: "ComputeChannel.Channels seq " + m.call.seq + " at " + hash + ", state and escrow",
+          };
+        } else {
+          channelAfter = unknownAfter("Invalid ComputeChannel.Channels record at " + hash + ".");
+        }
+      } else {
+        channelAfter = unknownAfter("Invalid ComputeChannel.Channels record at " + hash + ".");
+      }
+    }
+  }
+  const fieldEvidence: {
+    runtime: string;
+    buyer: string;
+    miner: string;
+    escrowRaw: string;
+    reportedRefundRaw: string;
+    refundRaw: string;
+    measuredCompute: string;
+    minerPaidRaw: string;
+    scoring: string;
+    voucher: string;
+    grossSettlementRaw?: string;
+    issuances?: string;
+    channelAfter?: string;
+    expectedMinerRaw?: string;
+  } = {
+    runtime:"System.LastRuntimeUpgrade seq "+markerSeq+", spec_name and spec_version at "+hash+"; "+metadataSource,
+    buyer:buyer.evidence, miner:miner.evidence, escrowRaw:escrow.evidence,
+    reportedRefundRaw:refund.evidence,
+    refundRaw:returned&&!shared ? refund.evidence+"; Balances.Transfer event "+returned.index
+      : [refund.evidence, buyer.value===null ? buyer.evidence : "No unique verified escrow transfer to the buyer."].join(" "),
+    measuredCompute:compute.evidence, minerPaidRaw:transfer&&!shared?"Balances.Transfer event "+transfer.index+" from runtime escrow to the recorded miner.":miner.value===null ? miner.evidence : "Missing unique escrow transfer to the recorded miner.",
+    scoring:activation, voucher:activation,
+    ...(hasChannelRead ? { grossSettlementRaw: grossEvidence, issuances: issuancesEvidence, channelAfter: channelAfter!.evidence } : {}),
+    ...(expected === null ? {expectedMinerRaw:NO_AMOUNT} : {})
+  };
+  const receipt =
+    receiptPath !== undefined
+      ? checkPaymentReceipt(receiptPath, {
+          genesis,
+          genesisSeq: genesisCall!.seq,
+          channel,
+          height: number,
+          headerSeq: headerCall!.seq,
+          blockHash: hash,
+          eventsSeq: vector.seq,
+          settledEventIndex: settled ? settled.index : null,
+          buyer: buyer.value,
+          buyerEvidence: buyer.evidence,
+          miner: miner.value,
+          minerEvidence: miner.evidence,
+          escrowRaw: escrow.value,
+          escrowEvidence: escrow.evidence,
+          reportedMinerRaw,
+          burnedRaw: settledBurnedRaw,
+          measuredCompute: compute.value,
+          measuredComputeEvidence: compute.evidence,
+        })
+      : undefined;
+  return {runtime:{specName,specVersion},buyer:buyer.value,miner:miner.value,escrowRaw:escrow.value,refundRaw,reportedRefundRaw:refund.value,reportedMinerRaw,escrowAccount,metadataSource,reportedFinalizedHead:head??null,
+    measuredCompute:compute.value,scoring:null,voucher:null,
+    ...(hasChannelRead ? { grossSettlementRaw, issuances, channelAfter } : {}),
+    ...(receipt !== undefined ? { receipt } : {}),
+    fieldEvidence,channel,hash,height:number,sourceSeq:vector.seq,expectedMinerRaw:expected === null ? null : String(expected),
+    status:settled ? "settled" : "not seen",minerPaidRaw,matchesExpected:minerPaidRaw === null || expected === null ? null : BigInt(minerPaidRaw) === expected,
+    fees,atOrUnderFinalizedHead:ancestry,
+    ancestryDetail:ancestry===true && head!==hash ? "recorded head names the payment block as its direct parent"
+      : endpointFinalized ? "at or under the finalized head, by this endpoint's answers; head reported by anchor run " + headCall!.attemptName + ", header read by hash in later run " + finalizedHeaderCall!.attemptName + ", by one endpoint " + anchorEndpoint + "; head height " + finalizedHeight + "; seq " + heightHashCall!.seq + "," + headCall!.seq + "," + finalizedHeaderCall!.seq + "; consensus finality was not checked"
+      : headerNotLater ? "no finalized head claim: header run " + finalizedHeaderCall!.attemptName + " did not start after anchor run " + headCall!.attemptName + " ended, by their recorded times"
+      : ancestry===null && finalizedHeader===null ? "chain_getHeader returned null for the reported head" : null,
+    evidence:"Recorded events. A status of not seen covers only the single recorded block. Validator and audit fee events have no payer field. Missing fees and null values are unknown. Ancestry uses recorded hashes. Consensus finality was not checked."};
+}
+
+export function renderPayment(p:ReturnType<typeof checkPayment>):string {
+  const rows=[
+    "Channel "+p.channel, "Recorded block "+p.height+" "+p.hash+" (chain_getHeader.number and System.Events block hash)",
+    "Runtime "+p.runtime.specName+" "+p.runtime.specVersion+" ("+p.fieldEvidence.runtime+")"
+  ];
+  rows.push("Escrow account "+(p.escrowAccount??"UNKNOWN (PalletId unavailable)")+" (ComputeChannel.PalletId in "+p.metadataSource+")",
+    "Reported miner amount "+(p.reportedMinerRaw==null ? "UNKNOWN (no ComputeChannel.Settled event for this channel in the recorded block)" : p.reportedMinerRaw+" (ComputeChannel.Settled.miner_paid)"),
+    "Reported refund amount "+(p.reportedRefundRaw??"UNKNOWN")+" ("+p.fieldEvidence.reportedRefundRaw+")",
+    "Reported finalized head "+(p.reportedFinalizedHead==null ? "UNKNOWN (no chain_getFinalizedHead answer in the recording)" : p.reportedFinalizedHead+" (chain_getFinalizedHead)"));
+  function detail(label:string, value:unknown, evidence:string) {
+    rows.push(label+" "+(value??"UNKNOWN")+" ("+evidence+")");
+  }
+  detail("Buyer",p.buyer,p.fieldEvidence.buyer);
+  detail("Miner",p.miner,p.fieldEvidence.miner);
+  detail("Escrow (raw)",p.escrowRaw,p.fieldEvidence.escrowRaw);
+  detail("Miner payout (raw)",p.minerPaidRaw,p.fieldEvidence.minerPaidRaw);
+  detail("Refund (raw)",p.refundRaw,p.fieldEvidence.refundRaw);
+  detail("Measured compute (GN)",p.measuredCompute,p.fieldEvidence.measuredCompute);
+  if (Object.hasOwn(p, "grossSettlementRaw")) {
+    detail("Gross settlement (raw)", p.grossSettlementRaw, p.fieldEvidence.grossSettlementRaw ?? "missing evidence");
+  }
+  detail("Scoring evidence",p.scoring,p.fieldEvidence.scoring);
+  detail("Voucher evidence",p.voucher,p.fieldEvidence.voucher);
+  if (Object.hasOwn(p, "issuances")) {
+    if (p.issuances == null) {
+      rows.push("Issuances UNKNOWN (" + (p.fieldEvidence.issuances ?? "missing evidence") + ")");
+    } else if (p.issuances.length === 0) {
+      rows.push("Issuances none (" + (p.fieldEvidence.issuances ?? "") + ")");
+    } else {
+      for (const item of p.issuances) {
+        const roleText = (item.beneficiaryRole ?? "UNKNOWN") + " (" + item.beneficiaryRoleEvidence + ")";
+        rows.push(
+          "Issuance asset " +
+            item.asset +
+            " beneficiary " +
+            item.beneficiary +
+            " (" +
+            roleText +
+            ") units (raw) " +
+            item.unitsRaw +
+            " [" +
+            (item.paired ? "paired" : "unpaired") +
+            "] (" +
+            item.evidence +
+            ")",
+        );
+      }
+    }
+  }
+  const fields={validator:"ComputeChannel.ValidatorFeeAccrued.amount","audit earmark":"ComputeChannel.AuditFeeEarmarked.amount",transaction:"TransactionPayment.TransactionFeePaid.actual_fee"};
+  for(const f of p.fees){
+    rows.push(f.kind+" fee (raw) "+f.raw+" (System.Events seq "+p.sourceSeq+", event "+f.event+", "+(f.kind==="validator"?fields.validator:f.kind==="audit earmark"?fields["audit earmark"]:f.kind==="transaction"?fields.transaction:"UNKNOWN")+")");
+    if(f.kind==="transaction"){
+      rows.push("Transaction fee payer "+(f.payer==null ? "UNKNOWN (event "+f.event+" has no TransactionPayment.TransactionFeePaid.who)" : f.payer+" (event "+f.event+", TransactionPayment.TransactionFeePaid.who)"));
+      if(Object.hasOwn(f,"payerRole")){
+        rows.push("Transaction fee payer role "+(f.payerRole??"UNKNOWN")+" ("+(f.payerRoleEvidence??"missing evidence")+")");
+      }
+    }
+  }
+  if(!p.fees.length)rows.push("Fees UNKNOWN (no attributable fee recorded)");
+  if (Object.hasOwn(p, "channelAfter") && p.channelAfter !== undefined) {
+    const afterText =
+      p.channelAfter.recordPresent === true
+        ? p.channelAfter.summary + " (" + p.channelAfter.evidence + ")"
+        : p.channelAfter.recordPresent === false
+          ? "UNKNOWN (record absent at block hash; " + p.channelAfter.evidence + ")"
+          : "UNKNOWN (" + p.channelAfter.evidence + ")";
+    rows.push("Channel after block: " + afterText);
+  }
+  rows.push("Expected miner payout (raw) "+(p.expectedMinerRaw==null ? "UNKNOWN (no --amount given)" : p.expectedMinerRaw+" (caller input)"),
+    "Verified miner transfer matches caller amount "+(p.expectedMinerRaw==null ? "UNKNOWN (no --amount given)" : p.matchesExpected??"UNKNOWN (missing verified miner transfer)"),
+    "Ancestry to reported finalized head "+(p.atOrUnderFinalizedHead??"UNKNOWN")+(p.ancestryDetail ? " ("+p.ancestryDetail+")" : p.atOrUnderFinalizedHead==null ? " (missing recorded ancestry)" : ""),p.evidence);
+  if (Object.hasOwn(p, "receipt") && p.receipt !== undefined) {
+    rows.push(
+      "Receipt schema " +
+        p.receipt.schema +
+        " (three block fields " +
+        (p.receipt.threeBlockFieldsLeftNull ? "left null" : "present") +
+        ", complete " +
+        String(p.receipt.complete) +
+        ")",
+    );
+    for (const claim of p.receipt.claims) {
+      const renderedValue = claim.receiptValue == null ? "UNKNOWN" : String(claim.receiptValue);
+      rows.push(
+        "Receipt claim " + claim.field + " " + renderedValue + " [" + claim.status + "] (" + claim.evidence + ")",
+      );
+    }
+    rows.push("Receipt note: " + p.receipt.evidence);
+  }
+  return rows.join("\n");
+}

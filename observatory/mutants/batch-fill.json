@@ -1,0 +1,306 @@
+[
+  {
+    "id": "r39-account-absent-as-default",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (!r.stored) return { absent: true };\n  const v = r.value as Rec;\n  const data",
+    "replace": "  const v = r.value as Rec;\n  const data",
+    "test": "test/batch-results.test.ts",
+    "why": "an account the node holds nothing for is { absent: true }, never the default the metadata states (F5)"
+  },
+  {
+    "id": "r39-account-flags-of-another-field",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "flags: text(data.flags)",
+    "replace": "flags: text(data.frozen)",
+    "test": "test/batch-results.test.ts",
+    "why": "the account is written whole, each field its own (F3, T1)"
+  },
+  {
+    "id": "r39-account-unknown-unmarked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "free: null, reserved: null, frozen: null, flags: null, absent: null };",
+    "replace": "free: null, reserved: null, frozen: null, flags: null };",
+    "test": "test/batch-results.test.ts",
+    "why": "an unknown account says absent null, never not stored (F5, rule 7)"
+  },
+  {
+    "id": "r39-delegate-absent-as-empty",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (!r.stored) return \"absent\";",
+    "replace": "  if (!r.stored) return \"empty\";",
+    "test": "test/batch-results.test.ts",
+    "why": "the delegate's list not stored and stored empty are two different words (F5)"
+  },
+  {
+    "id": "r39-delegate-empty-unworded",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "list.length === 0 ? \"empty\" : list",
+    "replace": "list",
+    "test": "test/batch-results.test.ts",
+    "why": "a stored empty list is \"empty\" (F5)"
+  },
+  {
+    "id": "r39-count-absent-as-zero",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "(r: ReadOutcome): string | null => (otherForm(r, SESSION_COUNT_FORM) ? null : sessionNonceText(r));",
+    "replace": "(r: ReadOutcome): string | null => (otherForm(r, SESSION_COUNT_FORM) ? null : r.decoded && !r.stored ? \"0\" : sessionNonceText(r));",
+    "test": "test/batch-results.test.ts",
+    "why": "SessionCount not stored is \"absent\", never the default 0 (F5)"
+  },
+  {
+    "id": "r39-rotation-absent-as-unknown",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (!r.stored) return { absent: true };\n  return { timestamps",
+    "replace": "  if (!r.stored) return null;\n  return { timestamps",
+    "test": "test/batch-results.test.ts",
+    "why": "RotationHistory not stored is { absent: true } (F5)"
+  },
+  {
+    "id": "r39-batch-at-another-hash",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (b.hash.result !== b.batch.blockHash) return null;\n",
+    "replace": "",
+    "test": "test/batch-results.test.ts",
+    "why": "a block is read only at the hash the node answered for its height (F6)"
+  },
+  {
+    "id": "r39-batch-read-loosely",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "const a = readBatchAnswer(b.batch.result, b.batch.keys, b.batch.blockHash);",
+    "replace": "const a = readBatchAnswer(b.batch.result, b.batch.keys.filter((k) => JSON.stringify(b.batch.result).includes(k)), b.batch.blockHash);",
+    "test": "test/batch-results.test.ts",
+    "why": "a batch answer with a key missing is refused whole, never half read (F6)"
+  },
+  {
+    "id": "r39-unreviewed-runtime-read",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (pin === null) return unknownReads();\n",
+    "replace": "",
+    "test": "test/batch-results.test.ts",
+    "why": "no read of a block whose LastRuntimeUpgrade names no reviewed runtime (F6)"
+  },
+  {
+    "id": "r39-refusal-dropped",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "    if (o.why !== null) notDecoded[field] = { entry: `${r.pallet}.${r.entry}`, why: o.why };\n",
+    "replace": "",
+    "test": "test/batch-results.test.ts",
+    "why": "a read that does not decode keeps its refusal (F5)"
+  },
+  {
+    "id": "r39-raw-null-as-empty",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "raw[key] = a === null ? null : hex(a);",
+    "replace": "raw[key] = a === null ? \"0x\" : hex(a);",
+    "test": "test/batch-results.test.ts",
+    "why": "raw_reads keeps null for a key that holds nothing (F3)"
+  },
+  {
+    "id": "r39-header-height-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": " || Number.parseInt(header.number.slice(2), 16) !== height) return null;",
+    "replace": ") return null;",
+    "test": "test/batch-results.test.ts",
+    "why": "the extrinsic is found only in the body of the block at the height asked (F4)"
+  },
+  {
+    "id": "r39-extrinsic-found-twice",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "return at.length === 1 ? (at[0] as number) : null;",
+    "replace": "return at.length >= 1 ? (at[0] as number) : null;",
+    "test": "test/batch-results.test.ts",
+    "why": "the step's extrinsic is in its block exactly once (F4)"
+  },
+  {
+    "id": "r39-extrinsic-not-by-hash",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "hex(blake2b(new Uint8Array(Buffer.from(x.slice(2), \"hex\")), 32)) === extrinsicHash",
+    "replace": "x.length > 2",
+    "test": "test/batch-results.test.ts",
+    "why": "the extrinsic is found by the run's extrinsic hash (F4)"
+  },
+  {
+    "id": "r39-events-without-extrinsic",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (index === null) return none;\n",
+    "replace": "",
+    "test": "test/batch-results.test.ts",
+    "why": "no events when the run's extrinsic is not found in the block (F4, F6)"
+  },
+  {
+    "id": "r39-events-not-decoded-filled",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (p.state !== \"decoded\") return { ...none, extrinsic_index: index };",
+    "replace": "  if (p.state === \"not read\") return { ...none, extrinsic_index: index };",
+    "test": "test/batch-results.test.ts",
+    "why": "a step's events only from events that decoded (F6)"
+  },
+  {
+    "id": "r39-nonce-of-another-field",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "nonce: String((s.signed_check as Rec).nonce)",
+    "replace": "nonce: String((s.run_time as Rec).extrinsic_hash)",
+    "test": "test/batch-results.test.ts",
+    "why": "the nonce is the run time record's signed_check.nonce (F2)"
+  },
+  {
+    "id": "r39-owner-read-of-device",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "{ field: \"accounts.owner\", pallet: \"System\", entry: \"Account\", accounts: [\"owner\"]",
+    "replace": "{ field: \"accounts.owner\", pallet: \"System\", entry: \"Account\", accounts: [\"device\"]",
+    "test": "test/batch-results.test.ts",
+    "why": "the owner's account is the read of the owner (F3)"
+  },
+  {
+    "id": "r39-filled-from-shape-unnamed",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  shape: shapeOfItsDay(BATCH_RECORDED),\n});",
+    "replace": "});",
+    "test": "test/batch-results.test.ts",
+    "why": "filled_from names the shape format of the record's day (F2)"
+  },
+  {
+    "id": "r39-shape-of-another-day",
+    "file": "test/helpers/shape-of-its-day.ts",
+    "find": "\"research/2026-11-14-session-grant-devnet-test/devnet-run.recorded.json\": \"flop-observatory/decoder-shape@4\",",
+    "replace": "\"research/2026-11-14-session-grant-devnet-test/devnet-run.recorded.json\": \"flop-observatory/decoder-shape@3\",",
+    "test": "test/batch-results.test.ts",
+    "why": "the recorded file names the shape the door pinned on its day, @4 (F2)"
+  },
+  {
+    "id": "r39-fix-w1-body-asked-anywhere",
+    "file": "test/helpers/batch-fill.ts",
+    "find": " || body.params[0] !== b.hash.result) return null;",
+    "replace": ") return null;",
+    "test": "test/batch-results.test.ts",
+    "why": "a step's body is used only when it was asked at the hash the record writes for the block (W1)"
+  },
+  {
+    "id": "r39-fix-w1-body-held-to-batch-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (b.hash.result !== b.batch.blockHash || body.params[0]",
+    "replace": "  if (body.params[0]",
+    "test": "test/batch-results.test.ts",
+    "why": "a body is held only when the hash the node answered for the height is the hash the batch was asked at (W1); stepOf also refuses by its batch, so the parent's test kills it (W3)"
+  },
+  {
+    "id": "r39-fix-w1-index-on-refused-batch",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (block === null || values === null) return none;",
+    "replace": "  if (block === null) return none;",
+    "test": "test/batch-results.test.ts",
+    "why": "no extrinsic index when the step's batch is refused (W1)"
+  },
+  {
+    "id": "r39-fix-w2-other-form-read",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (otherForm(read, form)) return",
+    "replace": "  if (false) return",
+    "test": "test/batch-results.test.ts",
+    "why": "a value decoded in another form than its text knows is unknown with its reason (W2)"
+  },
+  {
+    "id": "r39-fix-w2-account-form-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (!r.decoded || otherForm(r, ACCOUNT_FORM)) return",
+    "replace": "  if (!r.decoded) return",
+    "test": "test/batch-results.test.ts",
+    "why": "an account of another form is the unknown account, nine fields with absent null (W2)"
+  },
+  {
+    "id": "r39-fix-w2-account-balance-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "ACCOUNT_DATA.every((k) => text((v.data as Rec)[k]) !== null)",
+    "replace": "true",
+    "test": "test/batch-results.test.ts",
+    "why": "an account whose balance is not a number is of another form (W2)"
+  },
+  {
+    "id": "r39-fix-w2-rotation-form-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  if (!r.decoded || otherForm(r, ROTATION_HISTORY_FORM)) return null;",
+    "replace": "  if (!r.decoded) return null;",
+    "test": "test/batch-results.test.ts",
+    "why": "a RotationHistory of another form is null, never { timestamps: null } (W2)"
+  },
+  {
+    "id": "r39-fix-w2-rotation-element-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "v.timestamps.every((t) => Number.isInteger(t))",
+    "replace": "true",
+    "test": "test/batch-results.test.ts",
+    "why": "a timestamp that is not a block number is of another form (W2)"
+  },
+  {
+    "id": "r39-fix-w2-count-form-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "(otherForm(r, SESSION_COUNT_FORM) ? null : sessionNonceText(r))",
+    "replace": "sessionNonceText(r)",
+    "test": "test/batch-results.test.ts",
+    "why": "a SessionCount that is not a whole number is null, never its text (W2)"
+  },
+  {
+    "id": "r39-fix-w2-delegate-pair-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "p.length === 2 && ",
+    "replace": "",
+    "test": "test/batch-results.test.ts",
+    "why": "a pair of the delegate's list is two accounts (W2)"
+  },
+  {
+    "id": "r39-fix-w2-form-table",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "accounts: [\"owner\"], form: ROTATION_HISTORY_FORM }",
+    "replace": "accounts: [\"owner\"], form: undefined }",
+    "test": "test/batch-results.test.ts",
+    "why": "each read of the fill's own texts is checked against the form its text knows, so its reason row is written (W2)"
+  },
+  {
+    "id": "r39-fix-w3-parent-unshown",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "if (header !== null && header.parentHash === s.parent.hash.result) return",
+    "replace": "if (header !== null) return",
+    "test": "test/batch-results.test.ts",
+    "why": "a parent's reads only when the step's body names its hash as parentHash (W3)"
+  },
+  {
+    "id": "r39-fix-w3-parent-by-unheld-body",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "  const block = heldBody(s.block, s.body);\n  const header = block !== null && isRec(block.header) ? block.header : null;\n  if (header !== null && header.parentHash",
+    "replace": "  const block = (s.body.result as Rec).block as Rec;\n  const header = block !== null && isRec(block.header) ? block.header : null;\n  if (header !== null && header.parentHash",
+    "test": "test/batch-results.test.ts",
+    "why": "only a body held by W1 shows the parent (W3)"
+  },
+  {
+    "id": "r39-fix-w3-fill-reads-every-parent",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "[parentRecord(s, R.inputs, metadata, genesis), ",
+    "replace": "[blockRecord(s.parent, R.inputs, metadata, genesis), ",
+    "test": "test/batch-results.test.ts",
+    "why": "the fill writes each parent by the rule of W3"
+  },
+  {
+    "id": "r39-fix-w2b-session-form-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "typeof v.active === \"boolean\" && ",
+    "replace": "",
+    "test": "test/batch-results.test.ts",
+    "why": "a session whose active is not a bool is of another form, never half written (W2b)"
+  },
+  {
+    "id": "r39-fix-w2b-nonce-form-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "typeof v === \"string\" && DECIMAL.test(v)",
+    "replace": "true",
+    "test": "test/batch-results.test.ts",
+    "why": "a session nonce that is not a decimal text is of another form (W2b)"
+  },
+  {
+    "id": "r39-fix-w2b-breaker-form-unchecked",
+    "file": "test/helpers/batch-fill.ts",
+    "find": "Number.isInteger(v.tx_count) && (v.tx_count as number) >= 0",
+    "replace": "true",
+    "test": "test/batch-results.test.ts",
+    "why": "a breaker whose tx_count is not a whole number is of another form (W2b)"
+  }
+]

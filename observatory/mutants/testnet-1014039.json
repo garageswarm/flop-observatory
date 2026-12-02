@@ -1,0 +1,210 @@
+[
+  {
+    "id": "b55-accept-1014036",
+    "file": "src/scale/shape.ts",
+    "find": "    specName: \"flop-testnet\",\n    specVersion: 1014039,",
+    "replace": "    specName: \"flop-testnet\",\n    specVersion: 1014036,",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "a block executed by flop-testnet 1014036 is refused by its spec name and version: no line names it"
+  },
+  {
+    "id": "b55-accept-1014037",
+    "file": "src/scale/shape.ts",
+    "find": "    specName: \"flop-testnet\",\n    specVersion: 1014039,",
+    "replace": "    specName: \"flop-testnet\",\n    specVersion: 1014037,",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "a block executed by flop-testnet 1014037 is refused by its spec name and version: no line names it"
+  },
+  {
+    "id": "b55-accept-1014038",
+    "file": "src/scale/shape.ts",
+    "find": "    specName: \"flop-testnet\",\n    specVersion: 1014039,",
+    "replace": "    specName: \"flop-testnet\",\n    specVersion: 1014038,",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "the carrier executed flop-testnet 1014038, and its own record is refused by name and version: no line names it"
+  },
+  {
+    "id": "b55-foreign-name",
+    "file": "src/scale/shape.ts",
+    "find": "    specName: \"flop-testnet\",\n    specVersion: 1014039,",
+    "replace": "    specName: \"tzkv-runtime\",\n    specVersion: 1014039,",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "the line is found by testnet's spec name; devnet's name at the same version selects no testnet block"
+  },
+  {
+    "id": "b55-foreign-genesis",
+    "file": "src/scale/shape.ts",
+    "find": "    specVersion: 1014039,\n    genesisHash: \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",",
+    "replace": "    specVersion: 1014039,\n    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "the line is reviewed for the genesis call 01 of the boundary answered, never devnet's"
+  },
+  {
+    "id": "b55-metadata",
+    "file": "src/scale/shape.ts",
+    "find": "metadataSha256: \"2924379fef73",
+    "replace": "metadataSha256: \"2924379fef70",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "the line names the carrier's metadata, tape 64, by its sha256"
+  },
+  {
+    "id": "b55-metadata-length",
+    "file": "src/scale/shape.ts",
+    "find": "metadataBytes: 482985,",
+    "replace": "metadataBytes: 482986,",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "the line names the carrier's metadata by its length beside its sha256"
+  },
+  {
+    "id": "b55-shape-digest",
+    "file": "src/scale/shape.ts",
+    "find": "shapeFile: \"shapes/flop-testnet-1014039.json\",\n    shapeSha256: \"",
+    "replace": "shapeFile: \"shapes/flop-testnet-1014039.json\",\n    shapeSha256: \"0",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "the line names the shape file written from tape 64 by its sha256"
+  },
+  {
+    "id": "b55-pair-request",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "judgeRecording(own, requests?.(at))",
+    "replace": "judgeRecording(own)",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "a boundary tape paired with another call's request list is refused, though its own run and sums hold"
+  },
+  {
+    "id": "b87-boundary-post-state",
+    "file": "test/helpers/recorded-testnet-boundary.ts",
+    "find": "  const at = parent;",
+    "replace": "  const at = hash;",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "a block's executing metadata is the one answered at its parent; the post-state at the carrier is the next runtime's"
+  },
+  {
+    "id": "b87-price-broadened",
+    "file": "src/scale/shape.ts",
+    "find": "name === \"tzkv-runtime\" && version === 1014038;",
+    "replace": "(name === \"tzkv-runtime\" || name === \"flop-testnet\") && typeof version === \"number\" && version >= 1014038;",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "ModelRegistry.MarketStates is stated for devnet's 1014038 alone; testnet 1014039 states no market price"
+  },
+  {
+    "id": "b87-witness-skip-header",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  if (hashed !== head) fail(",
+    "replace": "  if (false && hashed !== head) fail(",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "the header asked at H is held to H by its own bytes hashed again"
+  },
+  {
+    "id": "b87-witness-skip-canonical",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  if (text(\"boundary\", 0) !== head) fail(",
+    "replace": "  if (false && text(\"boundary\", 0) !== head) fail(",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "H is the canonical hash at the header's own number, or the witness is refused"
+  },
+  {
+    "id": "b87-witness-ignore-parent-params",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "    if (call(run, seq).params.at(0) !== parent) fail(",
+    "replace": "    if (false && call(run, seq).params.at(0) !== parent) fail(",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "the parent's version and metadata are asked at H's parent, and a child request in the parent's slot is refused"
+  },
+  {
+    "id": "b87-witness-ignore-stability",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  if (!sameBytes(childMetadata.bytes, parentMetadata.bytes)) fail(",
+    "replace": "  if (false && !sameBytes(childMetadata.bytes, parentMetadata.bytes)) fail(",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "the metadata at H and at its parent are the same bytes, or the witness is not stable"
+  },
+  {
+    "id": "b87-witness-post-state",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  const executing = parentMetadata;",
+    "replace": "  const executing = childMetadata;",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "H is pinned with the metadata answered at its parent, never the post-state answered at H"
+  },
+  {
+    "id": "r39-witness-skip-methods",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "    if (asked.method !== method) fail(",
+    "replace": "    if (false && asked.method !== method) fail(",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "R39-1: each read a join takes a value from is asked as the method that join names, though a list and its tape changed together pass the judge"
+  },
+  {
+    "id": "r39-witness-head-any-method",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "    \"anchor 1\": [\"head\", \"chain_getFinalizedHead\"],\n",
+    "replace": "",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "R39-1: H is the answer to chain_getFinalizedHead, never the best head or any other call's"
+  },
+  {
+    "id": "r39-witness-skip-head-params",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  if (call(\"anchor\", 1).params.length !== 0) fail(",
+    "replace": "  if (false && call(\"anchor\", 1).params.length !== 0) fail(",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "R39-1: anchor 1 is chain_getFinalizedHead [], with no param"
+  },
+  {
+    "id": "rv39-witness-skip-child-params",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "    if (call(run, seq).params.at(0) !== head) fail(",
+    "replace": "    if (false && call(run, seq).params.at(0) !== head) fail(",
+    "test": "test/review-1014039-kills.test.ts",
+    "why": "R39-2: the child's reads (runtime 1, metadata 0) must be asked at H"
+  },
+  {
+    "id": "rv39-witness-skip-upgrade-key",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  if (call(\"runtime\", 2).params.at(0) !== LAST_RUNTIME_UPGRADE_KEY",
+    "replace": "  if (false && call(\"runtime\", 2).params.at(0) !== LAST_RUNTIME_UPGRADE_KEY",
+    "test": "test/review-1014039-kills.test.ts",
+    "why": "R39-2: runtime 2 must be System.LastRuntimeUpgrade at H; the record that selects the line is otherwise read from any storage answer"
+  },
+  {
+    "id": "rv39-witness-skip-header-params",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  if (call(\"runtime\", 0).params.at(0) !== head) fail(",
+    "replace": "  if (false && call(\"runtime\", 0).params.at(0) !== head) fail(",
+    "test": "test/review-1014039-kills.test.ts",
+    "why": "R39-2: runtime 0 must be asked at H; the header hash check alone accepts H's header answered to a call at another hash"
+  },
+  {
+    "id": "rv39-witness-skip-canonical-params",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  if (call(\"boundary\", 0).params.at(0) !== height) fail(",
+    "replace": "  if (false && call(\"boundary\", 0).params.at(0) !== height) fail(",
+    "test": "test/review-1014039-kills.test.ts",
+    "why": "R39-2: boundary 0 must be asked at the header's number; the canonical control that changes the answer never changes the height asked"
+  },
+  {
+    "id": "rv39-witness-skip-versions",
+    "file": "test/helpers/recorded-testnet-run1.ts",
+    "find": "  if (JSON.stringify(childVersion) !== JSON.stringify(parentVersion)) fail(",
+    "replace": "  if (false && JSON.stringify(childVersion) !== JSON.stringify(parentVersion)) fail(",
+    "test": "test/runtime-testnet-1014039-run1.test.ts",
+    "why": "the review's held mutant: a version at P that differs from H's is refused"
+  },
+  {
+    "id": "rv39-boundary-body-skip-header",
+    "file": "test/helpers/recorded-testnet-boundary.ts",
+    "find": "    if (hashed !== hash) throw",
+    "replace": "    if (false && hashed !== hash) throw",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "the review's held mutant: an invented body with another block's header is refused"
+  },
+  {
+    "id": "rv39-row-shape-file",
+    "file": "src/scale/shape.ts",
+    "find": "    shapeFile: \"shapes/flop-testnet-1014039.json\",",
+    "replace": "    shapeFile: \"shapes/flop-testnet-1014035.json\",",
+    "test": "test/runtime-testnet-1014039.test.ts",
+    "why": "the review's held mutant: the line's shape file is named from its spec and held by the eighth line test"
+  }
+]

@@ -1,0 +1,306 @@
+[
+  {
+    "id": "r43-shape-memo-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "    if (known !== undefined) return said(n, known);",
+    "replace": "    if (known !== undefined) return known;",
+    "test": "test/shape-chars.test.ts",
+    "why": "a name found in the memo is written again uncharged"
+  },
+  {
+    "id": "r43-shape-field-name-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "name: f.name === null ? null : said(n, f.name)",
+    "replace": "name: f.name",
+    "test": "test/shape-chars.test.ts",
+    "why": "a field name is written uncharged"
+  },
+  {
+    "id": "r43-shape-variant-name-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "return { index: v.index, name: said(n, v.name), fields:",
+    "replace": "return { index: v.index, name: v.name, fields:",
+    "test": "test/shape-chars.test.ts",
+    "why": "a variant name is written uncharged"
+  },
+  {
+    "id": "r43-shape-default-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "default: hexOf(n, e.fallback) };",
+    "replace": "default: toHex(e.fallback) };",
+    "test": "test/shape-chars.test.ts",
+    "why": "an entry's default is written as hex uncharged"
+  },
+  {
+    "id": "r43-shape-constant-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "value: hexOf(n, k.constant.value) }",
+    "replace": "value: toHex(k.constant.value) }",
+    "test": "test/shape-chars.test.ts",
+    "why": "a constant's value is written as hex uncharged"
+  },
+  {
+    "id": "r43-shape-hex-half-charged",
+    "file": "src/scale/shape.ts",
+    "find": "write(n, 2 + 2 * bytes.length);",
+    "replace": "write(n, 2 + bytes.length);",
+    "test": "test/shape-chars.test.ts",
+    "why": "hex is charged one character a byte, not the two it writes"
+  },
+  {
+    "id": "r43-shape-spec-name-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "  if (typeof v === \"string\") return said(n, v);",
+    "replace": "  if (typeof v === \"string\") return v;",
+    "test": "test/shape-chars.test.ts",
+    "why": "the spec name is written uncharged"
+  },
+  {
+    "id": "r43-shape-version-part-any",
+    "file": "src/scale/shape.ts",
+    "find": "  throw new ScaleError(`the System.Version constant's ${what} is neither a text nor a number`);",
+    "replace": "  return v as never;",
+    "test": "test/shape-chars.test.ts",
+    "why": "a spec name or version that is neither a text nor a number is written as it is"
+  },
+  {
+    "id": "r43-shape-hashers-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "hashers: e.hashers.map((h) => said(n, h)), key:",
+    "replace": "hashers: [...e.hashers], key:",
+    "test": "test/shape-chars.test.ts",
+    "why": "an entry's hashers are written uncharged"
+  },
+  {
+    "id": "r43-shape-modifier-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "return { modifier: said(n, e.modifier), hashers:",
+    "replace": "return { modifier: e.modifier, hashers:",
+    "test": "test/shape-chars.test.ts",
+    "why": "an entry's modifier is written uncharged"
+  },
+  {
+    "id": "r43-shape-kind-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "kind: said(n, d.kind)",
+    "replace": "kind: d.kind",
+    "test": "test/shape-chars.test.ts",
+    "why": "a type's kind is written uncharged"
+  },
+  {
+    "id": "r43-shape-primitive-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "primitive: said(n, d.primitive)",
+    "replace": "primitive: d.primitive",
+    "test": "test/review-decoder.test.ts",
+    "why": "a primitive's name is written uncharged (held by the pinned count)"
+  },
+  {
+    "id": "r43-shape-schema-uncharged",
+    "file": "src/scale/shape.ts",
+    "find": "schema: said(n, SHAPE_SCHEMA)",
+    "replace": "schema: SHAPE_SCHEMA",
+    "test": "test/review-decoder.test.ts",
+    "why": "the schema is written uncharged (held by the pinned count)"
+  },
+  {
+    "id": "r43-tape-canonical-unchecked",
+    "file": "src/tape.ts",
+    "find": "if (canonicalJson(read.value) !== line) throw",
+    "replace": "if (false) throw",
+    "test": "test/tape-canonical.test.ts",
+    "why": "a tape line that is not its own canonical JSON is read"
+  },
+  {
+    "id": "r43-bytes-slot-unread",
+    "file": "src/scale/shape.ts",
+    "find": "    SLOT.encodeInto(\"\", v as Uint8Array);\n",
+    "replace": "",
+    "test": "test/bytes-slot.test.ts",
+    "why": "a typed array of another kind given Uint8Array.prototype is taken"
+  },
+  {
+    "id": "r43-bytes-slot-by-prototype",
+    "file": "src/scale/shape.ts",
+    "find": "    SLOT.encodeInto(\"\", v as Uint8Array);",
+    "replace": "    if (!(v instanceof Uint8Array)) throw new ScaleError(\"by prototype\");",
+    "test": "test/bytes-slot.test.ts",
+    "why": "bytes are judged by their prototype again, not by the slot"
+  },
+  {
+    "id": "r43-bytes-slot-before-length",
+    "file": "src/scale/shape.ts",
+    "find": "    const length = Uint8Array.prototype.findLastIndex.call(v, () => true) + 1;\n    SLOT.encodeInto(\"\", v as Uint8Array);",
+    "replace": "    SLOT.encodeInto(\"\", v as Uint8Array);\n    const length = Uint8Array.prototype.findLastIndex.call(v, () => true) + 1;",
+    "test": "test/bytes-slot.test.ts",
+    "why": "the slot is read before the length, so a Proxy is asked for its constructor"
+  },
+  {
+    "id": "r43-recording-read-twice",
+    "file": "src/recording.ts",
+    "find": "return judgeSnapshot(Object.fromEntries(Object.entries(given)), requests);",
+    "replace": "return judgeSnapshot(given, requests);",
+    "test": "test/recording-once.test.ts",
+    "why": "each file is read again for every sum and once more to parse it"
+  },
+  {
+    "id": "r43-out-link-followed",
+    "file": "src/record-run.ts",
+    "find": "if (here.isSymbolicLink()) return",
+    "replace": "if (false) return",
+    "test": "test/record-out.test.ts",
+    "why": "a symlink at the output path is written through"
+  },
+  {
+    "id": "r43-out-file-taken",
+    "file": "src/record-run.ts",
+    "find": "if (!here.isDirectory()) return",
+    "replace": "if (false) return",
+    "test": "test/record-out.test.ts",
+    "why": "a file at the output path is not named as one"
+  },
+  {
+    "id": "r43-out-parent-link-followed",
+    "file": "src/record-run.ts",
+    "find": "if (up !== null && up.isSymbolicLink()) return",
+    "replace": "if (false) return",
+    "test": "test/record-out.test.ts",
+    "why": "a symlink at the output path's last parent is written through"
+  },
+  {
+    "id": "r43-out-slash-kept",
+    "file": "src/record-run.ts",
+    "find": "const at = resolve(out);",
+    "replace": "const at = out;",
+    "test": "test/record-out.test.ts",
+    "why": "a slash at the end makes lstat follow the link it names"
+  },
+  {
+    "id": "r43-out-transport-left-open",
+    "file": "src/record-run.ts",
+    "find": "    transport.close();\n    return { code: EXIT.usage, reason: unusable, notice: null };",
+    "replace": "    return { code: EXIT.usage, reason: unusable, notice: null };",
+    "test": "test/record-out.test.ts",
+    "why": "an output folder that cannot be used leaves the transport open"
+  },
+  {
+    "id": "r43-out-mkdir-throws",
+    "file": "src/record-run.ts",
+    "find": "    return `the output folder ${out} cannot be used (${codeOf(e)})`;\n  }\n  return null;",
+    "replace": "    throw e;\n  }\n  return null;",
+    "test": "test/record-out.test.ts",
+    "why": "a path under a file throws instead of exiting 2"
+  },
+  {
+    "id": "r44-out-chain-made",
+    "file": "src/record-run.ts",
+    "find": "if (here === null) mkdirSync(at);",
+    "replace": "if (here === null) mkdirSync(at, { recursive: true });",
+    "test": "test/record-out.test.ts",
+    "why": "missing folders above the output folder are made, through a link further up too (G11_1)"
+  },
+  {
+    "id": "r44-out-made-over-empty",
+    "file": "src/record-run.ts",
+    "find": "if (here === null) mkdirSync(at);",
+    "replace": "mkdirSync(at);",
+    "test": "test/record-out.test.ts",
+    "why": "an empty output folder that exists is made again, and refused (EEXIST)"
+  },
+  {
+    "id": "r44-out-never-made",
+    "file": "src/record-run.ts",
+    "find": "if (here === null) mkdirSync(at);",
+    "replace": "",
+    "test": "test/record-out.test.ts",
+    "why": "a new output folder is never made, so the writes fail"
+  },
+  {
+    "id": "r43-metadata-upper-hex",
+    "file": "src/record-run.ts",
+    "find": "const HEX_BYTES = /^0x(?:[0-9a-f]{2})*$/;",
+    "replace": "const HEX_BYTES = /^0x(?:[0-9a-fA-F]{2})*$/;",
+    "test": "test/record-out.test.ts",
+    "why": "a metadata answer in upper case hex is read"
+  },
+  {
+    "id": "r43-watch-genesis-dropped",
+    "file": "src/upgrade-watch.ts",
+    "find": "const executing = executingOf(i.reading.lastRuntimeUpgrade, i.genesis);",
+    "replace": "const executing = executingOf(i.reading.lastRuntimeUpgrade, null);",
+    "test": "test/upgrade-genesis.test.ts",
+    "why": "the genesis the status read is not handed to the door"
+  },
+  {
+    "id": "r43-watch-null-genesis-detail",
+    "file": "src/upgrade-watch.ts",
+    "find": "detail: genesis === null ? DETAIL.noGenesis : DETAIL.notReviewed",
+    "replace": "detail: DETAIL.notReviewed",
+    "test": "test/upgrade-genesis.test.ts",
+    "why": "a watch with no genesis read gives the reason of another chain"
+  },
+  {
+    "id": "r43-watch-foreign-reviewed",
+    "file": "src/upgrade-watch.ts",
+    "find": "if (r.named !== null) return { state: \"not reviewed\",",
+    "replace": "if (r.named !== null) return { state: \"reviewed\",",
+    "test": "test/upgrade-genesis.test.ts",
+    "why": "a record named for a null or foreign genesis is called reviewed"
+  },
+  {
+    "id": "r43-research-needs-ignored",
+    "file": "scripts/research-tests.mjs",
+    "find": "return [{ folder, needs: named ? \"imd-flop\" : \"observatory\" }];",
+    "replace": "return [{ folder, needs: \"observatory\" }];",
+    "test": "test/research-tests.test.ts",
+    "why": "a folder that needs imd-flop is planned as one the check can run"
+  },
+  {
+    "id": "r43-research-any-test-file",
+    "file": "scripts/research-tests.mjs",
+    "find": "const TEST_FILE = /\\.test\\.mjs$/;",
+    "replace": "const TEST_FILE = /\\.test\\./;",
+    "test": "test/research-tests.test.ts",
+    "why": "a test of another kind makes a folder one that holds tests"
+  },
+  {
+    "id": "r43-research-below-top-level",
+    "file": "scripts/research-tests.mjs",
+    "find": "readdirSync(join(root, folder), { withFileTypes: true })",
+    "replace": "readdirSync(join(root, folder), { withFileTypes: true, recursive: true })",
+    "test": "test/research-tests.test.ts",
+    "why": "a test file below the top level makes a folder one that holds tests"
+  },
+  {
+    "id": "r43-research-failed-test-passes",
+    "file": "scripts/research-tests.mjs",
+    "find": "r.exit !== 0 || r.fail !== 0 || !(r.tests > 0)",
+    "replace": "r.exit !== 0 || !(r.tests > 0)",
+    "test": "test/research-tests.test.ts",
+    "why": "a folder whose TAP says a test failed passes"
+  },
+  {
+    "id": "r43-research-no-tests-passes",
+    "file": "scripts/research-tests.mjs",
+    "find": "r.exit !== 0 || r.fail !== 0 || !(r.tests > 0)",
+    "replace": "r.exit !== 0 || r.fail !== 0",
+    "test": "test/research-tests.test.ts",
+    "why": "a folder that ran no test passes"
+  },
+  {
+    "id": "r43-research-nothing-run-passes",
+    "file": "scripts/research-tests.mjs",
+    "find": "if (ran.length === 0) return { ok: false, why: [\"no research folder was run\"] };",
+    "replace": "if (ran.length === 0) return { ok: true, why: [] };",
+    "test": "test/research-tests.test.ts",
+    "why": "a run that ran no folder passes"
+  },
+  {
+    "id": "r43-research-step-dropped",
+    "file": "scripts/check.sh",
+    "find": "step research-tests sh -c \"node scripts/research-tests.mjs > '$evidence/research-tests.json'\"\n",
+    "replace": "",
+    "test": "test/research-tests.test.ts",
+    "why": "the check does not run the research folders"
+  }
+]

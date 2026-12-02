@@ -1,0 +1,66 @@
+[
+  {
+    "id": "strict-recording-list",
+    "file": "src/recording.ts",
+    "find": "if (list.sha256 !== run.request_list_sha256)",
+    "replace": "if (false)",
+    "test": "test/recording-reader-rules.test.ts",
+    "why": "The original request list must match the recorded digest."
+  },
+  {
+    "id": "strict-recording-tape",
+    "file": "src/recording.ts",
+    "find": "if (unsummed.length > 0)",
+    "replace": "if (unsummed.length > 0 && !unsummed.includes(\"tape.jsonl differs from SHA256SUMS\"))",
+    "test": "test/recording-reader-rules.test.ts",
+    "why": "Changed tape bytes must fail their digest check."
+  },
+  {
+    "id": "strict-recording-counts",
+    "file": "src/recording.ts",
+    "find": "if (canonicalJson(held) !== canonicalJson(run.calls))",
+    "replace": "if (false)",
+    "test": "test/recording-reader-rules.test.ts",
+    "why": "Recompute every outcome count from the recording."
+  },
+  {
+    "id": "strict-recording-endpoint",
+    "file": "src/recording.ts",
+    "find": "if (judged.run.endpoint !== expectedEndpoint)",
+    "replace": "if (false)",
+    "test": "test/recording-reader-rules.test.ts",
+    "why": "Match the endpoint requested by the caller."
+  },
+  {
+    "id": "strict-recording-order",
+    "file": "src/recording.ts",
+    "find": "if (off.length > 0 || list.calls.length !== calls.length)",
+    "replace": "if (list.calls.length !== calls.length)",
+    "test": "test/recording-reader-rules.test.ts",
+    "why": "Two distinct requests must retain their reviewed order."
+  },
+  {
+    "id": "strict-recording-error",
+    "file": "src/recording.ts",
+    "find": "if (!(\"result\" in call.answer))",
+    "replace": "if (seq === 0 && !(\"result\" in call.answer))",
+    "test": "test/recording-reader-rules.test.ts",
+    "why": "Each failed RPC refuses with its own position, including later calls."
+  },
+  {
+    "id": "strict-recording-snapshot",
+    "file": "src/recording.ts",
+    "find": "const lines = files[\"tape.jsonl\"]",
+    "replace": "const lines = given[\"tape.jsonl\"]",
+    "test": "test/recording-reader-rules.test.ts",
+    "why": "Read each caller-owned value once for verification and witnesses."
+  },
+  {
+    "id": "strict-recording-label",
+    "file": "src/recording.ts",
+    "find": "if (typeof attemptName !== \"string\")",
+    "replace": "if (false)",
+    "test": "test/recording-reader-rules.test.ts",
+    "why": "A caller-supplied locator must be text."
+  }
+]

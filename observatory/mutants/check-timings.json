@@ -1,0 +1,50 @@
+[
+  {
+    "id": "chk1-unknown-status-counted",
+    "file": "scripts/timings.mjs",
+    "find": "if (!COUNTED.includes(t?.status)) throw new Error(",
+    "replace": "if (false) throw new Error(",
+    "test": "test/check-timings.test.ts",
+    "why": "a test status the writer does not know is counted as NaN, not refused"
+  },
+  {
+    "id": "chk1-files-not-sorted",
+    "file": "scripts/timings.mjs",
+    "find": "  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));\n",
+    "replace": "",
+    "test": "test/check-timings.test.ts",
+    "why": "two runs on one commit do not compare line by line"
+  },
+  {
+    "id": "chk1-workers-config-read",
+    "file": "scripts/timings.mjs",
+    "find": "if (WORKER_KEYS.test(config)) throw new Error(",
+    "replace": "if (false) throw new Error(",
+    "test": "test/check-timings.test.ts",
+    "why": "a config that sets workers is passed over and the figure is claimed anyway"
+  },
+  {
+    "id": "chk1-duration-is-end-time",
+    "file": "scripts/timings.mjs",
+    "find": "duration_ms: Math.round(endTime - startTime)",
+    "replace": "duration_ms: Math.round(endTime)",
+    "test": "test/check-timings.test.ts",
+    "why": "a file's duration is its end time, not its length"
+  },
+  {
+    "id": "chk1-timings-call-dropped",
+    "file": "scripts/check.sh",
+    "find": "check_write_timings\n\nfinish\n",
+    "replace": "finish\n",
+    "test": "test/check-timings.test.ts",
+    "why": "the check never writes timings.json"
+  },
+  {
+    "id": "chk1-timings-report-line-dropped",
+    "file": "scripts/check-lib.sh",
+    "find": "    check_timings_line\n",
+    "replace": "",
+    "test": "test/check-timings.test.ts",
+    "why": "report.txt does not name timings.json or its sha256"
+  }
+]

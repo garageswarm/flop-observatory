@@ -1,0 +1,19 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        295416
+      ],
+      "why": "Check the canonical hash at the held height."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0xc59d3af7d855f17db251131ef4cf215d15c7e8f2450677f98bb5fe4a59812923"
+      ],
+      "why": "Identify the runtime that executed the held block."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

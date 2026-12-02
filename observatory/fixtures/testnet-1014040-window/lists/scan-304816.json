@@ -1,0 +1,245 @@
+{
+  "calls": [
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0xc5cb006a8ff261be8b7ce3fc663f67618340f80fa9f349fa00c9cb82de5f20df"
+      ],
+      "why": "Rehash the requested header."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xc5cb006a8ff261be8b7ce3fc663f67618340f80fa9f349fa00c9cb82de5f20df"
+      ],
+      "why": "Read the complete event vector."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0xc5cb006a8ff261be8b7ce3fc663f67618340f80fa9f349fa00c9cb82de5f20df"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x190f6a586ba12d5ac53fa634b6f257bcf8ddbca20b28024d0707367cfd8066d8"
+      ],
+      "why": "Identify runtime at this exact state."
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x0dac86d12ebaed1bea3e72f8c18d17079684f0b853ea45232b79ec3b3e79a108"
+      ],
+      "why": "Rehash the requested header."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x0dac86d12ebaed1bea3e72f8c18d17079684f0b853ea45232b79ec3b3e79a108"
+      ],
+      "why": "Read the complete event vector."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x0dac86d12ebaed1bea3e72f8c18d17079684f0b853ea45232b79ec3b3e79a108"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0xc5cb006a8ff261be8b7ce3fc663f67618340f80fa9f349fa00c9cb82de5f20df"
+      ],
+      "why": "Identify runtime at this exact state."
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x4f5449f6fa812bc5120a7d3020144b7cc1e471b3e566d7bbda2afad9f2c8d621"
+      ],
+      "why": "Rehash the requested header."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x4f5449f6fa812bc5120a7d3020144b7cc1e471b3e566d7bbda2afad9f2c8d621"
+      ],
+      "why": "Read the complete event vector."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x4f5449f6fa812bc5120a7d3020144b7cc1e471b3e566d7bbda2afad9f2c8d621"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x0dac86d12ebaed1bea3e72f8c18d17079684f0b853ea45232b79ec3b3e79a108"
+      ],
+      "why": "Identify runtime at this exact state."
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0xb05d3b820417c1e74ac479f80c04af89b9cb0de88491073b95c85f5f85653429"
+      ],
+      "why": "Rehash the requested header."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xb05d3b820417c1e74ac479f80c04af89b9cb0de88491073b95c85f5f85653429"
+      ],
+      "why": "Read the complete event vector."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0xb05d3b820417c1e74ac479f80c04af89b9cb0de88491073b95c85f5f85653429"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x4f5449f6fa812bc5120a7d3020144b7cc1e471b3e566d7bbda2afad9f2c8d621"
+      ],
+      "why": "Identify runtime at this exact state."
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x42bdcbbfe0a12a96dc1e107362784e735fe7a87a321a73ebe9c67455d2f31e1e"
+      ],
+      "why": "Rehash the requested header."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x42bdcbbfe0a12a96dc1e107362784e735fe7a87a321a73ebe9c67455d2f31e1e"
+      ],
+      "why": "Read the complete event vector."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x42bdcbbfe0a12a96dc1e107362784e735fe7a87a321a73ebe9c67455d2f31e1e"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0xb05d3b820417c1e74ac479f80c04af89b9cb0de88491073b95c85f5f85653429"
+      ],
+      "why": "Identify runtime at this exact state."
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x6ebffc44366adeeb429280cae5e804becba0b253637a84728c90fa76d28e8a83"
+      ],
+      "why": "Rehash the requested header."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x6ebffc44366adeeb429280cae5e804becba0b253637a84728c90fa76d28e8a83"
+      ],
+      "why": "Read the complete event vector."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x6ebffc44366adeeb429280cae5e804becba0b253637a84728c90fa76d28e8a83"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x42bdcbbfe0a12a96dc1e107362784e735fe7a87a321a73ebe9c67455d2f31e1e"
+      ],
+      "why": "Identify runtime at this exact state."
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x220a1db6379c7aad0216d674ed62c00f21c283126d8d944e000aae6133ef5a76"
+      ],
+      "why": "Rehash the requested header."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x220a1db6379c7aad0216d674ed62c00f21c283126d8d944e000aae6133ef5a76"
+      ],
+      "why": "Read the complete event vector."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x220a1db6379c7aad0216d674ed62c00f21c283126d8d944e000aae6133ef5a76"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x6ebffc44366adeeb429280cae5e804becba0b253637a84728c90fa76d28e8a83"
+      ],
+      "why": "Identify runtime at this exact state."
+    },
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x8dc933dc97857f7f3a02841965a58aab73f66b09ea334b7e6248293326ee83e5"
+      ],
+      "why": "Rehash the requested header."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x8dc933dc97857f7f3a02841965a58aab73f66b09ea334b7e6248293326ee83e5"
+      ],
+      "why": "Read the complete event vector."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x8dc933dc97857f7f3a02841965a58aab73f66b09ea334b7e6248293326ee83e5"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x220a1db6379c7aad0216d674ed62c00f21c283126d8d944e000aae6133ef5a76"
+      ],
+      "why": "Identify runtime at this exact state."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

@@ -1,0 +1,282 @@
+[
+  {
+    "id": "cw-imd-flop-on-push",
+    "file": "../.github/workflows/imd-flop-offline.yml",
+    "find": "on:\n  pull_request:\n  workflow_dispatch:\n",
+    "replace": "on:\n  push:\n  pull_request:\n  workflow_dispatch:\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "a check workflow never runs on a push"
+  },
+  {
+    "id": "cw-imd-flop-group-main-by-sha",
+    "file": "../.github/workflows/imd-flop-offline.yml",
+    "find": "  group: ${{ github.workflow }}-${{ github.ref }}\n",
+    "replace": "  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "the group is the workflow and the ref, nothing else"
+  },
+  {
+    "id": "cw-imd-flop-no-time-limit",
+    "file": "../.github/workflows/imd-flop-offline.yml",
+    "find": "    timeout-minutes: 20\n",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "every job has a time limit"
+  },
+  {
+    "id": "cw-imd-flop-runs-observatory-check",
+    "file": "../.github/workflows/imd-flop-offline.yml",
+    "find": "        run: npm run check\n",
+    "replace": "        run: npm run check && bash ../observatory/scripts/check.sh\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "the observatory's full check never runs in Actions"
+  },
+  {
+    "id": "cw-imd-flop-may-write",
+    "file": "../.github/workflows/imd-flop-offline.yml",
+    "find": "permissions:\n  contents: read\n",
+    "replace": "permissions:\n  contents: write\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "a check workflow may read the repository and nothing else"
+  },
+  {
+    "id": "cw-python-on-schedule",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "  workflow_dispatch:\n",
+    "replace": "  workflow_dispatch:\n  schedule:\n    - cron: \"7 6 * * *\"\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "a check workflow never runs on a schedule"
+  },
+  {
+    "id": "cw-python-keeps-credentials",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "          persist-credentials: false\n",
+    "replace": "          persist-credentials: true\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "checkout keeps no credentials"
+  },
+  {
+    "id": "cw-python-no-time-limit",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "    timeout-minutes: 10\n",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "every job has a time limit, a matrix job too"
+  },
+  {
+    "id": "cw-imd-hire-no-manual-start",
+    "file": "../.github/workflows/imd-hire-offline.yml",
+    "find": "  workflow_dispatch:\n",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "every check workflow can be started by hand"
+  },
+  {
+    "id": "cw-imd-hire-keeps-older-run",
+    "file": "../.github/workflows/imd-hire-offline.yml",
+    "find": "  cancel-in-progress: true\n",
+    "replace": "  cancel-in-progress: false\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "a newer run on a ref cancels the older one"
+  },
+  {
+    "id": "cw-imd-hire-time-limit-raised",
+    "file": "../.github/workflows/imd-hire-offline.yml",
+    "find": "    timeout-minutes: 10\n",
+    "replace": "    timeout-minutes: 360\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "each job's time limit is the one the test names"
+  },
+  {
+    "id": "cw-observatory-full-check",
+    "file": "../.github/workflows/observatory-check.yml",
+    "find": "        run: npm test\n",
+    "replace": "        run: npm run check\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "the observatory's full check never runs in Actions: its workflow runs the typecheck and npm test"
+  },
+  {
+    "id": "cw-observatory-uploads",
+    "file": "../.github/workflows/observatory-check.yml",
+    "find": "      - name: Offline tests\n",
+    "replace": "      - name: Upload\n        uses: actions/upload-artifact@v4\n        with:\n          path: observatory/check-runs\n\n      - name: Offline tests\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "the narrowed workflow uploads nothing"
+  },
+  {
+    "id": "cw-observatory-path-dropped",
+    "file": "../.github/workflows/observatory-check.yml",
+    "find": "      - \".github/**\"\n",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "a pull request that changes any file under .github runs the test that reads the folder (G16_1)"
+  },
+  {
+    "id": "cw-observatory-name-shared",
+    "file": "../.github/workflows/observatory-check.yml",
+    "find": "name: observatory tests\n",
+    "replace": "name: imd-flop offline\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "two check workflows never share a name, so never a group"
+  },
+  {
+    "id": "cw-observatory-github-paths-narrowed",
+    "file": "../.github/workflows/observatory-check.yml",
+    "find": "      - \".github/**\"\n",
+    "replace": "      - \".github/workflows/*.yml\"\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "the observatory tests take every file under .github, not the workflows alone, so a dependabot.yml or an action runs them (G16_1)"
+  },
+  {
+    "id": "cw-github-tree-not-deep",
+    "file": "test/helpers/github-tree.ts",
+    "find": "        walk(path);\n",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "the walk of .github lists every entry at any depth, not the top folder alone (G16_6)"
+  },
+  {
+    "id": "cw-github-tree-follows-links",
+    "file": "test/helpers/github-tree.ts",
+    "find": "import { lstatSync, readdirSync } from \"node:fs\";",
+    "replace": "import { statSync as lstatSync, readdirSync } from \"node:fs\";",
+    "test": "test/check-workflows.test.ts",
+    "why": "the walk lists a link by its own name and never follows it (G16_6)"
+  },
+  {
+    "id": "cw-imd-hire-checkout-key-secret",
+    "file": "../.github/workflows/imd-hire-offline.yml",
+    "find": "          persist-credentials: false\n",
+    "replace": "          persist-credentials: false\n          ssh-key: ${{ secrets.DEPLOY_KEY }}\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "no key or value of the five names a secret (G16_2)"
+  },
+  {
+    "id": "cw-python-with-token",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "          python-version: \"3.13\"\n",
+    "replace": "          python-version: \"3.13\"\n          token: ${{ inputs.token }}\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "no step hands an action a token (G16_2)"
+  },
+  {
+    "id": "cw-python-checkout-any-case",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "        uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n",
+    "replace": "        uses: ACTIONS/CHECKOUT@v4\n        with:\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "a checkout named in any case keeps no credentials (G16_2)"
+  },
+  {
+    "id": "cw-imd-flop-uploads",
+    "file": "../.github/workflows/imd-flop-offline.yml",
+    "find": "        run: npm run check\n",
+    "replace": "        run: npm run check\n\n      - name: Upload check evidence\n        uses: actions/upload-artifact@v4\n        with:\n          name: imd-flop-check\n          path: imd-flop/check-runs\n          retention-days: 14\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "every uses line is the one its list names: imd-flop offline uploads nothing and writes nothing back (G16_2, G16_5)"
+  },
+  {
+    "id": "cw-imd-flop-full-check-dot-slash",
+    "file": "../.github/workflows/imd-flop-offline.yml",
+    "find": "        working-directory: imd-flop\n        run: npm run check\n",
+    "replace": "        working-directory: ./observatory/\n        run: npm run check\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "the observatory's full check never runs, its folder spelled ./observatory/ either (G16_2)"
+  },
+  {
+    "id": "cw-full-check-prefix-unseen",
+    "file": "test/helpers/workflow-runs.ts",
+    "find": " || /observatory/i.test(run)",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "a run line that names the observatory from another folder is read as running there (G16_2)"
+  },
+  {
+    "id": "cw-full-check-script-unseen",
+    "file": "test/helpers/workflow-runs.ts",
+    "find": "  if (/(?<![\\w.-])check\\.sh\\b/i.test(run)) return true;\n",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "a run line that names check.sh calls the full check, from any folder (G16_2)"
+  },
+  {
+    "id": "cw-full-check-dir-unseen",
+    "file": "test/helpers/workflow-runs.ts",
+    "find": "dir === \"observatory\" || dir.startsWith(\"observatory/\") || ",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "a run line in observatory/ that names check calls the full check (G16_2)"
+  },
+  {
+    "id": "cw-normal-dir-trailing-slash",
+    "file": "test/helpers/workflow-runs.ts",
+    "find": ".replace(/\\/+$/, \"\")",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "a working directory with a slash at its end is the folder without it (G16_2)"
+  },
+  {
+    "id": "cw-normal-dir-matrix-literal",
+    "file": "test/helpers/workflow-runs.ts",
+    "find": "const MATRIX = /^\\$\\{\\{\\s*matrix\\.([A-Za-z0-9_-]+)\\s*\\}\\}$/;",
+    "replace": "const MATRIX = /^\\$\\{\\{ matrix\\.never \\}\\}$/;",
+    "test": "test/check-workflows.test.ts",
+    "why": "a working directory that names a matrix key is each of its values (G16_2)"
+  },
+  {
+    "id": "cw-python-shell",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "        working-directory: ${{ matrix.part }}\n",
+    "replace": "        working-directory: ${{ matrix.part }}\n        shell: bash\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "a step holds only the keys the five use: no shell (G16_2)"
+  },
+  {
+    "id": "cw-imd-hire-self-hosted",
+    "file": "../.github/workflows/imd-hire-offline.yml",
+    "find": "    runs-on: ubuntu-latest\n",
+    "replace": "    runs-on: self-hosted\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "every job runs on a runner GitHub hosts, never on a machine of ours (G16_2)"
+  },
+  {
+    "id": "cw-python-matrix-include",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "        part: [spend-guard, viewer]\n",
+    "replace": "        part: [spend-guard, viewer]\n        include:\n          - part: observatory\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "python offline's matrix is the two Python parts, nothing included (G16_2)"
+  },
+  {
+    "id": "cw-observatory-code-path-dropped",
+    "file": "../.github/workflows/observatory-check.yml",
+    "find": "      - \"observatory/**\"\n",
+    "replace": "",
+    "test": "test/check-workflows.test.ts",
+    "why": "each workflow keeps its own code paths: the observatory tests run when the observatory changes (G16_2)"
+  },
+  {
+    "id": "cw-imd-flop-node-floating",
+    "file": "../.github/workflows/imd-flop-offline.yml",
+    "find": "          node-version: \"22.23.4\"\n",
+    "replace": "          node-version: 22\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "Node is named by its exact version (G16_5)"
+  },
+  {
+    "id": "cw-python-version-floating",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "          python-version: \"3.13\"\n",
+    "replace": "          python-version: \"3\"\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "Python is named by its minor line, 3.13, and not by the major version alone (G16_5)"
+  },
+  {
+    "id": "cw-python-version-a-patch",
+    "file": "../.github/workflows/python-offline.yml",
+    "find": "          python-version: \"3.13\"\n",
+    "replace": "          python-version: \"3.13.18\"\n",
+    "test": "test/check-workflows.test.ts",
+    "why": "Python is named by its minor line, not a patch release, which was never checked against what setup-python offers"
+  }
+]

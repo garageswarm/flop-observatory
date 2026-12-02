@@ -1,0 +1,16 @@
+specs: tzkv-runtime 1014014 to tzkv-runtime 1014020
+Aleph: no difference in what the shapes state
+ComputeChannel events: event CapacityReservationDropped added at index 61 (channel_id: H256, miner: AccountId32)
+ComputeChannel events: event CapacityReservationRateSet added at index 60 (miner: AccountId32, rate_gn_per_sec: Option<u64>)
+ComputeChannel.MaxCapacityReservationsPerMiner constant: absent before, now stated (u32 0x40000000)
+ComputeChannel.MaxUnconsentedSessionBlocks constant: absent before, now stated (u32 0x40380000)
+ComputeChannel.MinerCapacityReservationRate: absent before, now stated (Optional, hashers ["Blake2_128Concat"], key AccountId32, value u64, default bytes 0x00)
+ComputeChannel.MinerCapacityReservations: absent before, now stated (Default, hashers ["Blake2_128Concat"], key AccountId32, value BoundedVec<CapacityReservation<u32>>, default bytes 0x00)
+ComputeChannel.UnconsentedReservationTariff constant: absent before, now stated (u128 0x53fbd09f090000000000000000000000)
+FlopSessionKeys: no difference in what the shapes state
+HwCalibration: no difference in what the shapes state
+MinerStaking: no difference in what the shapes state
+ModelRegistry: no difference in what the shapes state
+System.Events value each.event variant Aleph: variant CommitteeSeedFallback added at index 2 (at: u32)
+System.Events value each.event variant ComputeChannel: variant CapacityReservationDropped added at index 61 (channel_id: H256, miner: AccountId32)
+System.Events value each.event variant ComputeChannel: variant CapacityReservationRateSet added at index 60 (miner: AccountId32, rate_gn_per_sec: Option<u64>)

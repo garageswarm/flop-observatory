@@ -1,0 +1,34 @@
+[
+  {
+    "id": "payment-audit",
+    "file": "src/payment-check.ts",
+    "find": "\"audit earmark\",raw:",
+    "replace": "\"validator\",raw:",
+    "test": "test/payment-check.test.ts",
+    "why": "Audit earmarks are a separate fee."
+  },
+  {
+    "id": "payment-amount",
+    "file": "src/payment-check.ts",
+    "find": "BigInt(minerPaidRaw) === expected",
+    "replace": "BigInt(minerPaidRaw) <= expected",
+    "test": "test/payment-boundaries.test.ts",
+    "why": "An exact invoice rejects a one-unit mismatch."
+  },
+  {
+    "id": "payment-unknown",
+    "file": "src/payment-check.ts",
+    "find": "header === undefined || header === null) return null",
+    "replace": "header === undefined || header === null) return true",
+    "test": "test/payment-check.test.ts",
+    "why": "A head hash alone gives no height comparison."
+  },
+  {
+    "id": "reported-child-parent",
+    "file": "src/payment-check.ts",
+    "find": "record(header).parentHash===blockHash",
+    "replace": "false",
+    "test": "test/payment-receipt-evidence.test.ts",
+    "why": "Use a recorded direct parent link when the reported head is a child of the payment block."
+  }
+]

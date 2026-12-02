@@ -1,0 +1,2 @@
+{"schema":"flop-observatory/tape@0"}
+{"answer":{"result":"0x5ee43d0030666c6f702d746573746e6574"},"request":{"kind":"rpc","method":"state_getStorage","params":["0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8","0xf3eba2ed3342eff8afe3483134d3c70738afce2d344a7d64528f77482749451d"]},"seq":0}

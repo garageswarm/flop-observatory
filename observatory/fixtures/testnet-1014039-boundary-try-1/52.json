@@ -1,0 +1,13 @@
+{
+  "calls": [
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xcd5e70a3c16675e185895604befaa6f6f9e4b94643f0127a1a6f10f7ccbc7100"
+      ],
+      "why": "Record the complete boundary System.Events."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

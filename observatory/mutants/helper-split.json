@@ -1,0 +1,146 @@
+[
+  {
+    "id": "hs-window-through-research-reader",
+    "file": "test/helpers/recorded-testnet-window.ts",
+    "find": "import { type RecordedFacts, judgeTries } from \"./answered-facts.js\";",
+    "replace": "import { type RecordedFacts, judgeTries } from \"./recorded-facts.js\";",
+    "test": "test/helper-split.test.ts",
+    "why": "the window's reader takes judgeTries from the pure helper, so the built window test loads no reader of a recording committed as research evidence"
+  },
+  {
+    "id": "hs-reviewed-line-loads-upgrade",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\nimport \"./recorded-upgrade.js\";\n",
+    "test": "test/helper-split.test.ts",
+    "why": "reviewedLine's module loads neither research reader, not even by a side effect import"
+  },
+  {
+    "id": "hs-answered-facts-loads-reader",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "import { LAST_RUNTIME_UPGRADE_KEY, hexBytes } from \"./recorded.js\";\n",
+    "replace": "import { LAST_RUNTIME_UPGRADE_KEY, hexBytes } from \"./recorded.js\";\nimport { SET_RECORDING } from \"./recorded-facts.js\";\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the facts of a recording load no reader of a recording committed as research evidence"
+  },
+  {
+    "id": "hs-static-single-quote",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\nimport { devnetKey } from './recorded-upgrade.js';\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a static import in single quotes (RSPLIT-1)"
+  },
+  {
+    "id": "hs-static-no-semicolon",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { devnetKey } from \"./recorded-upgrade.js\"\nimport { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a static import with no semicolon before another import (RSPLIT-1)"
+  },
+  {
+    "id": "hs-static-single-no-semicolon",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { devnetKey } from './recorded-upgrade.js'\nimport { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a static import in single quotes with no semicolon (RSPLIT-1)"
+  },
+  {
+    "id": "hs-side-effect-single-quote",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\nimport './recorded-upgrade.js';\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a side effect import in single quotes (RSPLIT-1)"
+  },
+  {
+    "id": "hs-side-effect-no-semicolon",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import \"./recorded-upgrade.js\"\nimport { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a side effect import with no semicolon before another import (RSPLIT-1)"
+  },
+  {
+    "id": "hs-side-effect-single-no-semicolon",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import './recorded-upgrade.js'\nimport { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a side effect import in single quotes with no semicolon (RSPLIT-1)"
+  },
+  {
+    "id": "hs-dynamic-literal",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\nvoid import(\"./recorded-facts.js\");\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a dynamic import of a literal (RSPLIT-1)"
+  },
+  {
+    "id": "hs-dynamic-literal-single",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\nvoid import('./recorded-facts.js');\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a dynamic import of a literal in single quotes (RSPLIT-1)"
+  },
+  {
+    "id": "hs-reviewed-line-reads-fs",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { readFileSync } from 'node:fs';\nimport { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "test": "test/helper-split.test.ts",
+    "why": "reviewedLine's module reads no file, by node:fs in either quote (RSPLIT-2)"
+  },
+  {
+    "id": "hs-answered-facts-reads-bare-fs",
+    "file": "test/helpers/answered-facts.ts",
+    "find": "import { LAST_RUNTIME_UPGRADE_KEY, hexBytes } from \"./recorded.js\";\n",
+    "replace": "import { LAST_RUNTIME_UPGRADE_KEY, hexBytes } from \"./recorded.js\";\nimport { readdirSync } from \"fs\";\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the read check covers the whole closure and the bare fs module: of the facts' closure only recorded.ts reads a file (RSPLIT-2)"
+  },
+  {
+    "id": "hs-import-no-backtick",
+    "file": "test/helper-split.test.ts",
+    "find": "const IMPORT = /\\b(?:from|import)\\s*\\(?\\s*[\"'`]([.]{1,2}\\/[^\"'`$]+)[\"'`]/g;",
+    "replace": "const IMPORT = /\\b(?:from|import)\\s*\\(?\\s*[\"']([.]{1,2}\\/[^\"'$]+)[\"']/g;",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk takes a template literal with no substitution as a literal (RSPLIT-4)"
+  },
+  {
+    "id": "hs-reads-no-backtick",
+    "file": "test/helper-split.test.ts",
+    "find": "const READS = /[\"'`](?:node:)?fs(?:\\/promises)?[\"'`]/;",
+    "replace": "const READS = /[\"'](?:node:)?fs(?:\\/promises)?[\"']/;",
+    "test": "test/helper-split.test.ts",
+    "why": "the read check sees the fs module named in a template literal (RSPLIT-4)"
+  },
+  {
+    "id": "hs-dynamic-template",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\nvoid import(`./recorded-facts.js`);\n",
+    "test": "test/helper-split.test.ts",
+    "why": "the walk follows a dynamic import of a template literal with no substitution (RSPLIT-4)"
+  },
+  {
+    "id": "hs-computed-import-unlisted",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\nvoid import([\"./recorded\", \"facts.js\"].join(\"-\"));\n",
+    "test": "test/helper-split.test.ts",
+    "why": "a computed import the walk cannot follow is listed, and the list is pinned to the build's one import (the unfollowed list)"
+  },
+  {
+    "id": "hs-vi-import-actual-unlisted",
+    "file": "test/helpers/reviewed-line.ts",
+    "find": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\n",
+    "replace": "import { REVIEWED, type ReviewedShape, lineFor } from \"../../src/scale/shape.js\";\nvoid vi.importActual(\"./recorded-facts.js\");\n",
+    "test": "test/helper-split.test.ts",
+    "why": "a vi.importActual the walk does not follow is listed, and the list is pinned to the build's one import (the unfollowed list)"
+  }
+]

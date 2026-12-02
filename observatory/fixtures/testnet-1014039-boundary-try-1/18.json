@@ -1,0 +1,13 @@
+{
+  "calls": [
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x4aa2c66640374b80aba8eba9e23af66fb8ea2d2f0fb19af72a017273a86a0c84"
+      ],
+      "why": "Read the executing runtime at height 147342."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

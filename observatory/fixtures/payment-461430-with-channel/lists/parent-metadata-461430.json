@@ -1,0 +1,19 @@
+{
+  "calls": [
+    {
+      "method": "state_getMetadata",
+      "params": [
+        "0x9f9872ed5b4987c155d2a56b3cf362ed17ce868797b20bd5a343c04391e86bae"
+      ],
+      "why": "Read metadata at this exact state."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x9f9872ed5b4987c155d2a56b3cf362ed17ce868797b20bd5a343c04391e86bae"
+      ],
+      "why": "Identify the runtime at this state."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

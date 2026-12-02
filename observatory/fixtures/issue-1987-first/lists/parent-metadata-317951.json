@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "state_getMetadata",
+      "params": [
+        "0xf44682cf1bf6f845e91d54fb042e7408e8982f627792017db621767a0e44705a"
+      ],
+      "why": "Read metadata at this exact state."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

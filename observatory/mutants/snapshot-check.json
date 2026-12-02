@@ -1,0 +1,1850 @@
+[
+  {
+    "id": "snapshot-check-snapshot-schema-off",
+    "file": "src/snapshot-check.ts",
+    "find": "[[\"schema\", exactlyThis(\"flop-observatory/snapshot@1\")],",
+    "replace": "[[\"schema\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.schema is checked: with the check off, the table's case for it is served (the @1 check: the @0 list is chosen only for an @0 schema, so its own schema check cannot fail; upgrade watch round)"
+  },
+  {
+    "id": "snapshot-check-snapshot-seq-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"seq\", count],",
+    "replace": "  [\"seq\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.seq is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-prev-hash-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"prev_hash\", orNone(sha256)],",
+    "replace": "  [\"prev_hash\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.prev_hash is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-hash-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"hash\", sha256],",
+    "replace": "  [\"hash\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.hash is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-observed-at-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"hash\", sha256],\n  [\"observed_at\", time],",
+    "replace": "  [\"hash\", sha256],\n  [\"observed_at\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.observed_at is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-trust-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"hash\", sha256],\n  [\"observed_at\", time],\n  [\"trust\", oneOf(...TRUSTS)],",
+    "replace": "  [\"hash\", sha256],\n  [\"observed_at\", time],\n  [\"trust\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.trust is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-pin-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"pin\", object],",
+    "replace": "  [\"pin\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.pin is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-status-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"status\", object],",
+    "replace": "  [\"status\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.status is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-escrows-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrows\", list],",
+    "replace": "  [\"escrows\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.escrows is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-census-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"census\", orNone(schemaPart(\"flop-observatory/census@0\"))],",
+    "replace": "  [\"census\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.census is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-snapshot-drift-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"drift\", orNone(schemaPart(\"flop-observatory/drift@0\"))],",
+    "replace": "  [\"drift\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "snapshot.drift is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-pin-source-sha-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"source_sha\", orNone(text)],",
+    "replace": "  [\"source_sha\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "pin.source_sha is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-pin-source-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"source\", text],",
+    "replace": "  [\"source\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "pin.source is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-pin-genesis-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"genesis\", orNone(hash)],",
+    "replace": "  [\"genesis\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "pin.genesis is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-pin-finalized-height-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"genesis\", orNone(hash)],\n  [\"finalized_height\", orNone(count)],",
+    "replace": "  [\"genesis\", orNone(hash)],\n  [\"finalized_height\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "pin.finalized_height is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-pin-finalized-hash-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"genesis\", orNone(hash)],\n  [\"finalized_height\", orNone(count)],\n  [\"finalized_hash\", orNone(hash)],",
+    "replace": "  [\"genesis\", orNone(hash)],\n  [\"finalized_height\", orNone(count)],\n  [\"finalized_hash\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "pin.finalized_hash is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-pin-node-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"node\", text],",
+    "replace": "  [\"node\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "pin.node is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-schema-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"schema\", exactlyThis(\"flop-observatory/network-status@0\")],",
+    "replace": "  [\"schema\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.schema is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-observed-at-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"schema\", exactlyThis(\"flop-observatory/network-status@0\")],\n  [\"observed_at\", time],",
+    "replace": "  [\"schema\", exactlyThis(\"flop-observatory/network-status@0\")],\n  [\"observed_at\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.observed_at is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-trust-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"schema\", exactlyThis(\"flop-observatory/network-status@0\")],\n  [\"observed_at\", time],\n  [\"trust\", oneOf(...TRUSTS)],",
+    "replace": "  [\"schema\", exactlyThis(\"flop-observatory/network-status@0\")],\n  [\"observed_at\", time],\n  [\"trust\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.trust is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-genesis-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"genesis\", object],",
+    "replace": "  [\"genesis\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.genesis is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-reset-detected-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"reset_detected\", orNone(flag)],",
+    "replace": "  [\"reset_detected\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.reset_detected is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-conflicts-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"conflicts\", texts],",
+    "replace": "  [\"conflicts\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.conflicts is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-finalized-height-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"conflicts\", texts],\n  [\"finalized_height\", orNone(count)],",
+    "replace": "  [\"conflicts\", texts],\n  [\"finalized_height\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.finalized_height is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-finalized-hash-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"conflicts\", texts],\n  [\"finalized_height\", orNone(count)],\n  [\"finalized_hash\", orNone(hash)],",
+    "replace": "  [\"conflicts\", texts],\n  [\"finalized_height\", orNone(count)],\n  [\"finalized_hash\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.finalized_hash is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-best-height-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"best_height\", orNone(count)],",
+    "replace": "  [\"best_height\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.best_height is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-finality-lag-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"finality_lag\", orNone(count)],",
+    "replace": "  [\"finality_lag\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.finality_lag is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-runtime-version-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"runtime_version\", orNone(count)],",
+    "replace": "  [\"runtime_version\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.runtime_version is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-rpc-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"rpc\", object],",
+    "replace": "  [\"rpc\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.rpc is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-gateway-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"gateway\", object],",
+    "replace": "  [\"gateway\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.gateway is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-faucet-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"faucet\", object],",
+    "replace": "  [\"faucet\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.faucet is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-genesis-pinned-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"pinned\", hash],",
+    "replace": "  [\"pinned\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.genesis.pinned is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-genesis-faucet-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"faucet\", orNone(hash)],",
+    "replace": "  [\"faucet\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.genesis.faucet is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-genesis-rpc-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"rpc\", orNone(hash)],",
+    "replace": "  [\"rpc\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.genesis.rpc is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-service-health-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"health\", oneOf(...HEALTHS)],",
+    "replace": "  [\"health\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.rpc.health, status.gateway.health, status.faucet.health are checked: with the check off, the table's cases for them are served"
+  },
+  {
+    "id": "snapshot-check-service-http-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"http\", orNone(statusCode)],",
+    "replace": "  [\"http\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.rpc.http, status.gateway.http, status.faucet.http are checked: with the check off, the table's cases for them are served"
+  },
+  {
+    "id": "snapshot-check-service-detail-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"detail\", orNone(text)],\n  [\"observed_at\", orNone(text)],",
+    "replace": "  [\"detail\", () => true],\n  [\"observed_at\", orNone(text)],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.rpc.detail, status.gateway.detail, status.faucet.detail are checked: with the check off, the table's cases for them are served"
+  },
+  {
+    "id": "snapshot-check-service-observed-at-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"observed_at\", orNone(text)],",
+    "replace": "  [\"observed_at\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.rpc.observed_at, status.gateway.observed_at, status.faucet.observed_at are checked: with the check off, the table's cases for them are served"
+  },
+  {
+    "id": "snapshot-check-escrow-schema-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"schema\", exactlyThis(\"flop-observatory/escrow-state@0\")],",
+    "replace": "  [\"schema\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.schema is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-escrow-escrow-id-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow_id\", hash],",
+    "replace": "  [\"escrow_id\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.escrow_id is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-escrow-state-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"state\", oneOf(\"unverified\", \"funded\", \"claimed\", \"refunded\")],",
+    "replace": "  [\"state\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.state is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-escrow-evidence-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"evidence\", list],",
+    "replace": "  [\"evidence\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.evidence is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-escrow-notes-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"notes\", texts],",
+    "replace": "  [\"notes\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.notes is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-escrow-finalized-height-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"notes\", texts],\n  [\"finalized_height\", orNone(count)],",
+    "replace": "  [\"notes\", texts],\n  [\"finalized_height\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.finalized_height is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-escrow-observed-at-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"finalized_height\", orNone(count)],\n  [\"observed_at\", time],",
+    "replace": "  [\"finalized_height\", orNone(count)],\n  [\"observed_at\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.observed_at is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-escrow-trust-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"finalized_height\", orNone(count)],\n  [\"observed_at\", time],\n  [\"trust\", oneOf(...TRUSTS)],",
+    "replace": "  [\"finalized_height\", orNone(count)],\n  [\"observed_at\", time],\n  [\"trust\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.trust is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-escrow-scope-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"scope\", exactlyThis(\"settlement only; says nothing about output quality\")],",
+    "replace": "  [\"scope\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "escrow.scope is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-evidence-event-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"event\", oneOf(OPENED, RELEASED, REFUNDED)],",
+    "replace": "  [\"event\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "evidence.event is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-evidence-block-hash-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"block_hash\", hash],",
+    "replace": "  [\"block_hash\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "evidence.block_hash is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-evidence-block-number-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"block_number\", orNone(count)],",
+    "replace": "  [\"block_number\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "evidence.block_number is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-evidence-event-index-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"event_index\", count],",
+    "replace": "  [\"event_index\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "evidence.event_index is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-evidence-genesis-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"genesis\", hash],",
+    "replace": "  [\"genesis\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "evidence.genesis is checked: with the check off, the table's case for it is served"
+  },
+  {
+    "id": "snapshot-check-status-rpc-stale-off",
+    "file": "src/snapshot-check.ts",
+    "find": "[\"stale\", orNone(flag)]",
+    "replace": "[\"stale\", () => true]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.rpc.stale is checked: with the check off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-status-faucet-ready-off",
+    "file": "src/snapshot-check.ts",
+    "find": "[\"ready\", orNone(flag)]",
+    "replace": "[\"ready\", () => true]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.faucet.ready is checked: with the check off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-status-faucet-limits-off",
+    "file": "src/snapshot-check.ts",
+    "find": "[\"limits\", orNone(limits)]",
+    "replace": "[\"limits\", () => true]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "status.faucet.limits is checked: with the check off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-snapshot-prev-hash-follows-seq-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"snapshot.prev_hash-follows-seq\", (s) => (s.seq === 0) === (s.prev_hash === null)],",
+    "replace": "  [\"snapshot.prev_hash-follows-seq\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement snapshot.prev_hash-follows-seq is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-status-reset-false-on-the-pinned-genesis-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"status.reset-false-on-the-pinned-genesis\", (s) => s.status.reset_detected !== false || (s.status.genesis.faucet === s.status.genesis.pinned && s.status.genesis.rpc === s.status.genesis.pinned)],",
+    "replace": "  [\"status.reset-false-on-the-pinned-genesis\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement status.reset-false-on-the-pinned-genesis is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-status-reset-false-with-both-heights-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"status.reset-false-with-both-heights\", (s) => s.status.reset_detected !== false || (s.status.finalized_height !== null && s.status.best_height !== null)],",
+    "replace": "  [\"status.reset-false-with-both-heights\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement status.reset-false-with-both-heights is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-status-reset-true-on-another-genesis-or-a-lost-anchor-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  // True only from another genesis, or from a lost anchor, a reset that kept the genesis: its\n  // conflict ends with ANCHOR_LOST (RULES.md 1.1).\n  [\n    \"status.reset-true-on-another-genesis-or-a-lost-anchor\",\n    (s) => {\n      const g = s.status.genesis;\n      const lost = s.status.conflicts.some((c) => c.endsWith(`: ${ANCHOR_LOST}`));\n      return s.status.reset_detected !== true || (g.faucet !== null && g.faucet !== g.pinned) || (g.rpc !== null && g.rpc !== g.pinned) || lost;\n    },\n  ],",
+    "replace": "  [\"status.reset-true-on-another-genesis-or-a-lost-anchor\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement status.reset-true-on-another-genesis-or-a-lost-anchor is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-status-lag-adds-up-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"status.lag-adds-up\", (s) => s.status.finality_lag === lagOf(s.status.finalized_height, s.status.best_height)],",
+    "replace": "  [\"status.lag-adds-up\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement status.lag-adds-up is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrows-listed-once-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrows.listed-once\", (s) => new Set(s.escrows.map((e) => e.escrow_id)).size === s.escrows.length],",
+    "replace": "  [\"escrows.listed-once\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrows.listed-once is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-unverified-holds-no-evidence-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.unverified-holds-no-evidence\", (s) => ofState(s, \"unverified\").every((e) => e.evidence.length === 0)],",
+    "replace": "  [\"escrow.unverified-holds-no-evidence\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.unverified-holds-no-evidence is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-funded-on-one-open-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.funded-on-one-open\", (s) => ofState(s, \"funded\").every((e) => howMany(e, OPENED) === 1)],",
+    "replace": "  [\"escrow.funded-on-one-open\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.funded-on-one-open is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-funded-with-no-release-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.funded-with-no-release\", (s) => ofState(s, \"funded\").every((e) => howMany(e, RELEASED) === 0)],",
+    "replace": "  [\"escrow.funded-with-no-release\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.funded-with-no-release is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-funded-with-no-refund-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.funded-with-no-refund\", (s) => ofState(s, \"funded\").every((e) => howMany(e, REFUNDED) === 0)],",
+    "replace": "  [\"escrow.funded-with-no-refund\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.funded-with-no-refund is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-claimed-on-one-release-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.claimed-on-one-release\", (s) => ofState(s, \"claimed\").every((e) => howMany(e, RELEASED) === 1)],",
+    "replace": "  [\"escrow.claimed-on-one-release\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.claimed-on-one-release is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-claimed-with-no-refund-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.claimed-with-no-refund\", (s) => ofState(s, \"claimed\").every((e) => howMany(e, REFUNDED) === 0)],",
+    "replace": "  [\"escrow.claimed-with-no-refund\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.claimed-with-no-refund is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-refunded-on-one-refund-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.refunded-on-one-refund\", (s) => ofState(s, \"refunded\").every((e) => howMany(e, REFUNDED) === 1)],",
+    "replace": "  [\"escrow.refunded-on-one-refund\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.refunded-on-one-refund is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-refunded-with-no-release-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.refunded-with-no-release\", (s) => ofState(s, \"refunded\").every((e) => howMany(e, RELEASED) === 0)],",
+    "replace": "  [\"escrow.refunded-with-no-release\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.refunded-with-no-release is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-claimed-on-at-most-one-open-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.claimed-on-at-most-one-open\", (s) => ofState(s, \"claimed\").every((e) => howMany(e, OPENED) <= 1)],",
+    "replace": "  [\"escrow.claimed-on-at-most-one-open\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.claimed-on-at-most-one-open is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-refunded-on-at-most-one-open-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.refunded-on-at-most-one-open\", (s) => ofState(s, \"refunded\").every((e) => howMany(e, OPENED) <= 1)],",
+    "replace": "  [\"escrow.refunded-on-at-most-one-open\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.refunded-on-at-most-one-open is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-evidence-on-the-pinned-genesis-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"evidence.on-the-pinned-genesis\", (s) => evidenceOf(s).every((x) => x.genesis === s.status.genesis.pinned)],",
+    "replace": "  [\"evidence.on-the-pinned-genesis\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement evidence.on-the-pinned-genesis is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-evidence-used-once-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"evidence.used-once\", (s) => new Set(evidenceOf(s).map((x) => `${x.block_hash} ${x.event_index}`)).size === evidenceOf(s).length],",
+    "replace": "  [\"evidence.used-once\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement evidence.used-once is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-bound-is-the-status-height-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.bound-is-the-status-height\", (s) => s.escrows.every((e) => e.finalized_height === null || e.finalized_height === s.status.finalized_height)],",
+    "replace": "  [\"escrow.bound-is-the-status-height\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.bound-is-the-status-height is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-bound-only-from-the-pinned-genesis-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"escrow.bound-only-from-the-pinned-genesis\", (s) => s.escrows.every((e) => e.finalized_height === null || s.status.genesis.rpc === s.status.genesis.pinned)],",
+    "replace": "  [\"escrow.bound-only-from-the-pinned-genesis\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.bound-only-from-the-pinned-genesis is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-escrow-no-evidence-above-the-bound-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\n    \"escrow.no-evidence-above-the-bound\",\n    (s) => s.escrows.every((e) => e.finalized_height === null || e.evidence.every((x) => x.block_number === null || x.block_number <= (e.finalized_height as number))),\n  ],",
+    "replace": "  [\"escrow.no-evidence-above-the-bound\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement escrow.no-evidence-above-the-bound is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-pin-genesis-is-the-status-rpc-genesis-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"pin.genesis-is-the-status-rpc-genesis\", (s) => s.pin.genesis === s.status.genesis.rpc],",
+    "replace": "  [\"pin.genesis-is-the-status-rpc-genesis\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement pin.genesis-is-the-status-rpc-genesis is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-pin-height-is-the-status-height-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"pin.height-is-the-status-height\", (s) => s.pin.finalized_height === s.status.finalized_height],",
+    "replace": "  [\"pin.height-is-the-status-height\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement pin.height-is-the-status-height is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-pin-hash-is-the-status-hash-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"pin.hash-is-the-status-hash\", (s) => s.pin.finalized_hash === s.status.finalized_hash],",
+    "replace": "  [\"pin.hash-is-the-status-hash\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement pin.hash-is-the-status-hash is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-snapshot-fixture-when-a-part-is-off",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"snapshot.fixture-when-a-part-is\", (s) => s.trust === \"fixture\" || ![s.status, ...s.escrows, s.census, s.drift, s.upgrade].some((x) => isObject(x) && x.trust === \"fixture\")],",
+    "replace": "  [\"snapshot.fixture-when-a-part-is\", () => true],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreement snapshot.fixture-when-a-part-is is checked: with it off, the table's cases for it are served"
+  },
+  {
+    "id": "snapshot-check-hash-any-case",
+    "file": "src/snapshot-check.ts",
+    "find": "/^0x[0-9a-f]{64}$/",
+    "replace": "/^0x[0-9a-fA-F]{64}$/",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a hash is lower case hex (case: an upper case block hash)"
+  },
+  {
+    "id": "snapshot-check-hash-any-length",
+    "file": "src/snapshot-check.ts",
+    "find": "/^0x[0-9a-f]{64}$/",
+    "replace": "/^0x[0-9a-f]{63,65}$/",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a hash is 64 hex (cases: a block hash of 63 hex, of 65 hex)"
+  },
+  {
+    "id": "snapshot-check-hash-no-prefix",
+    "file": "src/snapshot-check.ts",
+    "find": "/^0x[0-9a-f]{64}$/",
+    "replace": "/^(0x)?[0-9a-f]{64}$/",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a hash starts 0x (case: a block hash with no 0x)"
+  },
+  {
+    "id": "snapshot-check-sha256-any-case",
+    "file": "src/snapshot-check.ts",
+    "find": "/^[0-9a-f]{64}$/",
+    "replace": "/^[0-9a-fA-F]{64}$/",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a snapshot hash is lower case hex (case: a hash in upper case)"
+  },
+  {
+    "id": "snapshot-check-sha256-any-length",
+    "file": "src/snapshot-check.ts",
+    "find": "/^[0-9a-f]{64}$/",
+    "replace": "/^[0-9a-f]{63,64}$/",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a snapshot hash is 64 hex (case: a hash of 63 hex)"
+  },
+  {
+    "id": "snapshot-check-count-negative",
+    "file": "src/snapshot-check.ts",
+    "find": "Number.isSafeInteger(v) && v >= 0;",
+    "replace": "Number.isSafeInteger(v);",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a height, lag, version or index starts at 0 (cases: a seq of -1, a pin height of -1, a best height of -1)"
+  },
+  {
+    "id": "snapshot-check-count-fraction",
+    "file": "src/snapshot-check.ts",
+    "find": "typeof v === \"number\" && Number.isSafeInteger(v) && v >= 0;",
+    "replace": "typeof v === \"number\" && Number.isFinite(v) && v >= 0;",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a count is whole (cases: a seq of 1.5, a best height of 1.5)"
+  },
+  {
+    "id": "snapshot-check-count-unsafe",
+    "file": "src/snapshot-check.ts",
+    "find": "typeof v === \"number\" && Number.isSafeInteger(v) && v >= 0;",
+    "replace": "typeof v === \"number\" && Number.isInteger(v) && v >= 0;",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a count is a safe integer, as 2^53 is not (case: a runtime version of 2^53)"
+  },
+  {
+    "id": "snapshot-check-status-code-fraction",
+    "file": "src/snapshot-check.ts",
+    "find": "const statusCode: Check = (v) => typeof v === \"number\" && Number.isSafeInteger(v);",
+    "replace": "const statusCode: Check = (v) => typeof v === \"number\" && Number.isFinite(v);",
+    "test": "test/snapshot-check.test.ts",
+    "why": "an http status is whole (cases: an rpc http of 1.5, a gateway http of 1.5)"
+  },
+  {
+    "id": "snapshot-check-status-code-unsafe",
+    "file": "src/snapshot-check.ts",
+    "find": "const statusCode: Check = (v) => typeof v === \"number\" && Number.isSafeInteger(v);",
+    "replace": "const statusCode: Check = (v) => typeof v === \"number\" && Number.isInteger(v);",
+    "test": "test/snapshot-check.test.ts",
+    "why": "an http status is a safe integer (case: a gateway http of 2^53)"
+  },
+  {
+    "id": "snapshot-check-status-code-from-zero",
+    "file": "src/snapshot-check.ts",
+    "find": "const statusCode: Check = (v) => typeof v === \"number\" && Number.isSafeInteger(v);",
+    "replace": "const statusCode: Check = (v) => typeof v === \"number\" && Number.isSafeInteger(v) && v >= 0;",
+    "test": "test/snapshot-check.test.ts",
+    "why": "7-U1: an http status of -1, which the status keeps, is served (cases: a gateway, a faucet http status of -1)"
+  },
+  {
+    "id": "snapshot-check-time-any-text",
+    "file": "src/snapshot-check.ts",
+    "find": "const time: Check = (v) => parseZoned(v) !== null;",
+    "replace": "const time: Check = (v) => typeof v === \"string\";",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a time has a zone and a real date (cases: an observed_at of yesterday, with no zone, on a day that does not exist)"
+  },
+  {
+    "id": "snapshot-check-limits-any-values",
+    "file": "src/snapshot-check.ts",
+    "find": "Object.values(v).every((x) => typeof x === \"boolean\" || (typeof x === \"number\" && Number.isFinite(x)))",
+    "replace": "Object.values(v).length >= 0",
+    "test": "test/snapshot-check.test.ts",
+    "why": "each faucet limit is a number or a flag (case: a faucet limit that is a word)"
+  },
+  {
+    "id": "snapshot-check-limits-any-number",
+    "file": "src/snapshot-check.ts",
+    "find": "(typeof x === \"number\" && Number.isFinite(x))",
+    "replace": "typeof x === \"number\"",
+    "test": "test/snapshot-check.test.ts",
+    "why": "each faucet limit that is a number is finite (case: a faucet limit of Infinity)"
+  },
+  {
+    "id": "snapshot-check-limits-not-an-object",
+    "file": "src/snapshot-check.ts",
+    "find": "const limits: Check = (v) => isObject(v) && Object.values(v)",
+    "replace": "const limits: Check = (v) => Object.values(v as object)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the faucet limits are an object (case: faucet limits of 5)"
+  },
+  {
+    "id": "snapshot-check-texts-any-items",
+    "file": "src/snapshot-check.ts",
+    "find": "const texts: Check = (v) => Array.isArray(v) && v.every(text);",
+    "replace": "const texts: Check = (v) => Array.isArray(v);",
+    "test": "test/snapshot-check.test.ts",
+    "why": "conflicts and notes are lists of text (cases: conflicts that are not text, notes that are not text)"
+  },
+  {
+    "id": "snapshot-check-object-takes-lists",
+    "file": "src/snapshot-check.ts",
+    "find": " && !Array.isArray(v);",
+    "replace": ";",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a list is not an object (case: a pin that is a list)"
+  },
+  {
+    "id": "snapshot-check-schema-part-any",
+    "file": "src/snapshot-check.ts",
+    "find": "isObject(v) && v.schema === schema;",
+    "replace": "isObject(v);",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the census and the drift report name their schema (cases: another census schema, another drift schema)"
+  },
+  {
+    "id": "snapshot-check-one-of-any-text",
+    "file": "src/snapshot-check.ts",
+    "find": "typeof v === \"string\" && words.includes(v);",
+    "replace": "typeof v === \"string\";",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a trust, health, state or event is one of its words (cases: a snapshot trust of certified, a status trust of approved, an rpc health of great)"
+  },
+  {
+    "id": "snapshot-check-exactly-any-text",
+    "file": "src/snapshot-check.ts",
+    "find": "    v === word;",
+    "replace": "    typeof v === \"string\";",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a schema and a scope are exactly their words (cases: another snapshot schema, another status schema, another escrow schema)"
+  },
+  {
+    "id": "snapshot-check-fields-any-count",
+    "file": "src/snapshot-check.ts",
+    "find": "Object.keys(v).length !== keys.length || ",
+    "replace": "",
+    "test": "test/snapshot-check.test.ts",
+    "why": "an object holds no field its schema does not (cases: a snapshot with an extra field, a pin with an extra field)"
+  },
+  {
+    "id": "snapshot-check-fields-any-names",
+    "file": "src/snapshot-check.ts",
+    "find": " || !keys.every((k) => Object.hasOwn(v, k))) {",
+    "replace": ") {",
+    "test": "test/snapshot-check.test.ts",
+    "why": "an object holds every field its schema names (case: a pin with a field renamed)"
+  },
+  {
+    "id": "snapshot-check-snapshot-parts-read-when-broken",
+    "file": "src/snapshot-check.ts",
+    "find": "if (!shape(\"snapshot\", s, snapshotFields(s), broken)) return;",
+    "replace": "if (!shape(\"snapshot\", s, snapshotFields(s), broken) && !isObject(s)) return;",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a snapshot whose fields are wrong is reported once, its parts not read (case: a snapshot with an extra field, whose pin is not read)"
+  },
+  {
+    "id": "snapshot-check-status-parts-read-when-broken",
+    "file": "src/snapshot-check.ts",
+    "find": "if (isObject(status) && shape(\"status\", status, STATUS, broken)) {",
+    "replace": "if (isObject(status) && (shape(\"status\", status, STATUS, broken) || true)) {",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a status whose fields are wrong is reported once, its parts not read (case: a status with an extra field, whose rpc is not read)"
+  },
+  {
+    "id": "snapshot-check-escrow-evidence-read-when-broken",
+    "file": "src/snapshot-check.ts",
+    "find": "if (!shape(\"escrow\", e, ESCROW, broken)) continue;",
+    "replace": "if (!shape(\"escrow\", e, ESCROW, broken) && !isObject(e)) continue;",
+    "test": "test/snapshot-check.test.ts",
+    "why": "an escrow whose fields are wrong is reported once, its evidence not read (case: an escrow with an extra field, whose evidence is not read)"
+  },
+  {
+    "id": "snapshot-check-pin-unread",
+    "file": "src/snapshot-check.ts",
+    "find": "  if (isObject(part(\"pin\"))) shape(\"pin\", part(\"pin\"), PIN, broken);\n",
+    "replace": "",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the pin's fields are read (cases: each pin field)"
+  },
+  {
+    "id": "snapshot-check-genesis-unread",
+    "file": "src/snapshot-check.ts",
+    "find": "    if (isObject(own(status, \"genesis\"))) shape(\"status.genesis\", own(status, \"genesis\"), GENESIS, broken);\n",
+    "replace": "",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the status genesis's fields are read (cases: each genesis field)"
+  },
+  {
+    "id": "snapshot-check-rpc-unread",
+    "file": "src/snapshot-check.ts",
+    "find": "    if (isObject(own(status, \"rpc\"))) shape(\"status.rpc\", own(status, \"rpc\"), RPC, broken);\n",
+    "replace": "",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the rpc's fields are read (cases: each rpc field)"
+  },
+  {
+    "id": "snapshot-check-gateway-unread",
+    "file": "src/snapshot-check.ts",
+    "find": "    if (isObject(own(status, \"gateway\"))) shape(\"status.gateway\", own(status, \"gateway\"), SERVICE, broken);\n",
+    "replace": "",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the gateway's fields are read (cases: each gateway field)"
+  },
+  {
+    "id": "snapshot-check-faucet-unread",
+    "file": "src/snapshot-check.ts",
+    "find": "    if (isObject(own(status, \"faucet\"))) shape(\"status.faucet\", own(status, \"faucet\"), FAUCET, broken);\n",
+    "replace": "",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the faucet's fields are read (cases: each faucet field)"
+  },
+  {
+    "id": "snapshot-check-evidence-unread",
+    "file": "src/snapshot-check.ts",
+    "find": "    if (Array.isArray(evidence)) for (const x of evidence) shape(\"evidence\", x, EVIDENCE, broken);\n",
+    "replace": "",
+    "test": "test/snapshot-check.test.ts",
+    "why": "each evidence item's fields are read (cases: each evidence field)"
+  },
+  {
+    "id": "snapshot-check-first-escrow-only",
+    "file": "src/snapshot-check.ts",
+    "find": "for (const e of escrows) {",
+    "replace": "for (const e of escrows.slice(0, 1)) {",
+    "test": "test/snapshot-check.test.ts",
+    "why": "every escrow is read, not the first alone (case: a broken evidence item, then a broken escrow after it)"
+  },
+  {
+    "id": "snapshot-check-names-in-reading-order",
+    "file": "src/snapshot-check.ts",
+    "find": "return CHECKS.filter((name) => broken.has(name));",
+    "replace": "return [...broken];",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the checks are named in one fixed order, not the order read (case: a broken evidence item, then a broken escrow after it)"
+  },
+  {
+    "id": "snapshot-check-agreements-on-broken-shapes",
+    "file": "src/snapshot-check.ts",
+    "find": "if (broken.size === 0) for (const [name, ok] of AGREEMENTS)",
+    "replace": "for (const [name, ok] of AGREEMENTS)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the agreements are read only once every shape holds (cases: an object that is no snapshot, a seq of 1 as text)"
+  },
+  {
+    "id": "snapshot-check-prev-hash-first-line-only",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => (s.seq === 0) === (s.prev_hash === null)",
+    "replace": "(s) => s.seq !== 0 || s.prev_hash === null",
+    "test": "test/snapshot-check.test.ts",
+    "why": "every line after the first names the line before (case: a later line that names no line before it)"
+  },
+  {
+    "id": "snapshot-check-prev-hash-later-lines-only",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => (s.seq === 0) === (s.prev_hash === null)",
+    "replace": "(s) => s.seq === 0 || s.prev_hash !== null",
+    "test": "test/snapshot-check.test.ts",
+    "why": "the first line names no line before it (case: a first line that names a line before it)"
+  },
+  {
+    "id": "snapshot-check-reset-false-rpc-alone",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.genesis.faucet === s.status.genesis.pinned && s.status.genesis.rpc === s.status.genesis.pinned)",
+    "replace": "s.status.genesis.rpc === s.status.genesis.pinned",
+    "test": "test/snapshot-check.test.ts",
+    "why": "reset_detected false needs the faucet on the pinned genesis too (cases: reset_detected false with the faucet on another genesis, with no faucet genesis)"
+  },
+  {
+    "id": "snapshot-check-reset-false-faucet-alone",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.genesis.faucet === s.status.genesis.pinned && s.status.genesis.rpc === s.status.genesis.pinned)",
+    "replace": "s.status.genesis.faucet === s.status.genesis.pinned",
+    "test": "test/snapshot-check.test.ts",
+    "why": "reset_detected false needs the rpc on the pinned genesis too (cases: reset_detected false with no rpc genesis, with the rpc on another genesis)"
+  },
+  {
+    "id": "snapshot-check-reset-false-no-faucet-genesis",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.genesis.faucet === s.status.genesis.pinned && ",
+    "replace": "((s.status.genesis.faucet === null || s.status.genesis.faucet === s.status.genesis.pinned) && ",
+    "test": "test/snapshot-check.test.ts",
+    "why": "reset_detected false needs a faucet genesis read (case: reset_detected false with no faucet genesis)"
+  },
+  {
+    "id": "snapshot-check-reset-false-finalized-height-alone",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.finalized_height !== null && s.status.best_height !== null)",
+    "replace": "s.status.finalized_height !== null",
+    "test": "test/snapshot-check.test.ts",
+    "why": "reset_detected false needs the best height too (case: reset_detected false with no best height)"
+  },
+  {
+    "id": "snapshot-check-reset-false-best-height-alone",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.finalized_height !== null && s.status.best_height !== null)",
+    "replace": "s.status.best_height !== null",
+    "test": "test/snapshot-check.test.ts",
+    "why": "reset_detected false needs the finalized height too (case: reset_detected false with no finalized height)"
+  },
+  {
+    "id": "snapshot-check-reset-true-rpc-alone",
+    "file": "src/snapshot-check.ts",
+    "find": "(g.faucet !== null && g.faucet !== g.pinned) || (g.rpc !== null && g.rpc !== g.pinned)",
+    "replace": "(g.rpc !== null && g.rpc !== g.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "reset_detected true may rest on the faucet's genesis alone (case: reset_detected true with the faucet on another genesis, served)"
+  },
+  {
+    "id": "snapshot-check-reset-true-faucet-alone",
+    "file": "src/snapshot-check.ts",
+    "find": "(g.faucet !== null && g.faucet !== g.pinned) || (g.rpc !== null && g.rpc !== g.pinned)",
+    "replace": "(g.faucet !== null && g.faucet !== g.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "reset_detected true may rest on the rpc's genesis alone (case: reset_detected true with the rpc on another genesis and no bound, served)"
+  },
+  {
+    "id": "snapshot-check-reset-true-on-no-faucet-genesis",
+    "file": "src/snapshot-check.ts",
+    "find": "(g.faucet !== null && g.faucet !== g.pinned)",
+    "replace": "(g.faucet !== g.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a faucet genesis not read is no other genesis (case: reset_detected true with no faucet genesis)"
+  },
+  {
+    "id": "snapshot-check-reset-true-on-no-rpc-genesis",
+    "file": "src/snapshot-check.ts",
+    "find": "(g.rpc !== null && g.rpc !== g.pinned)",
+    "replace": "(g.rpc !== g.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "an rpc genesis not read is no other genesis (case: reset_detected true with no rpc genesis)"
+  },
+  {
+    "id": "snapshot-check-lag-in-any-order",
+    "file": "src/snapshot-check.ts",
+    "find": "best !== null && best >= finalized ? best - finalized : null",
+    "replace": "best !== null ? best - finalized : null",
+    "test": "test/snapshot-check.test.ts",
+    "why": "no lag when the best height is below the finalized one (case: a best height below the finalized one, with no lag, served)"
+  },
+  {
+    "id": "snapshot-check-funded-on-at-least-one-open",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"funded\").every((e) => howMany(e, OPENED) === 1)",
+    "replace": "ofState(s, \"funded\").every((e) => howMany(e, OPENED) >= 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "funded rests on one open, not two (case: funded on two opens)"
+  },
+  {
+    "id": "snapshot-check-funded-on-at-most-one-open",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"funded\").every((e) => howMany(e, OPENED) === 1)",
+    "replace": "ofState(s, \"funded\").every((e) => howMany(e, OPENED) <= 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "funded rests on an open (case: funded on no event)"
+  },
+  {
+    "id": "snapshot-check-claimed-on-at-least-one-release",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"claimed\").every((e) => howMany(e, RELEASED) === 1)",
+    "replace": "ofState(s, \"claimed\").every((e) => howMany(e, RELEASED) >= 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "claimed rests on one release, not two (case: claimed on two releases)"
+  },
+  {
+    "id": "snapshot-check-refunded-on-at-least-one-refund",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"refunded\").every((e) => howMany(e, REFUNDED) === 1)",
+    "replace": "ofState(s, \"refunded\").every((e) => howMany(e, REFUNDED) >= 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "refunded rests on one refund, not two (case: refunded on two refunds)"
+  },
+  {
+    "id": "snapshot-check-claimed-on-no-open",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"claimed\").every((e) => howMany(e, OPENED) <= 1)",
+    "replace": "ofState(s, \"claimed\").every((e) => howMany(e, OPENED) === 0)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "claimed may rest on its open too (case: claimed on an open and a release in one block, served)"
+  },
+  {
+    "id": "snapshot-check-refunded-on-no-open",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"refunded\").every((e) => howMany(e, OPENED) <= 1)",
+    "replace": "ofState(s, \"refunded\").every((e) => howMany(e, OPENED) === 0)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "refunded may rest on its open too (case: refunded on an open and a refund in one block, served)"
+  },
+  {
+    "id": "snapshot-check-evidence-on-the-rpc-genesis",
+    "file": "src/snapshot-check.ts",
+    "find": "evidenceOf(s).every((x) => x.genesis === s.status.genesis.pinned)",
+    "replace": "evidenceOf(s).every((x) => x.genesis === s.status.genesis.rpc)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "evidence counts on the pinned genesis, whatever the rpc read (cases: reset_detected true with the rpc on another genesis and no bound, served; reset_detected false with no rpc genesis)"
+  },
+  {
+    "id": "snapshot-check-event-known-by-block",
+    "file": "src/snapshot-check.ts",
+    "find": "`${x.block_hash} ${x.event_index}`",
+    "replace": "`${x.block_hash}`",
+    "test": "test/snapshot-check.test.ts",
+    "why": "two events in one block are two events (case: claimed on an open and a release in one block, served)"
+  },
+  {
+    "id": "snapshot-check-event-known-by-index",
+    "file": "src/snapshot-check.ts",
+    "find": "`${x.block_hash} ${x.event_index}`",
+    "replace": "`${x.event_index}`",
+    "test": "test/snapshot-check.test.ts",
+    "why": "events at one index in two blocks are two events (case: honest, whose two events both sit at index 0)"
+  },
+  {
+    "id": "snapshot-check-evidence-once-per-escrow",
+    "file": "src/snapshot-check.ts",
+    "find": "new Set(evidenceOf(s).map((x) => `${x.block_hash} ${x.event_index}`)).size === evidenceOf(s).length",
+    "replace": "s.escrows.every((e) => new Set(e.evidence.map((x) => `${x.block_hash} ${x.event_index}`)).size === e.evidence.length)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "7-U7: one event is evidence once across escrows (case: one release as evidence for two escrows)"
+  },
+  {
+    "id": "snapshot-check-bound-at-most-the-status-height",
+    "file": "src/snapshot-check.ts",
+    "find": "e.finalized_height === null || e.finalized_height === s.status.finalized_height)",
+    "replace": "e.finalized_height === null || e.finalized_height <= (s.status.finalized_height ?? 0))",
+    "test": "test/snapshot-check.test.ts",
+    "why": "an escrow's bound is the status height, not any height below it (case: a bound other than the status's height)"
+  },
+  {
+    "id": "snapshot-check-bound-with-no-rpc-genesis",
+    "file": "src/snapshot-check.ts",
+    "find": "e.finalized_height === null || s.status.genesis.rpc === s.status.genesis.pinned)",
+    "replace": "e.finalized_height === null || s.status.genesis.rpc === null || s.status.genesis.rpc === s.status.genesis.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "8-U1: no bound when no rpc genesis was read (case: a bound with no rpc genesis read)"
+  },
+  {
+    "id": "snapshot-check-evidence-below-the-bound",
+    "file": "src/snapshot-check.ts",
+    "find": "x.block_number <= (e.finalized_height as number)",
+    "replace": "x.block_number < (e.finalized_height as number)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "evidence at the bound itself is under it (case: evidence at its bound itself, served)"
+  },
+  {
+    "id": "snapshot-check-fixture-status-ignored",
+    "file": "src/snapshot-check.ts",
+    "find": "[s.status, ...s.escrows, s.census, s.drift, s.upgrade]",
+    "replace": "[...s.escrows, s.census, s.drift, s.upgrade]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a fixture status makes the snapshot a fixture (case: a trusted snapshot whose only fixture part is the status)"
+  },
+  {
+    "id": "snapshot-check-fixture-escrows-ignored",
+    "file": "src/snapshot-check.ts",
+    "find": "[s.status, ...s.escrows, s.census, s.drift, s.upgrade]",
+    "replace": "[s.status, s.census, s.drift, s.upgrade]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a fixture escrow makes the snapshot a fixture (case: a trusted snapshot whose only fixture part is one escrow)"
+  },
+  {
+    "id": "snapshot-check-fixture-census-ignored",
+    "file": "src/snapshot-check.ts",
+    "find": "[s.status, ...s.escrows, s.census, s.drift, s.upgrade]",
+    "replace": "[s.status, ...s.escrows, s.drift, s.upgrade]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a fixture census makes the snapshot a fixture (case: a trusted snapshot whose only fixture part is the census)"
+  },
+  {
+    "id": "snapshot-check-fixture-drift-ignored",
+    "file": "src/snapshot-check.ts",
+    "find": "[s.status, ...s.escrows, s.census, s.drift, s.upgrade]",
+    "replace": "[s.status, ...s.escrows, s.census, s.upgrade]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "a fixture drift report makes the snapshot a fixture (case: a trusted snapshot whose only fixture part is the drift report)"
+  },
+  {
+    "id": "snapshot-check-bound-at-or-above-the-status-height",
+    "file": "src/snapshot-check.ts",
+    "find": "e.finalized_height === null || e.finalized_height === s.status.finalized_height)",
+    "replace": "e.finalized_height === null || e.finalized_height >= (s.status.finalized_height ?? 0))",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-W1: an escrow bound equals the status height, not only reaches it (case: a bound above the status's height)"
+  },
+  {
+    "id": "snapshot-check-pin-height-at-or-above-the-status-height",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.pin.finalized_height === s.status.finalized_height]",
+    "replace": "(s) => (s.pin.finalized_height ?? -1) >= (s.status.finalized_height ?? -1)]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-W2: the pin height equals the status height (case: a pin height above the status's)"
+  },
+  {
+    "id": "snapshot-check-pin-genesis-of-none-passes",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.pin.genesis === s.status.genesis.rpc]",
+    "replace": "(s) => s.pin.genesis === null || s.pin.genesis === s.status.genesis.rpc]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-W3: a pin with no genesis disagrees with a status that read one (case: a pin naming no genesis though the status read one)"
+  },
+  {
+    "id": "snapshot-check-pin-hash-of-none-passes",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.pin.finalized_hash === s.status.finalized_hash]",
+    "replace": "(s) => s.pin.finalized_hash === null || s.pin.finalized_hash === s.status.finalized_hash]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-W4: a pin with no finalized hash disagrees with a status that read one (case: a pin naming no hash though the status read one)"
+  },
+  {
+    "id": "snapshot-check-sha256-unanchored-at-the-start",
+    "file": "src/snapshot-check.ts",
+    "find": "/^[0-9a-f]{64}$/",
+    "replace": "/[0-9a-f]{64}$/",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-W5: a sha256 is the whole value, not its tail (case: a hash with junk before it)"
+  },
+  {
+    "id": "snapshot-check-hash-unanchored-at-the-start",
+    "file": "src/snapshot-check.ts",
+    "find": "/^0x[0-9a-f]{64}$/",
+    "replace": "/0x[0-9a-f]{64}$/",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-W6: a 0x hash is the whole value, not its tail (case: a block hash with junk before it)"
+  },
+  {
+    "id": "snapshot-check-texts-with-one-text",
+    "file": "src/snapshot-check.ts",
+    "find": "const texts: Check = (v) => Array.isArray(v) && v.every(text);",
+    "replace": "const texts: Check = (v) => Array.isArray(v) && (v.length === 0 || v.some(text));",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-W7: every item of a text list is text (case: conflicts holding text and a number)"
+  },
+  {
+    "id": "snapshot-check-unverified-on-opens-alone",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"unverified\").every((e) => e.evidence.length === 0)",
+    "replace": "ofState(s, \"unverified\").every((e) => e.evidence.every((x) => x.event === OPENED))",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-W8: an unverified escrow holds no evidence at all, an open included (case: an unverified escrow holding an open of its own)"
+  },
+  {
+    "id": "snapshot-check-runtime-version-required",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"runtime_version\", orNone(count)],",
+    "replace": "  [\"runtime_version\", count],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-S1: the command writes a runtime version of none when it reads none (case: a runtime version of none)"
+  },
+  {
+    "id": "snapshot-check-service-time-required",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"observed_at\", orNone(text)],",
+    "replace": "  [\"observed_at\", text],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-S2: the command writes a service time of none when the service gave none (case: a service time of none)"
+  },
+  {
+    "id": "snapshot-check-rpc-stale-required",
+    "file": "src/snapshot-check.ts",
+    "find": "[\"stale\", orNone(flag)]",
+    "replace": "[\"stale\", flag]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-S3: the command writes rpc stale of none when it cannot tell (case: an rpc stale of none)"
+  },
+  {
+    "id": "snapshot-check-faucet-ready-required",
+    "file": "src/snapshot-check.ts",
+    "find": "[\"ready\", orNone(flag)]",
+    "replace": "[\"ready\", flag]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-S4: the command writes faucet ready of none when it cannot tell (case: a faucet ready of none)"
+  },
+  {
+    "id": "snapshot-check-faucet-limits-required",
+    "file": "src/snapshot-check.ts",
+    "find": "[\"limits\", orNone(limits)]",
+    "replace": "[\"limits\", limits]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-S5: the command writes faucet limits of none when it read none (case: faucet limits of none)"
+  },
+  {
+    "id": "snapshot-check-source-sha-required",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"source_sha\", orNone(text)],",
+    "replace": "  [\"source_sha\", text],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-S6: the command writes no source sha when given no --source-sha (case: a pin source sha of none)"
+  },
+  {
+    "id": "snapshot-check-times-in-z-only",
+    "file": "src/snapshot-check.ts",
+    "find": "const time: Check = (v) => parseZoned(v) !== null;",
+    "replace": "const time: Check = (v) => typeof v === \"string\" && v.endsWith(\"Z\") && parseZoned(v) !== null;",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-S7: a time with an offset is a zoned time, and the command writes one from --now (case: a time with an offset)"
+  },
+  {
+    "id": "snapshot-check-lag-only-with-best-above",
+    "file": "src/snapshot-check.ts",
+    "find": "best !== null && best >= finalized ? best - finalized : null",
+    "replace": "best !== null && best > finalized ? best - finalized : null",
+    "test": "test/snapshot-check.test.ts",
+    "why": "10-S8: equal heights have a lag of 0, as the command writes (case: a best height equal to the finalized one, with a lag of 0)"
+  },
+  {
+    "id": "snapshot-check-required-prev-hash",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"prev_hash\", orNone(sha256)],",
+    "replace": "  [\"prev_hash\", sha256],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a prev_hash of none refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-required-census",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"census\", orNone(schemaPart(\"flop-observatory/census@0\"))],",
+    "replace": "  [\"census\", schemaPart(\"flop-observatory/census@0\")],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a census of none refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-required-drift",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"drift\", orNone(schemaPart(\"flop-observatory/drift@0\"))],",
+    "replace": "  [\"drift\", schemaPart(\"flop-observatory/drift@0\")],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a drift report of none refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-required-pin-genesis",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"genesis\", orNone(hash)],\n  [\"finalized_height\", orNone(count)],",
+    "replace": "  [\"genesis\", hash],\n  [\"finalized_height\", orNone(count)],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a pin genesis of none refused (case: reset_detected false with no rpc genesis)"
+  },
+  {
+    "id": "snapshot-check-required-pin-height",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"genesis\", orNone(hash)],\n  [\"finalized_height\", orNone(count)],",
+    "replace": "  [\"genesis\", orNone(hash)],\n  [\"finalized_height\", count],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a pin finalized height of none refused (case: reset_detected false with no heights)"
+  },
+  {
+    "id": "snapshot-check-required-pin-hash",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"finalized_hash\", orNone(hash)],\n  [\"node\", text],",
+    "replace": "  [\"finalized_hash\", hash],\n  [\"node\", text],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a pin finalized hash of none refused (case: reset_detected false with no heights)"
+  },
+  {
+    "id": "snapshot-check-required-reset",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"reset_detected\", orNone(flag)],",
+    "replace": "  [\"reset_detected\", flag],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a reset_detected of none refused (case: a lag with no best height)"
+  },
+  {
+    "id": "snapshot-check-required-status-height",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"conflicts\", texts],\n  [\"finalized_height\", orNone(count)],",
+    "replace": "  [\"conflicts\", texts],\n  [\"finalized_height\", count],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a status finalized height of none refused (case: reset_detected false with no heights)"
+  },
+  {
+    "id": "snapshot-check-required-status-hash",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"finalized_hash\", orNone(hash)],\n  [\"best_height\", orNone(count)],",
+    "replace": "  [\"finalized_hash\", hash],\n  [\"best_height\", orNone(count)],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a status finalized hash of none refused (case: reset_detected false with no heights)"
+  },
+  {
+    "id": "snapshot-check-required-best-height",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"best_height\", orNone(count)],",
+    "replace": "  [\"best_height\", count],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a best height of none refused (case: reset_detected false with no heights)"
+  },
+  {
+    "id": "snapshot-check-required-lag",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"finality_lag\", orNone(count)],",
+    "replace": "  [\"finality_lag\", count],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a finality lag of none refused (case: a best height below the finalized one, with no lag)"
+  },
+  {
+    "id": "snapshot-check-required-genesis-faucet",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"faucet\", orNone(hash)],",
+    "replace": "  [\"faucet\", hash],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a faucet genesis of none refused (case: reset_detected false with no faucet genesis)"
+  },
+  {
+    "id": "snapshot-check-required-genesis-rpc",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"rpc\", orNone(hash)],",
+    "replace": "  [\"rpc\", hash],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a rpc genesis of none refused (case: reset_detected false with no rpc genesis)"
+  },
+  {
+    "id": "snapshot-check-required-service-http",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"http\", orNone(statusCode)],",
+    "replace": "  [\"http\", statusCode],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a service http status of none refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-required-service-detail",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"detail\", orNone(text)],\n  [\"observed_at\", orNone(text)],",
+    "replace": "  [\"detail\", text],\n  [\"observed_at\", orNone(text)],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a service detail of none refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-required-escrow-bound",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"finalized_height\", orNone(count)],\n  [\"observed_at\", time],",
+    "replace": "  [\"finalized_height\", count],\n  [\"observed_at\", time],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a escrow bound of none refused (case: reset_detected true with the rpc on another genesis and no bound)"
+  },
+  {
+    "id": "snapshot-check-required-block-number",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"block_number\", orNone(count)],",
+    "replace": "  [\"block_number\", count],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a evidence block number of none refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-zero-refused-seq",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"seq\", count],",
+    "replace": "  [\"seq\", (v) => count(v) && v !== 0],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a seq of 0 refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-zero-refused-status-height",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"conflicts\", texts],\n  [\"finalized_height\", orNone(count)],",
+    "replace": "  [\"conflicts\", texts],\n  [\"finalized_height\", orNone((v) => count(v) && v !== 0)],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a status finalized height of 0 refused (case: a chain at its first block, finalized and best height 0)"
+  },
+  {
+    "id": "snapshot-check-zero-refused-best-height",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"best_height\", orNone(count)],",
+    "replace": "  [\"best_height\", orNone((v) => count(v) && v !== 0)],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a best height of 0 refused (case: a chain at its first block, finalized and best height 0)"
+  },
+  {
+    "id": "snapshot-check-zero-refused-runtime-version",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"runtime_version\", orNone(count)],",
+    "replace": "  [\"runtime_version\", orNone((v) => count(v) && v !== 0)],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a runtime version of 0 refused (case: a runtime version of 0)"
+  },
+  {
+    "id": "snapshot-check-zero-refused-block-number",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"block_number\", orNone(count)],",
+    "replace": "  [\"block_number\", orNone((v) => count(v) && v !== 0)],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a evidence block number of 0 refused (case: evidence in block 0)"
+  },
+  {
+    "id": "snapshot-check-zero-refused-event-index",
+    "file": "src/snapshot-check.ts",
+    "find": "  [\"event_index\", count],",
+    "replace": "  [\"event_index\", (v) => count(v) && v !== 0],",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a evidence index of 0 refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-flag-zero-one",
+    "file": "src/snapshot-check.ts",
+    "find": "const flag: Check = (v) => typeof v === \"boolean\";",
+    "replace": "const flag: Check = (v) => typeof v === \"boolean\" || v === 0 || v === 1;",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a flag of 0 or 1 served (case: a reset_detected of 1)"
+  },
+  {
+    "id": "snapshot-check-text-any",
+    "file": "src/snapshot-check.ts",
+    "find": "const text: Check = (v) => typeof v === \"string\";",
+    "replace": "const text: Check = (v) => v !== undefined;",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: any value as text served (case: a pin source_sha that is a number)"
+  },
+  {
+    "id": "snapshot-check-text-non-empty",
+    "file": "src/snapshot-check.ts",
+    "find": "const text: Check = (v) => typeof v === \"string\";",
+    "replace": "const text: Check = (v) => typeof v === \"string\" && v !== \"\";",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: empty text refused (case: an empty service detail)"
+  },
+  {
+    "id": "snapshot-check-texts-non-empty",
+    "file": "src/snapshot-check.ts",
+    "find": "const texts: Check = (v) => Array.isArray(v) && v.every(text);",
+    "replace": "const texts: Check = (v) => Array.isArray(v) && v.length > 0 && v.every(text);",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: an empty text list refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-list-any",
+    "file": "src/snapshot-check.ts",
+    "find": "const list: Check = (v) => Array.isArray(v);",
+    "replace": "const list: Check = (v) => v !== null && typeof v === \"object\";",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: an object as a list served (case: escrows that are no list)"
+  },
+  {
+    "id": "snapshot-check-object-array",
+    "file": "src/snapshot-check.ts",
+    "find": "const object: Check = (v) => isObject(v);",
+    "replace": "const object: Check = (v) => v !== null && typeof v === \"object\";",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: an array as an object served (case: a pin that is a list)"
+  },
+  {
+    "id": "snapshot-check-limits-strings",
+    "file": "src/snapshot-check.ts",
+    "find": "(typeof x === \"number\" && Number.isFinite(x))",
+    "replace": "(typeof x === \"number\" && Number.isFinite(x)) || typeof x === \"string\"",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a faucet limit of text served (case: a faucet limit that is a word)"
+  },
+  {
+    "id": "snapshot-check-limits-numbers-only",
+    "file": "src/snapshot-check.ts",
+    "find": "typeof x === \"boolean\" || (typeof x === \"number\" && Number.isFinite(x))",
+    "replace": "(typeof x === \"number\" && Number.isFinite(x))",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a faucet limit that is a flag refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-limits-array",
+    "file": "src/snapshot-check.ts",
+    "find": "const limits: Check = (v) => isObject(v) &&",
+    "replace": "const limits: Check = (v) => v !== null && typeof v === \"object\" &&",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: faucet limits as a list served (case: faucet limits as a list)"
+  },
+  {
+    "id": "snapshot-check-limits-empty-refused",
+    "file": "src/snapshot-check.ts",
+    "find": "const limits: Check = (v) => isObject(v) && Object.values(v)",
+    "replace": "const limits: Check = (v) => isObject(v) && Object.values(v).length > 0 && Object.values(v)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: empty faucet limits refused (case: empty faucet limits)"
+  },
+  {
+    "id": "snapshot-check-schema-part-any-object",
+    "file": "src/snapshot-check.ts",
+    "find": "    isObject(v) && v.schema === schema;",
+    "replace": "    isObject(v);",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a census or drift report of any schema served (case: another census schema)"
+  },
+  {
+    "id": "snapshot-check-one-of-case",
+    "file": "src/snapshot-check.ts",
+    "find": "    typeof v === \"string\" && words.includes(v);",
+    "replace": "    typeof v === \"string\" && words.some((w) => w.toLowerCase() === v.toLowerCase());",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a fixed word in another case served (case: an rpc health in upper case)"
+  },
+  {
+    "id": "snapshot-check-exactly-case",
+    "file": "src/snapshot-check.ts",
+    "find": "    v === word;",
+    "replace": "    typeof v === \"string\" && v.toLowerCase() === word.toLowerCase();",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a fixed value in another case served (case: a schema in upper case)"
+  },
+  {
+    "id": "snapshot-check-fields-missing-allowed",
+    "file": "src/snapshot-check.ts",
+    "find": "Object.keys(v).length !== keys.length || !keys.every((k) => Object.hasOwn(v, k))",
+    "replace": "!Object.keys(v).every((k) => keys.includes(k))",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: an object with a field left out served (case: an object that is no snapshot)"
+  },
+  {
+    "id": "snapshot-check-prev-hash-first-only",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => (s.seq === 0) === (s.prev_hash === null)]",
+    "replace": "(s) => s.seq !== 0 || s.prev_hash === null]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a later line with no line before served (case: a later line that names no line before it)"
+  },
+  {
+    "id": "snapshot-check-prev-hash-later-only",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => (s.seq === 0) === (s.prev_hash === null)]",
+    "replace": "(s) => s.prev_hash !== null || s.seq === 0]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a first line naming a line before served (case: a first line that names a line before it)"
+  },
+  {
+    "id": "snapshot-check-reset-false-faucet-only",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.genesis.faucet === s.status.genesis.pinned && s.status.genesis.rpc === s.status.genesis.pinned)",
+    "replace": "(s.status.genesis.faucet === s.status.genesis.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: reset false with the rpc elsewhere served (case: reset_detected false with no rpc genesis)"
+  },
+  {
+    "id": "snapshot-check-reset-false-rpc-only",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.genesis.faucet === s.status.genesis.pinned && s.status.genesis.rpc === s.status.genesis.pinned)",
+    "replace": "(s.status.genesis.rpc === s.status.genesis.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: reset false with the faucet elsewhere served (case: reset_detected false with no faucet genesis)"
+  },
+  {
+    "id": "snapshot-check-reset-false-none-passes",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.genesis.faucet === s.status.genesis.pinned && s.status.genesis.rpc === s.status.genesis.pinned)",
+    "replace": "((s.status.genesis.faucet ?? s.status.genesis.pinned) === s.status.genesis.pinned && (s.status.genesis.rpc ?? s.status.genesis.pinned) === s.status.genesis.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: reset false with a genesis of none served (case: reset_detected false with no rpc genesis)"
+  },
+  {
+    "id": "snapshot-check-reset-false-finalized-only",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.finalized_height !== null && s.status.best_height !== null)",
+    "replace": "(s.status.finalized_height !== null)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: reset false with no best height served (case: reset_detected false with no best height)"
+  },
+  {
+    "id": "snapshot-check-reset-false-best-only",
+    "file": "src/snapshot-check.ts",
+    "find": "(s.status.finalized_height !== null && s.status.best_height !== null)",
+    "replace": "(s.status.best_height !== null)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: reset false with no finalized height served (case: reset_detected false with no finalized height)"
+  },
+  {
+    "id": "snapshot-check-reset-true-none-counts",
+    "file": "src/snapshot-check.ts",
+    "find": "(g.faucet !== null && g.faucet !== g.pinned) || (g.rpc !== null && g.rpc !== g.pinned)",
+    "replace": "g.faucet !== g.pinned || g.rpc !== g.pinned",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: reset true on a genesis of none served (case: reset_detected true with no faucet genesis)"
+  },
+  {
+    "id": "snapshot-check-reset-true-off",
+    "file": "src/snapshot-check.ts",
+    "find": "return s.status.reset_detected !== true ||",
+    "replace": "return true ||",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: reset true on the pinned genesis served (case: reset_detected true on the pinned genesis)"
+  },
+  {
+    "id": "snapshot-check-lag-none-passes",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.status.finality_lag === lagOf(s.status.finalized_height, s.status.best_height)]",
+    "replace": "(s) => s.status.finality_lag === null || s.status.finality_lag === lagOf(s.status.finalized_height, s.status.best_height)]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: no lag with both heights served (case: no lag though both heights are read)"
+  },
+  {
+    "id": "snapshot-check-lag-unknown-passes",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.status.finality_lag === lagOf(s.status.finalized_height, s.status.best_height)]",
+    "replace": "(s) => lagOf(s.status.finalized_height, s.status.best_height) === null || s.status.finality_lag === lagOf(s.status.finalized_height, s.status.best_height)]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a lag with a height unknown served (case: a lag with no best height)"
+  },
+  {
+    "id": "snapshot-check-lag-off-by-one",
+    "file": "src/snapshot-check.ts",
+    "find": "best >= finalized ? best - finalized : null",
+    "replace": "best >= finalized ? best - finalized + 1 : null",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter and weaker: a lag one more (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-listed-once-off",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => new Set(s.escrows.map((e) => e.escrow_id)).size === s.escrows.length]",
+    "replace": "(s) => true]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: an escrow listed twice served (case: an escrow listed twice, with two states)"
+  },
+  {
+    "id": "snapshot-check-unverified-one-item",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"unverified\").every((e) => e.evidence.length === 0)",
+    "replace": "ofState(s, \"unverified\").every((e) => e.evidence.length <= 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: an unverified escrow holding one item served (case: an unverified escrow holding an event of its own)"
+  },
+  {
+    "id": "snapshot-check-claimed-release-at-most",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"claimed\").every((e) => howMany(e, RELEASED) === 1)",
+    "replace": "ofState(s, \"claimed\").every((e) => howMany(e, RELEASED) <= 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: claimed on no release served (case: claimed on no event)"
+  },
+  {
+    "id": "snapshot-check-refunded-refund-at-most",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"refunded\").every((e) => howMany(e, REFUNDED) === 1)",
+    "replace": "ofState(s, \"refunded\").every((e) => howMany(e, REFUNDED) <= 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: refunded on no refund served (case: refunded on no event)"
+  },
+  {
+    "id": "snapshot-check-claimed-open-two",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"claimed\").every((e) => howMany(e, OPENED) <= 1)",
+    "replace": "ofState(s, \"claimed\").every((e) => howMany(e, OPENED) <= 2)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: claimed on two opens served (case: claimed on two opens)"
+  },
+  {
+    "id": "snapshot-check-claimed-open-none",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"claimed\").every((e) => howMany(e, OPENED) <= 1)",
+    "replace": "ofState(s, \"claimed\").every((e) => howMany(e, OPENED) === 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: claimed with no open refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-refunded-open-two",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"refunded\").every((e) => howMany(e, OPENED) <= 1)",
+    "replace": "ofState(s, \"refunded\").every((e) => howMany(e, OPENED) <= 2)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: refunded on two opens served (case: refunded on two opens)"
+  },
+  {
+    "id": "snapshot-check-refunded-open-none",
+    "file": "src/snapshot-check.ts",
+    "find": "ofState(s, \"refunded\").every((e) => howMany(e, OPENED) <= 1)",
+    "replace": "ofState(s, \"refunded\").every((e) => howMany(e, OPENED) === 1)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: refunded with no open refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-evidence-genesis-or-rpc",
+    "file": "src/snapshot-check.ts",
+    "find": "evidenceOf(s).every((x) => x.genesis === s.status.genesis.pinned)",
+    "replace": "evidenceOf(s).every((x) => x.genesis === s.status.genesis.pinned || x.genesis === s.status.genesis.rpc)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: evidence on the rpc's other genesis served (case: evidence on the other genesis the rpc reads)"
+  },
+  {
+    "id": "snapshot-check-evidence-genesis-or-faucet",
+    "file": "src/snapshot-check.ts",
+    "find": "evidenceOf(s).every((x) => x.genesis === s.status.genesis.pinned)",
+    "replace": "evidenceOf(s).every((x) => x.genesis === s.status.genesis.pinned || x.genesis === s.status.genesis.faucet)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: evidence on the faucet's other genesis served (case: evidence on the other genesis the faucet reads)"
+  },
+  {
+    "id": "snapshot-check-used-once-by-event",
+    "file": "src/snapshot-check.ts",
+    "find": "new Set(evidenceOf(s).map((x) => `${x.block_hash} ${x.event_index}`))",
+    "replace": "new Set(evidenceOf(s).map((x) => `${x.block_hash} ${x.event_index} ${x.event}`))",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: one event used under two names served (case: one event as both open and release)"
+  },
+  {
+    "id": "snapshot-check-used-once-by-escrow",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => new Set(evidenceOf(s).map((x) => `${x.block_hash} ${x.event_index}`)).size === evidenceOf(s).length]",
+    "replace": "(s) => s.escrows.every((e) => new Set(e.evidence.map((x) => `${x.block_hash} ${x.event_index}`)).size === e.evidence.length)]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: one event used by two escrows served (case: one release as evidence for two escrows)"
+  },
+  {
+    "id": "snapshot-check-used-once-by-block",
+    "file": "src/snapshot-check.ts",
+    "find": "new Set(evidenceOf(s).map((x) => `${x.block_hash} ${x.event_index}`))",
+    "replace": "new Set(evidenceOf(s).map((x) => `${x.block_number} ${x.event_index}`))",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker or stricter: events keyed by block number (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-bound-status-none",
+    "file": "src/snapshot-check.ts",
+    "find": "e.finalized_height === null || e.finalized_height === s.status.finalized_height)",
+    "replace": "e.finalized_height === null || s.status.finalized_height === null || e.finalized_height === s.status.finalized_height)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a bound with no status height served (case: a bound though the status read no height)"
+  },
+  {
+    "id": "snapshot-check-bound-genesis-faucet",
+    "file": "src/snapshot-check.ts",
+    "find": "e.finalized_height === null || s.status.genesis.rpc === s.status.genesis.pinned)",
+    "replace": "e.finalized_height === null || s.status.genesis.faucet === s.status.genesis.pinned)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a bound from the faucet's genesis served (case: reset_detected true with the faucet on another genesis)"
+  },
+  {
+    "id": "snapshot-check-above-bound-none-number",
+    "file": "src/snapshot-check.ts",
+    "find": "x.block_number === null || x.block_number <= (e.finalized_height as number)",
+    "replace": "x.block_number !== null && x.block_number <= (e.finalized_height as number)",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: evidence with no block number under a bound refused (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-pin-genesis-status-none",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.pin.genesis === s.status.genesis.rpc]",
+    "replace": "(s) => s.status.genesis.rpc === null || s.pin.genesis === s.status.genesis.rpc]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a pin naming a genesis the status did not read served (case: a pin naming a genesis though the status read none)"
+  },
+  {
+    "id": "snapshot-check-pin-genesis-pinned",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.pin.genesis === s.status.genesis.rpc]",
+    "replace": "(s) => s.pin.genesis === s.status.genesis.rpc || s.pin.genesis === s.status.genesis.pinned]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a pin naming the pinned genesis while the rpc read another served (case: a pin naming the pinned genesis though the rpc read another)"
+  },
+  {
+    "id": "snapshot-check-pin-height-status-none",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.pin.finalized_height === s.status.finalized_height]",
+    "replace": "(s) => s.status.finalized_height === null || s.pin.finalized_height === s.status.finalized_height]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a pin naming a height the status did not read served (case: a pin naming a height though the status read none)"
+  },
+  {
+    "id": "snapshot-check-pin-height-at-most",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.pin.finalized_height === s.status.finalized_height]",
+    "replace": "(s) => (s.pin.finalized_height ?? -1) <= (s.status.finalized_height ?? -1)]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a pin height below the status height served (case: a pin naming another height)"
+  },
+  {
+    "id": "snapshot-check-pin-hash-status-none",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.pin.finalized_hash === s.status.finalized_hash]",
+    "replace": "(s) => s.status.finalized_hash === null || s.pin.finalized_hash === s.status.finalized_hash]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker: a pin naming a hash the status did not read served (case: a pin naming a hash though the status read none)"
+  },
+  {
+    "id": "snapshot-check-fixture-trusted-always",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.trust === \"fixture\" || ![s.status",
+    "replace": "(s) => s.trust === \"trusted RPC\" || ![s.status",
+    "test": "test/snapshot-check.test.ts",
+    "why": "weaker and stricter: the label turned around (case: the honest snapshot)"
+  },
+  {
+    "id": "snapshot-check-fixture-always",
+    "file": "src/snapshot-check.ts",
+    "find": "(s) => s.trust === \"fixture\" || ![s.status, ...s.escrows, s.census, s.drift, s.upgrade].some((x) => isObject(x) && x.trust === \"fixture\")]",
+    "replace": "(s) => s.trust === \"fixture\"]",
+    "test": "test/snapshot-check.test.ts",
+    "why": "stricter: a trusted snapshot refused (case: a trusted snapshot whose parts are all trusted)"
+  }
+]

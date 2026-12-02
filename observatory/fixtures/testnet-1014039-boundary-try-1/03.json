@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x7ad8fda60307ca742d47038cd8383397584b14e5fccd8e1ce75e9c2c0a6f5ca5"
+      ],
+      "why": "Hash the returned header and read its height and parent."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

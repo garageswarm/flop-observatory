@@ -1,0 +1,1362 @@
+[
+  {
+    "id": "net-stated-limit-ignored",
+    "file": "src/net.ts",
+    "find": "limit: this.answerLimits.get(method) ?? this.maxAnswerBytes,",
+    "replace": "limit: this.maxAnswerBytes,",
+    "test": "test/net.test.ts",
+    "why": "a method the caller states a larger limit for gets an answer up to that limit"
+  },
+  {
+    "id": "net-ceiling-ignores-waiting-calls",
+    "file": "src/net.ts",
+    "find": "    for (const w of this.waiting.values()) if (w.limit > c) c = w.limit;\n",
+    "replace": "",
+    "test": "test/net.test.ts",
+    "why": "a message is read up to the largest limit of a waiting call, so a stated limit can be reached"
+  },
+  {
+    "id": "net-call-limit-unchecked",
+    "file": "src/net.ts",
+    "find": "    if (bytes.length > w.limit) {",
+    "replace": "    if (false) {",
+    "test": "test/net.test.ts",
+    "why": "an answer larger than its own call's limit fails that call, even while a larger limit is waiting"
+  },
+  {
+    "id": "net-stated-limit-unbounded",
+    "file": "src/net.ts",
+    "find": " || limit > MAX_STATED_ANSWER_BYTES) {",
+    "replace": ") {",
+    "test": "test/net.test.ts",
+    "why": "no caller may state a limit above 8 MiB"
+  },
+  {
+    "id": "requests-written-form-skipped",
+    "file": "src/requests.ts",
+    "find": "  if (feedText(read.value) !== new TextDecoder().decode(bytes)) return",
+    "replace": "  if (false) return",
+    "test": "test/requests.test.ts",
+    "why": "a request list is in the one written form, so a review sees every change"
+  },
+  {
+    "id": "requests-unknown-key-allowed",
+    "file": "src/requests.ts",
+    "find": "!isRecord(v) || !keysAre(v, [\"calls\", \"schema\"]) || ",
+    "replace": "!isRecord(v) || ",
+    "test": "test/requests.test.ts",
+    "why": "a request list holds exactly calls and schema"
+  },
+  {
+    "id": "requests-call-unknown-key-allowed",
+    "file": "src/requests.ts",
+    "find": "!isRecord(c) || !keysAre(c, [\"method\", \"params\", \"why\"])",
+    "replace": "!isRecord(c)",
+    "test": "test/requests.test.ts",
+    "why": "each call holds exactly method, params and why"
+  },
+  {
+    "id": "requests-why-unchecked",
+    "file": "src/requests.ts",
+    "find": "typeof c.why !== \"string\" || !PLAIN_LINE.test(c.why)",
+    "replace": "typeof c.why !== \"string\"",
+    "test": "test/requests.test.ts",
+    "why": "each call says why it is asked, in one plain line"
+  },
+  {
+    "id": "requests-no-call-limit",
+    "file": "src/requests.ts",
+    "find": " || v.calls.length > MAX_CALLS)",
+    "replace": ")",
+    "test": "test/requests.test.ts",
+    "why": "a list asks at most 64 calls"
+  },
+  {
+    "id": "requests-hash-of-parsed-value",
+    "file": "src/requests.ts",
+    "find": "createHash(\"sha256\").update(bytes).digest(\"hex\")",
+    "replace": "createHash(\"sha256\").update(JSON.stringify(read.value)).digest(\"hex\")",
+    "test": "test/requests.test.ts",
+    "why": "the list's hash is of its bytes as read"
+  },
+  {
+    "id": "record-guard-skipped",
+    "file": "src/record-run.ts",
+    "find": "          guardRpc(c.method);\n",
+    "replace": "",
+    "test": "test/record-run.test.ts",
+    "why": "every method in the list passes the guard before anything is sent, so a list with a write sends nothing"
+  },
+  {
+    "id": "record-failed-call-stops-run",
+    "file": "src/record-run.ts",
+    "find": "            if (!(e instanceof TransportError)) throw e;\n            calls.failed++;",
+    "replace": "            throw e;",
+    "test": "test/record-run.test.ts",
+    "why": "a call that failed on the way is recorded as its error and the run goes on"
+  },
+  {
+    "id": "record-refusal-mid-run-read-as-failed",
+    "file": "src/record-run.ts",
+    "find": "            if (!(e instanceof TransportError)) throw e;\n",
+    "replace": "",
+    "test": "test/record-run.test.ts",
+    "why": "a request the transport refuses, or a tape that does not match, stops the run: it is not a failed read"
+  },
+  {
+    "id": "record-metadata-not-noticed",
+    "file": "src/record-run.ts",
+    "find": "            if (c.method === \"state_getMetadata\") metadata.push(metadataOf(seq, { result }));\n",
+    "replace": "",
+    "test": "test/record-run.test.ts",
+    "why": "the notice gives the byte length and sha256 of each metadata answer"
+  },
+  {
+    "id": "record-metadata-hash-of-hex",
+    "file": "src/record-run.ts",
+    "find": "  return { seq, bytes: bytes.length, sha256: createHash(\"sha256\").update(bytes).digest(\"hex\") };",
+    "replace": "  return { seq, bytes: bytes.length, sha256: createHash(\"sha256\").update(answer.result).digest(\"hex\") };",
+    "test": "test/record-run.test.ts",
+    "why": "the metadata sha256 is of the decoded bytes, to compare with a value measured by hand"
+  },
+  {
+    "id": "record-writes-into-full-folder",
+    "file": "src/record-run.ts",
+    "find": "if (here !== null && readdirSync(at).length > 0) return",
+    "replace": "if (false) return",
+    "test": "test/record-run.test.ts",
+    "why": "a record run writes only into a new folder"
+  },
+  {
+    "id": "record-no-stated-limit",
+    "file": "src/record-run.ts",
+    "find": "new Map([[\"state_getMetadata\", MAX_STATED_ANSWER_BYTES]])",
+    "replace": "new Map<string, number>()",
+    "test": "test/record-run.test.ts",
+    "why": "a recording states 8 MiB for state_getMetadata"
+  },
+  {
+    "id": "record-refused-exits-0",
+    "file": "src/record-run.ts",
+    "find": "    code = EXIT.refused;\n",
+    "replace": "    code = EXIT.ok;\n",
+    "test": "test/record-run.test.ts",
+    "why": "a request the guard refuses gives exit 4"
+  },
+  {
+    "id": "record-bad-list-exits-0",
+    "file": "src/record-run.ts",
+    "find": "    code = EXIT.crashed;\n    reason = `the request list was refused",
+    "replace": "    code = EXIT.ok;\n    reason = `the request list was refused",
+    "test": "test/record-run.test.ts",
+    "why": "a list that is not in its form gives exit 1, and is never published"
+  },
+  {
+    "id": "record-list-hash-dropped",
+    "file": "src/record-run.ts",
+    "find": "      request_list_sha256: listSha,",
+    "replace": "      request_list_sha256: null,",
+    "test": "test/record-run.test.ts",
+    "why": "run.json names the sha256 of the request list as it was read"
+  },
+  {
+    "id": "record-bin-no-limits",
+    "file": "src/record-bin.ts",
+    "find": "realTransport(RECORD_ANSWER_LIMITS,",
+    "replace": "realTransport(undefined,",
+    "test": "test/record-run.test.ts",
+    "why": "the recorder's transport states the recording's answer limits"
+  },
+  {
+    "id": "recording-sums-skipped",
+    "file": "src/recording.ts",
+    "find": "  if (unsummed.length > 0) return refuse(...unsummed);",
+    "replace": "",
+    "test": "test/recording.test.ts",
+    "why": "a recording's files are exactly its three, each matching SHA256SUMS, before anything is read"
+  },
+  {
+    "id": "recording-unknown-run-key-allowed",
+    "file": "src/recording.ts",
+    "find": "!isRecord(r) || !keysAre(r, RUN_KEYS) || ",
+    "replace": "!isRecord(r) || ",
+    "test": "test/recording.test.ts",
+    "why": "run.json holds exactly the keys the recorder writes"
+  },
+  {
+    "id": "recording-any-exit",
+    "file": "src/recording.ts",
+    "find": "  if (r.exit_code !== 0) return refuse(",
+    "replace": "  if (false) return refuse(",
+    "test": "test/recording.test.ts",
+    "why": "only a run that exited 0 is a recording"
+  },
+  {
+    "id": "recording-time-form-unchecked",
+    "file": "src/recording.ts",
+    "find": "typeof r.started_at === \"string\" && RECORDER_TIME.test(r.started_at) ? parseZoned(r.started_at)",
+    "replace": "typeof r.started_at === \"string\" ? parseZoned(r.started_at)",
+    "test": "test/recording.test.ts",
+    "why": "run.json's start is in the one form the publish job builds the recording's id from"
+  },
+  {
+    "id": "recording-endpoint-unchecked",
+    "file": "src/recording.ts",
+    "find": "  if (unlisted !== null) return refuse(",
+    "replace": "  if (false) return refuse(",
+    "test": "test/recording.test.ts",
+    "why": "a recording was read from an RPC endpoint on the allow list, not replayed from a tape"
+  },
+  {
+    "id": "recording-counts-unchecked",
+    "file": "src/recording.ts",
+    "find": " || c.answered + c.failed !== c.asked) {",
+    "replace": ") {",
+    "test": "test/recording.test.ts",
+    "why": "run.json's counts add up"
+  },
+  {
+    "id": "recording-tape-counts-unchecked",
+    "file": "src/recording.ts",
+    "find": "  if (canonicalJson(held) !== canonicalJson(run.calls)) {",
+    "replace": "  if (false) {",
+    "test": "test/recording.test.ts",
+    "why": "the tape holds the counts run.json gives"
+  },
+  {
+    "id": "recording-refusal-on-tape-allowed",
+    "file": "src/recording.ts",
+    "find": " || \"refused\" in e.answer) return refuse(",
+    "replace": ") return refuse(",
+    "test": "test/recording.test.ts",
+    "why": "every call on a recording's tape was answered or failed on the way"
+  },
+  {
+    "id": "recording-list-hash-unchecked",
+    "file": "src/recording.ts",
+    "find": "  if (list.sha256 !== run.request_list_sha256) return refuse(",
+    "replace": "  if (false) return refuse(",
+    "test": "test/recording.test.ts",
+    "why": "a recording is judged against the request list its run.json names"
+  },
+  {
+    "id": "recording-call-order-unchecked",
+    "file": "src/recording.ts",
+    "find": "  if (off.length > 0 || list.calls.length !== calls.length) return refuse(",
+    "replace": "  if (false) return refuse(",
+    "test": "test/recording.test.ts",
+    "why": "the tape holds exactly the list's calls, in order"
+  },
+  {
+    "id": "record-calls-sent-at-once",
+    "file": "src/record-run.ts",
+    "find": "      if (guarded) {\n        for (const [seq, c] of list.calls.entries()) {\n          try {\n            const result = await recorder.rpc(c.method, c.params);",
+    "replace": "      if (guarded) {\n        const sent = list.calls.map((c) => recorder.rpc(c.method, c.params));\n        for (const p of sent) p.catch(() => undefined);\n        for (const [seq, c] of list.calls.entries()) {\n          try {\n            const result = await sent[seq];",
+    "test": "test/record-run.test.ts",
+    "why": "the recorder sends one call at a time, the next only once the one before has its answer: four metadata calls sent at once over one socket failed"
+  },
+  {
+    "id": "list3-control-at-upgrade-block",
+    "file": "test/helpers/requests/list-3.ts",
+    "find": "export const ACROSS: [UpgradeBlock, UpgradeBlock] = [\"runtime-upgrade/last-of-old-runtime\", \"runtime-upgrade/later-of-new-runtime\"];",
+    "replace": "export const ACROSS: [UpgradeBlock, UpgradeBlock] = [\"runtime-upgrade/carries-upgrade\", \"runtime-upgrade/later-of-new-runtime\"];",
+    "test": "test/upgrade-requests.test.ts",
+    "why": "part B's control is read at the last block before the upgrade, not at the block that carries it"
+  },
+  {
+    "id": "list3-never-a-session-is-ours",
+    "file": "test/helpers/requests/list-3.ts",
+    "find": "keys: [{ account: \"device_1\" }, { account: \"owner\" }] };",
+    "replace": "keys: [{ account: \"owner\" }, { account: \"device_1\" }] };",
+    "test": "test/upgrade-requests.test.ts",
+    "why": "the pair that never had a session is device D1 as owner and owner S as device, not a pair of ours read twice"
+  },
+  {
+    "id": "list3-new-metadata-at-first-block",
+    "file": "test/helpers/requests/list-3.ts",
+    "find": "      kind: \"metadata\",\n      block: carries,",
+    "replace": "      kind: \"metadata\",\n      block: first,",
+    "test": "test/upgrade-requests.test.ts",
+    "why": "the new metadata is read at the block that carries the upgrade, where the node already answers for the next block"
+  },
+  {
+    "id": "list3-deny-refusal-read-as-success",
+    "file": "test/helpers/requests/list-3.ts",
+    "find": "the first call refused with PalletNotAllowed though the allow list names Utility\", error: \"PalletNotAllowed\" },",
+    "replace": "the first call refused with PalletNotAllowed though the allow list names Utility\", error: null },",
+    "test": "test/upgrade-requests.test.ts",
+    "why": "each deny list step's outcome is the one its record gives"
+  },
+  {
+    "id": "core-genesis-at-block-1",
+    "file": "test/helpers/requests/core.ts",
+    "find": "return { call: { method: \"chain_getBlockHash\", params: [0], why: s.why }, block: null, read: null, reads: null };",
+    "replace": "return { call: { method: \"chain_getBlockHash\", params: [1], why: s.why }, block: null, read: null, reads: null };",
+    "test": "test/storage-requests.test.ts",
+    "why": "the core is held by list 2's frozen list too: the genesis is the hash at height 0"
+  },
+  {
+    "id": "core-batch-empty-allowed",
+    "file": "test/helpers/requests/core.ts",
+    "find": "  if (reads.length === 0) throw new Error(\"a batch must read at least one storage entry\");\n",
+    "replace": "",
+    "test": "test/rerun-requests.test.ts",
+    "why": "a batch that reads nothing is refused (list 4, L1)"
+  },
+  {
+    "id": "core-batch-key-twice-allowed",
+    "file": "test/helpers/requests/core.ts",
+    "find": "  if (new Set(keys).size !== keys.length) throw new Error(\"a batch asks the same storage key twice\");\n",
+    "replace": "",
+    "test": "test/rerun-requests.test.ts",
+    "why": "a batch never asks a key twice, since the reader of its answer refuses a key listed twice (list 4, L1 and L4)"
+  },
+  {
+    "id": "core-batch-keys-reversed",
+    "file": "test/helpers/requests/core.ts",
+    "find": "params: [batchKeys(inputs, s.reads, md), hashOf(s.block)]",
+    "replace": "params: [batchKeys(inputs, s.reads, md).reverse(), hashOf(s.block)]",
+    "test": "test/rerun-requests.test.ts",
+    "why": "a batch asks its keys in the order the plan gives (list 4, L1)"
+  },
+  {
+    "id": "core-block-asks-header",
+    "file": "test/helpers/requests/core.ts",
+    "find": "return { call: { method: \"chain_getBlock\", params: [hashOf(s.block)], why: s.why }",
+    "replace": "return { call: { method: \"chain_getHeader\", params: [hashOf(s.block)], why: s.why }",
+    "test": "test/encoder-requests.test.ts",
+    "why": "the block kind asks the whole block, its extrinsics with it, not the header alone (list 5, B10)"
+  },
+  {
+    "id": "list4-runtime-before-events",
+    "file": "test/helpers/requests/list-4.ts",
+    "find": "[EVENTS, LAST_RUNTIME_UPGRADE, ...readsAfter(step)]",
+    "replace": "[LAST_RUNTIME_UPGRADE, EVENTS, ...readsAfter(step)]",
+    "test": "test/rerun-requests.test.ts",
+    "why": "every batch reads System.Events first, then System.LastRuntimeUpgrade (list 4, L2)"
+  },
+  {
+    "id": "list4-session-b-device-is-dev1",
+    "file": "test/helpers/requests/list-4.ts",
+    "find": "{ A: \"dev1\", B: \"dev2\" }",
+    "replace": "{ A: \"dev1\", B: \"dev1\" }",
+    "test": "test/rerun-requests.test.ts",
+    "why": "session B's reads are of dev2, the device it was made for (list 4, L2)"
+  },
+  {
+    "id": "list4-entry-order-swapped",
+    "file": "test/helpers/requests/list-4.ts",
+    "find": "[\"Sessions\", \"SessionNonces\", \"CircuitBreakers\", \"FailedAcks\", \"DelegateSessions\"] as const",
+    "replace": "[\"SessionNonces\", \"Sessions\", \"CircuitBreakers\", \"FailedAcks\", \"DelegateSessions\"] as const",
+    "test": "test/rerun-requests.test.ts",
+    "why": "the reads of a step are asked in one fixed order (list 4, L1)"
+  },
+  {
+    "id": "list4-spent-from-nonces",
+    "file": "test/helpers/requests/list-4.ts",
+    "find": "  spent_raw: \"Sessions\",",
+    "replace": "  spent_raw: \"SessionNonces\",",
+    "test": "test/rerun-requests.test.ts",
+    "why": "spent_raw is a field of the session record, so a step that names it reads Sessions (list 4, L2)"
+  },
+  {
+    "id": "list4-step-reads-dropped",
+    "file": "test/helpers/requests/list-4.ts",
+    "find": "expect: \"FlopSessionKeys.DailyCapExceeded\", fields: [\"session_nonce\", \"spent_raw\", \"epoch_spent_raw\", \"breaker_tx_count\"] },",
+    "replace": "expect: \"FlopSessionKeys.DailyCapExceeded\", fields: [\"session_nonce\", \"spent_raw\", \"epoch_spent_raw\"] },",
+    "test": "test/rerun-requests.test.ts",
+    "why": "each step reads every field steps.json names for it, here the breaker after A8 (list 4, L2)"
+  },
+  {
+    "id": "list5-runtime-before-events",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "  { pallet: \"System\", entry: \"Events\", keys: [] },\n  { pallet: \"System\", entry: \"LastRuntimeUpgrade\", keys: [] },",
+    "replace": "  { pallet: \"System\", entry: \"LastRuntimeUpgrade\", keys: [] },\n  { pallet: \"System\", entry: \"Events\", keys: [] },",
+    "test": "test/encoder-requests.test.ts",
+    "why": "every batch reads System.Events first, then System.LastRuntimeUpgrade (list 5, B4)"
+  },
+  {
+    "id": "list5-device-account-read-as-named",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "{ pallet: \"System\", entry: \"Account\", keys: [{ account: \"device\" }] },",
+    "replace": "{ pallet: \"System\", entry: \"Account\", keys: [{ account: \"named\" }] },",
+    "test": "test/encoder-requests.test.ts",
+    "why": "the fourth key is System.Account of the device; no key is built from the named account (list 5, B4)"
+  },
+  {
+    "id": "list5-session-keys-swapped",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "entry: \"Sessions\", keys: [{ account: \"owner\" }, { account: \"device\" }] },",
+    "replace": "entry: \"Sessions\", keys: [{ account: \"device\" }, { account: \"owner\" }] },",
+    "test": "test/encoder-requests.test.ts",
+    "why": "a session is keyed by owner then delegate, as the reference decoder builds it (list 5, B4, B7)"
+  },
+  {
+    "id": "list5-channel-read-dropped",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "  { pallet: \"ComputeChannel\", entry: \"Channels\", keys: [{ channel: \"t3\" }] },\n",
+    "replace": "",
+    "test": "test/encoder-requests.test.ts",
+    "why": "every batch reads the channel of T3, before it exists, while it is open and after it expired (list 5, B4)"
+  },
+  {
+    "id": "list5-start-said-as-t1",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "if (id === null) return \"the finalized block the run started from, before any step\";",
+    "replace": "if (id === null) return \"the block of T1\";",
+    "test": "test/encoder-requests.test.ts",
+    "why": "the why of the start block says it is the block the run started from, before any step (list 5, B6)"
+  },
+  {
+    "id": "list5-t4-outcome-success",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "outcome: \"refused with ComputeChannel.BadState\" },",
+    "replace": "outcome: \"success\" },",
+    "test": "test/encoder-requests.test.ts",
+    "why": "each why gives the outcome the run time record gives, here T4 refused with ComputeChannel.BadState (list 5, B6)"
+  },
+  {
+    "id": "list5-named-miner-shortened",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "the force_open to ${ACCOUNT_LABEL.named} ${inputs.accounts.named.value}`",
+    "replace": "the force_open to ${ACCOUNT_LABEL.named} ${core.short(inputs.accounts.named.value)}`",
+    "test": "test/encoder-requests.test.ts",
+    "why": "the whys name the named miner whole, so the list changes with that input (list 5, B3, B4)"
+  },
+  {
+    "id": "list5-no-block-of-T1",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "    if (id === null) continue;\n",
+    "replace": "    if (id === null || id === \"T1\") continue;\n",
+    "test": "test/encoder-requests.test.ts",
+    "why": "every step's block is read whole by chain_getBlock after its batch, T1's too (list 5, B10)"
+  },
+  {
+    "id": "list5-block-asked-at-start",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "out.push({ kind: \"block\", block: b, why:",
+    "replace": "out.push({ kind: \"block\", block: START, why:",
+    "test": "test/encoder-requests.test.ts",
+    "why": "each chain_getBlock asks the hash of its own step's block (list 5, B10, B11)"
+  },
+  {
+    "id": "list5-birth-asked-at-step-height",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "        kind: \"hash\",\n        block: birthOf(id),\n",
+    "replace": "        kind: \"hash\",\n        block: blockOf(id),\n",
+    "test": "test/encoder-requests.test.ts",
+    "why": "a mortal step's extra hash is asked at its era's birth height, not again at its own block (list 5, B10)"
+  },
+  {
+    "id": "list5-block-why-without-claim",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "the extrinsic at the index the run time record names for step ${id} must be byte for byte the signed extrinsic of step ${id}",
+    "replace": "the extrinsics of step ${id}",
+    "test": "test/encoder-requests.test.ts",
+    "why": "the why of chain_getBlock says what the block must show: the signed extrinsic, byte for byte, at the recorded index (list 5, B10)"
+  },
+  {
+    "id": "list5-birth-why-without-binding",
+    "file": "test/helpers/requests/list-5.ts",
+    "find": "the signature of step ${id} binds this block's hash",
+    "replace": "a block before step ${id}",
+    "test": "test/encoder-requests.test.ts",
+    "why": "the why of a birth hash says the step's signature binds that block's hash (list 5, B10)"
+  },
+  {
+    "id": "batch-answer-two-sets-read",
+    "file": "test/helpers/batch-answer.ts",
+    "find": "  if (result.length !== 1) return refuse(`the answer holds ${result.length} sets, not exactly one`);\n",
+    "replace": "",
+    "test": "test/rerun-recording.test.ts",
+    "why": "an answer of more or fewer than one set is refused"
+  },
+  {
+    "id": "batch-answer-other-block-read",
+    "file": "test/helpers/batch-answer.ts",
+    "find": "  if (set.block !== blockHash) return refuse(`the set is for block ${JSON.stringify(set.block)}, not the block asked`);\n",
+    "replace": "",
+    "test": "test/rerun-recording.test.ts",
+    "why": "a set for another block is refused (L4)"
+  },
+  {
+    "id": "batch-answer-key-not-asked-read",
+    "file": "test/helpers/batch-answer.ts",
+    "find": "typeof key !== \"string\" || !wanted.has(key)",
+    "replace": "typeof key !== \"string\"",
+    "test": "test/rerun-recording.test.ts",
+    "why": "a key not asked is refused (L4)"
+  },
+  {
+    "id": "batch-answer-key-twice-read",
+    "file": "test/helpers/batch-answer.ts",
+    "find": "    if (values.has(key)) return refuse(`change ${i} lists the key ${key} twice`);\n",
+    "replace": "",
+    "test": "test/rerun-recording.test.ts",
+    "why": "a key listed twice is refused, never the last one taken (L4)"
+  },
+  {
+    "id": "batch-answer-missing-key-read",
+    "file": "test/helpers/batch-answer.ts",
+    "find": "  for (const k of asked) if (!values.has(k)) return refuse(`the answer lacks the key asked ${k}`);\n",
+    "replace": "",
+    "test": "test/rerun-recording.test.ts",
+    "why": "an answer that lacks a key asked is refused, never read as null (L4)"
+  },
+  {
+    "id": "batch-answer-extra-field-read",
+    "file": "test/helpers/batch-answer.ts",
+    "find": "Object.keys(set).sort().join(\",\") !== \"block,changes\"",
+    "replace": "!(\"block\" in set && \"changes\" in set)",
+    "test": "test/rerun-recording.test.ts",
+    "why": "a set holds exactly block and changes (L4)"
+  },
+  {
+    "id": "batch-answer-bad-value-read",
+    "file": "test/helpers/batch-answer.ts",
+    "find": "    if (value !== null && (typeof value !== \"string\" || !HEX.test(value))) return refuse(`change ${i} has a value that is neither 0x hex nor null`);\n",
+    "replace": "",
+    "test": "test/rerun-recording.test.ts",
+    "why": "a value is 0x hex or null, nothing else (L4)"
+  },
+  {
+    "id": "fill-events-of-whole-block",
+    "file": "test/helpers/block-fill.ts",
+    "find": " && e.phase.fields === extrinsicIndex)",
+    "replace": ")",
+    "test": "test/rerun-results.test.ts",
+    "why": "only the events of the step's own extrinsic are its events (B3)"
+  },
+  {
+    "id": "fill-unknown-as-zero",
+    "file": "test/helpers/rerun-fill.ts",
+    "find": "reads_after: Object.fromEntries(fields.map((f) => [f, null])), reads_not_decoded: {} };",
+    "replace": "reads_after: Object.fromEntries(fields.map((f) => [f, \"0\"])), reads_not_decoded: {} };",
+    "test": "test/rerun-results.test.ts",
+    "why": "unknown stays null, never 0 (B3)"
+  },
+  {
+    "id": "fill-undecoded-guessed-empty",
+    "file": "test/helpers/rerun-fill.ts",
+    "find": "      if (answer !== null && v.refused.includes(\"is not a storage entry the reviewed shape states\")) out.reads_not_decoded[f]",
+    "replace": "      if (answer !== null && v.refused.includes(\"is not a storage entry the reviewed shape states\")) out.reads_after[f] = \"empty\", out.reads_not_decoded[f]",
+    "test": "test/rerun-results.test.ts",
+    "why": "a value the decoder does not state stays null in reads_after, its bytes kept apart (M2)"
+  },
+  {
+    "id": "fill-error-index-from-wrong-byte",
+    "file": "test/helpers/block-fill.ts",
+    "find": "Number.parseInt(v.error.slice(2, 4), 16)",
+    "replace": "Number.parseInt(v.error.slice(4, 6), 16)",
+    "test": "test/rerun-results.test.ts",
+    "why": "the error index is the first byte of the module error (B3)"
+  },
+  {
+    "id": "fill-variant-form-kept",
+    "file": "test/helpers/block-fill.ts",
+    "find": "return { type: v.variant, value: resultsForm(v.fields as Value) };",
+    "replace": "return v;",
+    "test": "test/rerun-results.test.ts",
+    "why": "every enum value is written type and value, as events_form gives dispatch_error (B3)"
+  },
+  {
+    "id": "fill-absent-without-null",
+    "file": "test/helpers/rerun-fill.ts",
+    "find": "      out.reads_after[f] = v.stored ? text(value) : \"absent\";",
+    "replace": "      out.reads_after[f] = \"absent\";",
+    "test": "test/rerun-results.test.ts",
+    "why": "absent only when the node holds no value under the key (M1); a stored value is its decimal text"
+  },
+  {
+    "id": "fill-refused-batch-read",
+    "file": "test/helpers/block-fill.ts",
+    "find": "  if (!answer.read) return { state: \"not read\" };\n",
+    "replace": "",
+    "test": "test/rerun-results.test.ts",
+    "why": "a refused batch answer fills nothing (L4)"
+  },
+  {
+    "id": "r29-fill-delegate-pairs-dropped",
+    "file": "test/helpers/rerun-fill.ts",
+    "find": "value.length === 0 ? \"empty\" : JSON.stringify(value)",
+    "replace": "\"empty\"",
+    "test": "test/rerun-results.test.ts",
+    "why": "a non empty DelegateSessions list is written as its pairs, never as empty"
+  },
+  {
+    "id": "r29-fill-shape-unnamed",
+    "file": "test/helpers/rerun-fill.ts",
+    "find": "  shape: shapeOfItsDay(RERUN_RESULTS),\n",
+    "replace": "",
+    "test": "test/rerun-results.test.ts",
+    "why": "filled_from names the shape format the door pinned on the record's day"
+  },
+  {
+    "id": "r29-fill-delegate-absent-as-empty",
+    "file": "test/helpers/rerun-fill.ts",
+    "find": "if (!v.stored) out.reads_after[f] = \"absent\";\n      else if (Array.isArray(value))",
+    "replace": "if (Array.isArray(value))",
+    "test": "test/review-shape3-fill.test.ts",
+    "why": "a DelegateSessions read with nothing stored is written absent, not as a stored empty list"
+  },
+  {
+    "id": "r29-fill-failed-acks-zero-absent",
+    "file": "test/helpers/rerun-fill.ts",
+    "find": "v.stored ? text(value) : \"absent\"",
+    "replace": "v.stored && value !== 0 ? text(value) : \"absent\"",
+    "test": "test/review-shape3-fill.test.ts",
+    "why": "a stored FailedAcks of 0 is written 0, not absent"
+  },
+  {
+    "id": "list6-runtime-before-events",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": "[EVENTS, UPGRADE, record(c)]",
+    "replace": "[UPGRADE, EVENTS, record(c)]",
+    "test": "test/settle-requests.test.ts",
+    "why": "a settled block's batch reads System.Events, then System.LastRuntimeUpgrade, then the channel's record (list 6, L5)"
+  },
+  {
+    "id": "list6-parent-record-dropped",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": "[UPGRADE, record(c)]",
+    "replace": "[UPGRADE]",
+    "test": "test/settle-requests.test.ts",
+    "why": "the parent's batch reads the channel's record before the settle (list 6, L5)"
+  },
+  {
+    "id": "list6-second-read-as-gateway",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": "keys: [{ channel: c }]",
+    "replace": "keys: [{ channel: \"gateway\" }]",
+    "test": "test/settle-requests.test.ts",
+    "why": "each block reads the record of its own channel, the other channel's at 3479277 (list 6, L5)"
+  },
+  {
+    "id": "list6-block-asked-at-parent",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": "{ kind: \"block\", block: settledOf(c),",
+    "replace": "{ kind: \"block\", block: parentOf(c),",
+    "test": "test/settle-requests.test.ts",
+    "why": "the block read whole is the settled block, which holds the settle call (list 6, L5)"
+  },
+  {
+    "id": "list6-parent-batch-at-child",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": "block: parentOf(c),\n        reads: parentReads(c),",
+    "replace": "block: settledOf(c),\n        reads: parentReads(c),",
+    "test": "test/settle-requests.test.ts",
+    "why": "the parent's batch is asked at the parent's hash (list 6, L5)"
+  },
+  {
+    "id": "list6-parent-hash-at-child",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": "{ kind: \"hash\", block: parentOf(c), why:",
+    "replace": "{ kind: \"hash\", block: settledOf(c), why:",
+    "test": "test/settle-requests.test.ts",
+    "why": "the canonical hash is asked at the parent's height too (list 6, L5)"
+  },
+  {
+    "id": "list6-one-channel",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": "  for (const c of CHANNELS) {\n",
+    "replace": "  for (const c of CHANNELS.slice(0, 1)) {\n",
+    "test": "test/settle-requests.test.ts",
+    "why": "both settles are read, the gateway's and then the other channel's (list 6, L5)"
+  },
+  {
+    "id": "list6-parent-why-without-before",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": "read for the channel's record before the settle:",
+    "replace": "read for the channel's record:",
+    "test": "test/settle-requests.test.ts",
+    "why": "the parent's why says what the read is for (list 6, L6)"
+  },
+  {
+    "id": "list6-block-why-without-bytes",
+    "file": "test/helpers/requests/list-6.ts",
+    "find": ": its header and extrinsics, so the recording holds the settle call's bytes as the block holds them",
+    "replace": ": its header and extrinsics",
+    "test": "test/settle-requests.test.ts",
+    "why": "the block's why says what the read is for (list 6, L6)"
+  },
+  {
+    "id": "list-runtime-field-any-method",
+    "file": "test/helpers/requests-list.ts",
+    "find": "(state_getStorage) call",
+    "replace": "([a-z]+_[A-Za-z]+) call",
+    "test": "test/settle-requests.test.ts",
+    "why": "a runtime is named only by the answer to a state_getStorage call (list 6, L4)"
+  },
+  {
+    "id": "list-runtime-field-loose-seq",
+    "file": "test/helpers/requests-list.ts",
+    "find": "(0|[1-9][0-9]*)$/",
+    "replace": "([0-9]+)$/",
+    "test": "test/settle-requests.test.ts",
+    "why": "a seq is written without leading zeros, so one field names one call (list 6, L4)"
+  },
+  {
+    "id": "list-runtime-seq-method-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": " || entry.request === undefined || entry.request.method !== method",
+    "replace": "",
+    "test": "test/settle-requests.test.ts",
+    "why": "the call at the seq a field names must be of the method it names (list 6, L4)"
+  },
+  {
+    "id": "list-runtime-not-found-accepted",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (!r.found) throw new Error(`${where}: ${r.refused}`);\n",
+    "replace": "",
+    "test": "test/settle-requests.test.ts",
+    "why": "bytes that name no reviewed runtime name no spec (list 6, L4)"
+  },
+  {
+    "id": "tape-seq-unchecked-author",
+    "file": "test/helpers/requests-list.ts",
+    "find": "if (entry === null || entry.seq !== seq || entry.request === undefined",
+    "replace": "if (entry === null || entry.request === undefined",
+    "test": "test/review-o1-tape.test.ts",
+    "why": "a tape line is read by its place, its own seq checked"
+  },
+  {
+    "id": "tape-error-answer-accepted-author",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (entry.answer === undefined || !(\"result\" in entry.answer)) throw new Error(`${file} holds no answer to the call at seq ${seq}`);\n",
+    "replace": "",
+    "test": "test/review-o1-tape.test.ts",
+    "why": "a call without a result (an error answer) is not read as a runtime"
+  },
+  {
+    "id": "list-runtime-key-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (params[0] !== key) throw new Error(`${where}: the call reads ${String(params[0])}, not the System.LastRuntimeUpgrade key ${key}`);\n",
+    "replace": "",
+    "test": "test/settle-requests.test.ts",
+    "why": "the call a runtime is named by reads the System.LastRuntimeUpgrade key, built from the reviewed metadata"
+  },
+  {
+    "id": "list7-events-dropped",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "export const STEP_READS: readonly Read[] = [EVENTS, ...STATE_READS];",
+    "replace": "export const STEP_READS: readonly Read[] = [...STATE_READS];",
+    "test": "test/batch-requests.test.ts",
+    "why": "each step block's batch asks System.Events first (S6 point 5)"
+  },
+  {
+    "id": "list7-device-account-dropped",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "  { pallet: \"System\", entry: \"Account\", keys: [device] },\n",
+    "replace": "",
+    "test": "test/batch-requests.test.ts",
+    "why": "every batch asks System.Account of the device (S6 point 4)"
+  },
+  {
+    "id": "list7-session-pair-swapped",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "{ pallet: \"FlopSessionKeys\", entry: \"Sessions\", keys: [owner, device] }",
+    "replace": "{ pallet: \"FlopSessionKeys\", entry: \"Sessions\", keys: [device, owner] }",
+    "test": "test/batch-requests.test.ts",
+    "why": "Sessions is keyed by (owner, device), the key the batch's after tapes asked (S7)"
+  },
+  {
+    "id": "list7-rotation-of-device",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "{ pallet: \"FlopSessionKeys\", entry: \"RotationHistory\", keys: [owner] }",
+    "replace": "{ pallet: \"FlopSessionKeys\", entry: \"RotationHistory\", keys: [device] }",
+    "test": "test/batch-requests.test.ts",
+    "why": "RotationHistory is asked with the key the batch's tapes asked it with, the owner's (S6, S7)"
+  },
+  {
+    "id": "list7-parent-batch-at-g1",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "{ kind: \"batch\", block: parent, reads: STATE_READS,",
+    "replace": "{ kind: \"batch\", block: \"G1\", reads: STATE_READS,",
+    "test": "test/batch-requests.test.ts",
+    "why": "the state one block before each transaction is read at that step's parent, not at G1 (F1, P4-9)"
+  },
+  {
+    "id": "list7-step-block-not-fetched",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "      { kind: \"block\", block: s, why:",
+    "replace": "      { kind: \"hash\", block: s, why:",
+    "test": "test/batch-requests.test.ts",
+    "why": "each step block is read whole with chain_getBlock (S6 point 5)"
+  },
+  {
+    "id": "list7-listings-at-g1",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "      block: LAST,\n      pallet: l.pallet,",
+    "replace": "      block: \"G1\",\n      pallet: l.pallet,",
+    "test": "test/batch-requests.test.ts",
+    "why": "the key listings are at R2's hash (S6 point 6, P4-4)"
+  },
+  {
+    "id": "list7-listing-order",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "  { pallet: \"MinerStaking\", entry: \"Miners\" },\n  { pallet: \"ModelRegistry\", entry: \"Models\" },",
+    "replace": "  { pallet: \"ModelRegistry\", entry: \"Models\" },\n  { pallet: \"MinerStaking\", entry: \"Miners\" },",
+    "test": "test/batch-requests.test.ts",
+    "why": "the eight listings in the order of S6 point 6"
+  },
+  {
+    "id": "list7-metadata-at-parent",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "out.push({ kind: \"metadata\", block: LAST,",
+    "replace": "out.push({ kind: \"metadata\", block: \"G1/parent\",",
+    "test": "test/batch-requests.test.ts",
+    "why": "the metadata is read at R2's hash, last (S6 point 7, P4-8)"
+  },
+  {
+    "id": "list7-version-at-parent",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "{ kind: \"version\", block: LAST,",
+    "replace": "{ kind: \"version\", block: \"G1/parent\",",
+    "test": "test/batch-requests.test.ts",
+    "why": "the runtime version is read at R2's hash (S6 point 3)"
+  },
+  {
+    "id": "list7-runtime-other-step",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "export const RUNTIME = { file: blockTape(LAST), field: \"the result of the state_getStorage call at tape[5]\", block: LAST } as const;",
+    "replace": "export const RUNTIME = { file: blockTape(\"G2\"), field: \"the result of the state_getStorage call at tape[5]\", block: \"G2\" } as const;",
+    "test": "test/batch-requests.test.ts",
+    "why": "the runtime is named by the LastRuntimeUpgrade read on R2's block tape at R2's block, the block where the keys are listed (S4)"
+  },
+  {
+    "id": "list7-listing-why-without-rule",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "const WHOLE = \"a listing is whole only when it holds fewer keys than the count asked;",
+    "replace": "const WHOLE = \"a listing is whole;",
+    "test": "test/batch-requests.test.ts",
+    "why": "each listing's why says the rule of S5"
+  },
+  {
+    "id": "core-keys-start-key",
+    "file": "test/helpers/requests/core.ts",
+    "find": "[mapPrefixHex(md, s.pallet, s.entry), count, null, hashOf(s.block)]",
+    "replace": "[mapPrefixHex(md, s.pallet, s.entry), count, \"\", hashOf(s.block)]",
+    "test": "test/batch-requests.test.ts",
+    "why": "a listing asks no start key, null (S5)"
+  },
+  {
+    "id": "core-keys-prefix-halves-swapped",
+    "file": "test/helpers/requests/core.ts",
+    "find": "twox128(utf8.encode(prefix)), ...twox128(utf8.encode(entry))",
+    "replace": "twox128(utf8.encode(entry)), ...twox128(utf8.encode(prefix))",
+    "test": "test/batch-requests.test.ts",
+    "why": "the prefix is the pallet's half then the entry's, as storageKey builds a key (S5)"
+  },
+  {
+    "id": "core-keys-plain-allowed",
+    "file": "test/helpers/requests/core.ts",
+    "find": "  if (e.key === null) throw new Error(`storage ${pallet}.${entry} is a plain value, not a map: it has no keys to list`);\n",
+    "replace": "",
+    "test": "test/batch-requests.test.ts",
+    "why": "a plain value entry is refused when the list is derived (S5)"
+  },
+  {
+    "id": "core-keys-count-over-limit",
+    "file": "test/helpers/requests/core.ts",
+    "find": "count < 1 || count > MAX_LISTED)",
+    "replace": "count < 1 || count > MAX_LISTED * 2)",
+    "test": "test/batch-requests.test.ts",
+    "why": "a count above 1000 is refused (S5)"
+  },
+  {
+    "id": "core-keys-count-zero",
+    "file": "test/helpers/requests/core.ts",
+    "find": "!Number.isInteger(count) || count < 1 ||",
+    "replace": "!Number.isInteger(count) || count < 0 ||",
+    "test": "test/batch-requests.test.ts",
+    "why": "a count of 0 is refused (S5)"
+  },
+  {
+    "id": "core-keys-count-fraction",
+    "file": "test/helpers/requests/core.ts",
+    "find": "typeof count !== \"number\" || !Number.isInteger(count) || ",
+    "replace": "typeof count !== \"number\" || ",
+    "test": "test/batch-requests.test.ts",
+    "why": "a count that is not a whole number is refused (S5)"
+  },
+  {
+    "id": "core-keys-listing-unnamed",
+    "file": "test/helpers/requests/core.ts",
+    "find": "          listing: { pallet: s.pallet, entry: s.entry, count },\n",
+    "replace": "",
+    "test": "test/batch-requests.test.ts",
+    "why": "a listing's derived call names the map it lists (S5)"
+  },
+  {
+    "id": "runtime-block-tape-method-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (e.method !== \"state_getStorage\") throw new Error(`${file} tape[${at}] is a ${JSON.stringify(e.method)} call, not state_getStorage`);\n",
+    "replace": "",
+    "test": "test/batch-requests.test.ts",
+    "why": "S4 check 1 of the batch block tape form: the call is state_getStorage"
+  },
+  {
+    "id": "runtime-block-tape-params-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": "if (!Array.isArray(params) || params.length !== 2) throw",
+    "replace": "if (!Array.isArray(params)) throw",
+    "test": "test/batch-requests.test.ts",
+    "why": "S4 check 2 of the batch block tape form: exactly two params"
+  },
+  {
+    "id": "runtime-block-tape-key-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (params[0] !== key) throw new Error(`${where}: the call reads ${String(params[0])}, not the System.LastRuntimeUpgrade key ${key}`);\n",
+    "replace": "",
+    "test": "test/batch-requests.test.ts",
+    "why": "S4 check 3 of the batch block tape form: the System.LastRuntimeUpgrade key from the reviewed metadata"
+  },
+  {
+    "id": "runtime-block-tape-hash-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (params[1] !== hash) throw new Error(`${where}: the call reads at ${String(params[1])}, not at the hash ${hash} of the plan's block ${source.block}`);\n",
+    "replace": "",
+    "test": "test/batch-requests.test.ts",
+    "why": "S4 check 4 of the batch block tape form: the hash the inputs give for the plan's block"
+  },
+  {
+    "id": "runtime-file-kind-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": "isRecord(whole) && whole.kind === \"block\" && Array.isArray(whole.tape)",
+    "replace": "isRecord(whole) && Array.isArray(whole.tape)",
+    "test": "test/batch-requests.test.ts",
+    "why": "a JSON document not of kind block is neither form (S4)"
+  },
+  {
+    "id": "runtime-tape-field-on-block-tape",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (b === null) throw new Error(`${file} is a batch block tape:",
+    "replace": "  if (false) throw new Error(`${file} is a batch block tape:",
+    "test": "test/batch-requests.test.ts",
+    "why": "a field of the observatory tape form on a batch block tape is refused (S4)"
+  },
+  {
+    "id": "runtime-block-field-on-tape",
+    "file": "test/helpers/requests-list.ts",
+    "find": "    if (m === null) throw new Error(`${file} is an observatory tape:",
+    "replace": "    if (false) throw new Error(`${file} is an observatory tape:",
+    "test": "test/batch-requests.test.ts",
+    "why": "a field of the batch block tape form on an observatory tape is refused (S4)"
+  },
+  {
+    "id": "runtime-block-tape-place-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (e === undefined) throw new Error(`${file} holds no call at tape[${at}]: its tape holds ${tape.length} calls`);\n",
+    "replace": "",
+    "test": "test/batch-requests.test.ts",
+    "why": "a place the tape array does not hold is refused in its own words (S4)"
+  },
+  {
+    "id": "runtime-block-tape-element-loose",
+    "file": "test/helpers/requests-list.ts",
+    "find": "Object.keys(e).sort().join(\",\") !== \"method,params,result\"",
+    "replace": "false",
+    "test": "test/batch-requests.test.ts",
+    "why": "an element of the tape array is exactly a method, params and result (S4)"
+  },
+  {
+    "id": "runtime-lines-not-objects-taken",
+    "file": "test/helpers/requests-list.ts",
+    "find": "    if (!objects) throw new Error(`${file} is neither an observatory tape nor a batch block tape: its lines are not JSON objects, one a line`);\n",
+    "replace": "",
+    "test": "test/batch-requests.test.ts",
+    "why": "a text that is no lines of JSON objects is neither form (S4)"
+  },
+  {
+    "id": "runtime-inputs-no-block",
+    "file": "test/helpers/requests-list.ts",
+    "find": "  if (named === undefined) throw new Error(`${where}: the inputs name no block ${source.block}`);\n",
+    "replace": "",
+    "test": "test/settle-requests.test.ts",
+    "why": "a block the list's inputs do not name is refused in its own words (S9, specNamed takes the list's own inputs)"
+  },
+  {
+    "id": "list7-parent-batch-at-step",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "{ kind: \"batch\", block: parent, reads: STATE_READS,",
+    "replace": "{ kind: \"batch\", block: s, reads: STATE_READS,",
+    "test": "test/batch-requests.test.ts",
+    "why": "a step's parent batch is asked at the parent, one block before the transaction, not at the step itself (F1, RL7-1)"
+  },
+  {
+    "id": "list7-parent-dropped",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "    out.push(\n      { kind: \"hash\", block: parent,",
+    "replace": "    if (s !== \"R2\") out.push(\n      { kind: \"hash\", block: parent,",
+    "test": "test/batch-requests.test.ts",
+    "why": "every step has its parent's hash and batch, R2's too (F1, RL7-1)"
+  },
+  {
+    "id": "list7-listed-other-hasher",
+    "file": "test/helpers/requests/list-7.ts",
+    "find": "  { pallet: \"HwCalibration\", entry: \"BenchmarkBurstCaps\" },\n",
+    "replace": "  { pallet: \"System\", entry: \"BlockHash\" },\n",
+    "test": "test/batch-requests.test.ts",
+    "why": "every listed map's hashers are Blake2_128Concat, so each listing's why is true of it (F2, RL7-2)"
+  },
+  {
+    "id": "runtime-tape-schema-line-unchecked",
+    "file": "test/helpers/requests-list.ts",
+    "find": "    if (lines[0] !== TAPE_SCHEMA_LINE) throw new Error(",
+    "replace": "    if (false) throw new Error(",
+    "test": "test/batch-requests.test.ts",
+    "why": "a file is an observatory tape only when its first line is the tape's schema line (F3, RL7-3)"
+  },
+  {
+    "id": "net-stated-time-ignored",
+    "file": "src/net.ts",
+    "find": "    const ms = this.timeLimits.get(method) ?? this.timeoutMs;",
+    "replace": "    const ms = this.timeoutMs;",
+    "test": "test/net.test.ts",
+    "why": "a method the caller states a time limit for waits that long, past the 15 s of every other call"
+  },
+  {
+    "id": "net-stated-time-for-every-call",
+    "file": "src/net.ts",
+    "find": "    const ms = this.timeLimits.get(method) ?? this.timeoutMs;",
+    "replace": "    const ms = Math.max(this.timeoutMs, ...this.timeLimits.values());",
+    "test": "test/net.test.ts",
+    "why": "every call of a method the caller names no time limit for keeps the transport's own"
+  },
+  {
+    "id": "net-stated-time-words-default",
+    "file": "src/net.ts",
+    "find": "timed out after ${ms} ms",
+    "replace": "timed out after ${this.timeoutMs} ms",
+    "test": "test/net.test.ts",
+    "why": "a call past its stated time limit says that limit, so the tape names the limit it had"
+  },
+  {
+    "id": "net-stated-time-unbounded",
+    "file": "src/net.ts",
+    "find": " || ms > MAX_STATED_TIMEOUT_MS) {",
+    "replace": ") {",
+    "test": "test/net.test.ts",
+    "why": "no caller may state a time limit above 120 s"
+  },
+  {
+    "id": "net-stated-time-zero-allowed",
+    "file": "src/net.ts",
+    "find": " || ms < 1 || ",
+    "replace": " || ms < 0 || ",
+    "test": "test/net.test.ts",
+    "why": "a stated time limit is at least 1 ms"
+  },
+  {
+    "id": "net-stated-time-fraction-allowed",
+    "file": "src/net.ts",
+    "find": "      if (!Number.isSafeInteger(ms) || ",
+    "replace": "      if (",
+    "test": "test/net.test.ts",
+    "why": "a stated time limit is a whole number of milliseconds"
+  },
+  {
+    "id": "net-stated-time-bound-wrong",
+    "file": "src/net.ts",
+    "find": "export const MAX_STATED_TIMEOUT_MS = 120_000;",
+    "replace": "export const MAX_STATED_TIMEOUT_MS = 600_000;",
+    "test": "test/net.test.ts",
+    "why": "the longest time limit a caller may state is 120 s"
+  },
+  {
+    "id": "net-root-time-dropped",
+    "file": "src/net-root.ts",
+    "find": "answerLimits, timeLimits, rpcUrl })",
+    "replace": "answerLimits, rpcUrl })",
+    "test": "test/guard.test.ts",
+    "why": "the composition root hands the transport the time limits it is given, in its one text"
+  },
+  {
+    "id": "record-no-stated-time",
+    "file": "src/record-run.ts",
+    "find": "new Map([[\"state_getMetadata\", 60_000]])",
+    "replace": "new Map<string, number>()",
+    "test": "test/record-run.test.ts",
+    "why": "a recording states 60 s for state_getMetadata"
+  },
+  {
+    "id": "record-stated-time-15s",
+    "file": "src/record-run.ts",
+    "find": "\"state_getMetadata\", 60_000]",
+    "replace": "\"state_getMetadata\", 15_000]",
+    "test": "test/record-run.test.ts",
+    "why": "a metadata answer after 15 s and before 60 s is taken in a recording"
+  },
+  {
+    "id": "record-stated-time-other-method",
+    "file": "src/record-run.ts",
+    "find": "[[\"state_getMetadata\", 60_000]]",
+    "replace": "[[\"state_getMetadata\", 60_000], [\"chain_getBlockHash\", 60_000]]",
+    "test": "test/record-run.test.ts",
+    "why": "only state_getMetadata has the longer limit: any other call past 15 s times out"
+  },
+  {
+    "id": "record-bin-no-time-limits",
+    "file": "src/record-bin.ts",
+    "find": ", RECORD_TIME_LIMITS, args.rpc);",
+    "replace": ", undefined, args.rpc);",
+    "test": "test/record-run.test.ts",
+    "why": "the recorder's transport states the recording's time limits"
+  },
+  {
+    "id": "net-rpc-address-off-list-taken",
+    "file": "src/rpc-address.ts",
+    "find": "  if (why !== null) return why;\n",
+    "replace": "",
+    "test": "test/net.test.ts",
+    "why": "an RPC address is taken only when the allow list takes it: a host off the list is refused"
+  },
+  {
+    "id": "net-rpc-address-any-scheme",
+    "file": "src/rpc-address.ts",
+    "find": "  if (u.protocol !== \"wss:\") return",
+    "replace": "  if (false) return",
+    "test": "test/net.test.ts",
+    "why": "an RPC address is wss: an https host of the list is no RPC address"
+  },
+  {
+    "id": "net-rpc-address-second-list",
+    "file": "src/rpc-address.ts",
+    "find": "  const why = offList(url);\n  if (why !== null) return why;\n  const u",
+    "replace": "  const why = url === DEVNET_RPC_URL ? null : \"not devnet\";\n  if (why !== null) return why;\n  const u",
+    "test": "test/net.test.ts",
+    "why": "an RPC address is held to the one allow list in source, not to a second list of its own"
+  },
+  {
+    "id": "record-rpc-flag-unread",
+    "file": "src/record-run.ts",
+    "find": "\"--source-sha\", \"--rpc\"], \"record\")",
+    "replace": "\"--source-sha\"], \"record\")",
+    "test": "test/record-run.test.ts",
+    "why": "the record command reads --rpc"
+  },
+  {
+    "id": "record-rpc-unchecked",
+    "file": "src/record-run.ts",
+    "find": "  if (off !== null) return `--rpc ",
+    "replace": "  if (false) return `--rpc ",
+    "test": "test/record-run.test.ts",
+    "why": "an address off the allow list or not wss is refused as wrong flags, before the transport is made"
+  },
+  {
+    "id": "record-rpc-not-wss-taken",
+    "file": "src/record-run.ts",
+    "find": "import { DEVNET_RPC_URL, MAX_STATED_ANSWER_BYTES, offRpcList } from \"./net.js\";",
+    "replace": "import { DEVNET_RPC_URL, MAX_STATED_ANSWER_BYTES, offList as offRpcList } from \"./net.js\";",
+    "test": "test/record-run.test.ts",
+    "why": "the record command's address is wss: an https host of the list is refused"
+  },
+  {
+    "id": "record-rpc-default-other",
+    "file": "src/record-run.ts",
+    "find": "got.get(\"--rpc\") ?? DEVNET_RPC_URL",
+    "replace": "got.get(\"--rpc\") ?? \"wss://rpc.devnet.flop.network/other\"",
+    "test": "test/record-run.test.ts",
+    "why": "without --rpc the record command calls DEVNET_RPC_URL, as before the flag"
+  },
+  {
+    "id": "net-root-rpc-dropped",
+    "file": "src/net-root.ts",
+    "find": "timeLimits, rpcUrl })",
+    "replace": "timeLimits })",
+    "test": "test/net.test.ts",
+    "why": "the composition root hands the transport the RPC address it is given"
+  },
+  {
+    "id": "record-bin-no-rpc",
+    "file": "src/record-bin.ts",
+    "find": ", args.rpc);",
+    "replace": ");",
+    "test": "test/record-run.test.ts",
+    "why": "the recorder's transport calls the address its flags give"
+  },
+  {
+    "id": "recording-endpoint-text-unchecked",
+    "file": "src/recording.ts",
+    "find": "  if (typeof endpoint !== \"string\") return \"it is not text\";\n",
+    "replace": "",
+    "test": "test/recording.test.ts",
+    "why": "a recording's endpoint is text"
+  },
+  {
+    "id": "recording-endpoint-prefix-unchecked",
+    "file": "src/recording.ts",
+    "find": "  if (!endpoint.startsWith(\"rpc \")) return",
+    "replace": "  if (false) return",
+    "test": "test/recording.test.ts",
+    "why": "a recording's endpoint starts with \"rpc \", as the transport's label does"
+  },
+  {
+    "id": "recording-endpoint-not-wss-taken",
+    "file": "src/recording.ts",
+    "find": "import { offRpcList } from \"./rpc-address.js\";",
+    "replace": "import { offList as offRpcList } from \"./rpc-address.js\";",
+    "test": "test/recording.test.ts",
+    "why": "a recording's endpoint names a wss address: an https host of the list is refused"
+  },
+  {
+    "id": "recording-endpoint-devnet-only",
+    "file": "src/recording.ts",
+    "find": "  return offRpcList(endpoint.slice(\"rpc \".length));",
+    "replace": "  return endpoint === \"rpc wss://rpc.devnet.flop.network\" ? null : \"not devnet\";",
+    "test": "test/recording.test.ts",
+    "why": "a recording's endpoint is any wss address the allow list takes, not devnet's text alone"
+  },
+  {
+    "id": "net-rpc-address-any-path",
+    "file": "src/rpc-address.ts",
+    "find": "  if (u.pathname !== \"/\") return",
+    "replace": "  if (false) return",
+    "test": "test/net.test.ts",
+    "why": "an rpc address has the path / alone"
+  },
+  {
+    "id": "net-rpc-address-query-taken",
+    "file": "src/rpc-address.ts",
+    "find": "  if (u.search !== \"\" || url.includes(\"?\")) return",
+    "replace": "  if (false) return",
+    "test": "test/net.test.ts",
+    "why": "an rpc address has no query"
+  },
+  {
+    "id": "net-rpc-address-empty-query-taken",
+    "file": "src/rpc-address.ts",
+    "find": "u.search !== \"\" || url.includes(\"?\")",
+    "replace": "u.search !== \"\"",
+    "test": "test/net.test.ts",
+    "why": "an rpc address has no query, not even an empty one: a ? is refused"
+  },
+  {
+    "id": "net-rpc-address-fragment-taken",
+    "file": "src/rpc-address.ts",
+    "find": "  if (u.hash !== \"\" || url.includes(\"#\")) return",
+    "replace": "  if (false) return",
+    "test": "test/net.test.ts",
+    "why": "an rpc address has no fragment"
+  },
+  {
+    "id": "net-rpc-address-empty-fragment-taken",
+    "file": "src/rpc-address.ts",
+    "find": "u.hash !== \"\" || url.includes(\"#\")",
+    "replace": "u.hash !== \"\"",
+    "test": "test/net.test.ts",
+    "why": "an rpc address has no fragment, not even an empty one: a # is refused"
+  },
+  {
+    "id": "net-transport-built-unchecked",
+    "file": "src/net.ts",
+    "find": "    allowRpc(this.rpcUrl);\n",
+    "replace": "",
+    "test": "test/net.test.ts",
+    "why": "the transport holds its address to the list when it is built, records the refusal and makes no socket"
+  },
+  {
+    "id": "net-transport-built-list-only",
+    "file": "src/net.ts",
+    "find": "  const why = offRpcList(url);\n  if (why !== null) throw",
+    "replace": "  const why = offList(url);\n  if (why !== null) throw",
+    "test": "test/net.test.ts",
+    "why": "the transport is built only with an rpc address: wss, the path / alone, no query, no fragment, not any URL of the list"
+  },
+  {
+    "id": "net-error-data-dropped",
+    "file": "src/net.ts",
+    "find": "  return o !== undefined && Object.hasOwn(o, \"data\") ? `${words} (data: ${JSON.stringify(o.data)})` : words;",
+    "replace": "  return words;",
+    "test": "test/net.test.ts",
+    "why": "a JSON-RPC error's data is kept in the failed call's words, where a node may give its reason"
+  },
+  {
+    "id": "net-error-data-dropped-tape",
+    "file": "src/net.ts",
+    "find": "  return o !== undefined && Object.hasOwn(o, \"data\") ? `${words} (data: ${JSON.stringify(o.data)})` : words;",
+    "replace": "  return words;",
+    "test": "test/record-run.test.ts",
+    "why": "the record command's tape keeps a JSON-RPC error's data"
+  },
+  {
+    "id": "net-error-data-null-dropped",
+    "file": "src/net.ts",
+    "find": "o !== undefined && Object.hasOwn(o, \"data\") ?",
+    "replace": "o !== undefined && o.data !== undefined && o.data !== null ?",
+    "test": "test/net.test.ts",
+    "why": "a data field is kept whatever its value, null too"
+  },
+  {
+    "id": "net-error-data-always",
+    "file": "src/net.ts",
+    "find": "o !== undefined && Object.hasOwn(o, \"data\") ?",
+    "replace": "o !== undefined ?",
+    "test": "test/net.test.ts",
+    "why": "an error with no data field is worded as before: its code and its message alone"
+  },
+  {
+    "id": "net-error-data-not-json",
+    "file": "src/net.ts",
+    "find": "(data: ${JSON.stringify(o.data)})",
+    "replace": "(data: ${String(o.data)})",
+    "test": "test/net.test.ts",
+    "why": "data is kept as its JSON, so an object and a string read as what the node sent"
+  },
+  {
+    "id": "net-rpc-exact-dropped",
+    "file": "src/rpc-address.ts",
+    "find": "  if (!RPC_URLS.includes(url)) return `it is not written exactly as the allow list holds it, ${RPC_URLS.map((x) => JSON.stringify(x)).join(\" or \")}: an rpc address has no other spelling`;\n",
+    "replace": "",
+    "test": "test/net.test.ts",
+    "why": "an rpc address is taken only when it is exactly a string of RPC_URLS: no other spelling of a listed host"
+  },
+  {
+    "id": "net-rpc-exact-dropped-flag",
+    "file": "src/rpc-address.ts",
+    "find": "  if (!RPC_URLS.includes(url)) return `it is not written exactly as the allow list holds it, ${RPC_URLS.map((x) => JSON.stringify(x)).join(\" or \")}: an rpc address has no other spelling`;\n",
+    "replace": "",
+    "test": "test/record-run.test.ts",
+    "why": "--rpc takes only an exact string of RPC_URLS, refused where the flags are read"
+  },
+  {
+    "id": "net-rpc-exact-dropped-recording",
+    "file": "src/rpc-address.ts",
+    "find": "  if (!RPC_URLS.includes(url)) return `it is not written exactly as the allow list holds it, ${RPC_URLS.map((x) => JSON.stringify(x)).join(\" or \")}: an rpc address has no other spelling`;\n",
+    "replace": "",
+    "test": "test/recording.test.ts",
+    "why": "a recording's endpoint is rpc and an exact string of RPC_URLS"
+  },
+  {
+    "id": "net-rpc-exact-case",
+    "file": "src/rpc-address.ts",
+    "find": "  if (!RPC_URLS.includes(url)) return",
+    "replace": "  if (!RPC_URLS.includes(url.toLowerCase())) return",
+    "test": "test/net.test.ts",
+    "why": "the comparison is of the string as written, never folded to lower case"
+  },
+  {
+    "id": "net-rpc-exact-trim",
+    "file": "src/rpc-address.ts",
+    "find": "  if (!RPC_URLS.includes(url)) return",
+    "replace": "  if (!RPC_URLS.includes(url.trim())) return",
+    "test": "test/net.test.ts",
+    "why": "the comparison is of the string as written, never trimmed of a space, a tab or a line break"
+  },
+  {
+    "id": "net-rpc-exact-href",
+    "file": "src/rpc-address.ts",
+    "find": "  if (!RPC_URLS.includes(url)) return",
+    "replace": "  if (!RPC_URLS.includes(u.href.replace(/\\/$/, \"\"))) return",
+    "test": "test/net.test.ts",
+    "why": "the comparison is of the string as written, never of the URL parser's reading of it"
+  },
+  {
+    "id": "net-rpc-urls-slash",
+    "file": "src/rpc-address.ts",
+    "find": ".map((h) => `wss://${h}`));",
+    "replace": ".flatMap((h) => [`wss://${h}`, `wss://${h}/`]));",
+    "test": "test/net.test.ts",
+    "why": "RPC_URLS holds one string for each wss host: devnet's address with its last slash written is another spelling"
+  }
+]

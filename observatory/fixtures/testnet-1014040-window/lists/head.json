@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x8dc933dc97857f7f3a02841965a58aab73f66b09ea334b7e6248293326ee83e5"
+      ],
+      "why": "Rehash the requested header."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

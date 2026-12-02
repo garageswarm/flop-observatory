@@ -1,0 +1,2 @@
+{"schema":"flop-observatory/tape@0"}
+{"answer":{"result":"0xec5ecfc3c77fbec399b6750e24a965d5240323149650e275c08966b2a5d7e6b1"},"request":{"kind":"rpc","method":"chain_getBlockHash","params":[185510]},"seq":0}

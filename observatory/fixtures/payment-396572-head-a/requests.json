@@ -1,0 +1,24 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        0
+      ],
+      "why": "the genesis hash, so the recording names the chain it was read from: testnet's is genesisHash in observatory/src/scale/shape.ts"
+    },
+    {
+      "method": "chain_getFinalizedHead",
+      "params": [],
+      "why": "the finalized head when the list was read, so the block below can be held to it"
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        396572
+      ],
+      "why": "the canonical hash at height 396572, the block that holds the settlement this recording checks"
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

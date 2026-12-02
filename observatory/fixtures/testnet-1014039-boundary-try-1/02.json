@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {
+      "method": "chain_getFinalizedHead",
+      "params": [],
+      "why": "Bound the search by the node-reported finalized head."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}
