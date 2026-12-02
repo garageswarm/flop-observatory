@@ -1,0 +1,61 @@
+# FLOP Observatory
+
+A read only checker for payments on the FLOP test network (its short name is testnet). On FLOP, a buyer pays for compute work through a channel: the buyer's deposit is held in escrow, and the miner's pay and the fees come out of it when the channel is settled. You give this checker the block where your channel was settled and the channel's ID. It reads that block from a node of the test network, saves what it read on your disk, and tells you who paid, what it cost, and what the block cannot prove.
+
+It is for a buyer or a miner on the FLOP test network who wants to check one payment from the chain's own records. It holds no key, signs nothing and spends nothing.
+
+It also holds read only views of saved data from the FLOP development network (its short name is devnet), such as the network's status and its escrow accounts. [observatory/README.md](observatory/README.md) covers those views, which are not about a payment.
+
+## Get it on disk
+
+You need Node.js 22.18 or later and npm.
+
+On this repository's page, the Code button shows the address to clone with git, and offers Download ZIP. Use either one to get the repository on disk. Then go into its `observatory` folder.
+
+Every command below runs inside that `observatory` folder.
+
+## Check your own job
+
+If you have no job of your own, do not invent a height or a channel. Run the saved example below as written.
+
+If you have a job of your own, run these four commands in order:
+
+```sh
+npm ci
+npm run build
+node dist/cli.js record-payment --height 456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --out job-456258
+node dist/cli.js check-payment --recording job-456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
+```
+
+Put in your own values:
+
+1. `--height`: the block height where your channel was settled.
+2. `--channel`: your 32 byte channel ID, `0x` and 64 lower case hex digits.
+3. `--amount`: the miner payout you expect, in FLOP. It is optional. Leave it out to check the recording without comparing.
+4. `--out`: a new folder for the recording. Give the same folder to `--recording`.
+
+This repository does not look up a height or a channel ID for you. They come from your own record of the job. The values shown are one real job on the test network: block 456258, its channel, and a miner payout of 2.975 FLOP. Its recording ships in this repository at `observatory/fixtures/payment-456258-with-channel`.
+
+`npm ci` needs the npm registry or a filled npm cache. `record-payment` makes read only calls to one node of the test network, at `wss://testnet.flop.network`, and to no other address, and saves what it read in that folder. `check-payment` reads only that folder and writes nothing.
+
+The answer names where its figures come from. Anything the recorded block does not prove stays `UNKNOWN`, with its reason. It is never shown as 0.
+
+## Try it on a saved example
+
+A payment recording ships in the repository. These three commands check it. Only `npm ci` needs the npm registry or a filled npm cache.
+
+```sh
+npm ci
+npm run build
+node dist/cli.js check-payment --recording fixtures/payment-318078 --channel 0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179 --amount 0.085
+```
+
+## Read more
+
+[observatory/README.md](observatory/README.md) explains each line of the answer, and the package's other commands.
+
+If you use a coding agent, point it at [AGENTS.md](AGENTS.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

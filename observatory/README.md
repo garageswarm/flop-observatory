@@ -1,10 +1,10 @@
 # FLOP Observatory
 
-Check a recorded testnet payment locally, or inspect recorded devnet status, escrow and event data.
+Check a payment on the FLOP test network (testnet) from a saved copy of one block, on your own machine. Or inspect saved status, escrow and event data from the FLOP development network (devnet).
 
 ## Check your own job
 
-Start in the `observatory` directory with Node.js 22.18 or later and npm. Run these four commands in order, replacing `--height`, `--channel`, `--amount`, and `--out` with your own block height, 32-byte channel ID (`0x` plus 64 lower case hex digits), expected miner payout in FLOP (optional; omit `--amount` to check the recording without comparing against a caller amount), and a new output folder. `record-payment` makes read-only RPC calls to the testnet node and writes the recorded bundle to `job-456258` (it holds no key, signs nothing, and spends nothing). `check-payment` reads that local folder and writes nothing.
+Start in the `observatory` directory with Node.js 22.18 or later and npm. Run these four commands in order, replacing `--height`, `--channel`, `--amount`, and `--out` with your own block height (the block where your channel was settled), 32-byte channel ID (`0x` plus 64 lower case hex digits), expected miner payout in FLOP (optional; omit `--amount` to check the recording without comparing against a caller amount), and a new output folder. `record-payment` makes read-only RPC calls to the testnet node at `wss://testnet.flop.network`, the only address it calls, and writes the recorded bundle to `job-456258` (it holds no key, signs nothing, and spends nothing). `check-payment` reads that local folder and writes nothing. If you have no job of your own, do not invent a height or a channel. Run the saved example below as written.
 
 ```sh
 npm ci
@@ -12,6 +12,8 @@ npm run build
 node dist/cli.js record-payment --height 456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --out job-456258
 node dist/cli.js check-payment --recording job-456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
 ```
+
+The sample values are one real job on the test network, shown so you can see their shape: block 456258, its channel ID, and 2.975 FLOP, the miner payout that job settled. `job-456258` is only a folder name, and any new folder works. The same job's recording ships in this package's fixtures folder, as `payment-456258-with-channel`. This package does not look up a height or a channel ID for you. They come from your own record of the job.
 
 `check-payment` prints JSON by default; pass `--format text` to print the line-by-line receipt explained below. In JSON, `status: "settled"` means one `ComputeChannel.Settled` event appeared in that single recorded block (it does not by itself identify the buyer or prove an escrow transfer), and `status: "not seen"` means no such event appeared in that one block. Optionally pass `--receipt <file>` with a `justweight-receipt/1` JSON file to append `Receipt schema`, `Receipt claim`, and `Receipt note` lines comparing claims backed by recorded calls (`seq`) while leaving unrecorded claims as `receipt's word only`, null fields as `UNKNOWN`, `complete` as `false`, and every chain fact unchanged.
 

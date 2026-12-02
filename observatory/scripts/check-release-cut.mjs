@@ -53,6 +53,17 @@ const ALLOWED_FIXTURE_SYMLINKS = new Map([
   ["fixtures/census-symlink-page/event-pages/01.json", { target: "../link-target/extra-page-0.json", kind: "file" }],
 ]);
 
+const REQUIRED_CANDIDATE_ROOT_FILES = [
+  "LICENSE",
+  "README.md",
+  "AGENTS.md",
+];
+
+const ALLOWED_CANDIDATE_ROOT_ENTRIES = new Set([
+  ...REQUIRED_CANDIDATE_ROOT_FILES,
+  "observatory",
+]);
+
 const FORBIDDEN_CANDIDATE_NAMES = new Set([".git", "node_modules", "dist", "__pycache__"]);
 
 // All 30 distinct SHA256 digests covering the 2 removed batch-record files and 30 removed recording files.
@@ -131,11 +142,15 @@ export function checkReleaseCut(targetDir, options = {}) {
   if (isCandidate) {
     const topNames = readdirSync(root).sort();
     for (const n of topNames) {
-      if (n !== "LICENSE" && n !== "observatory" && !FORBIDDEN_CANDIDATE_NAMES.has(n) && !n.startsWith(".")) {
+      if (!ALLOWED_CANDIDATE_ROOT_ENTRIES.has(n) && !FORBIDDEN_CANDIDATE_NAMES.has(n) && !n.startsWith(".")) {
         failures.push(`unexpected root entry: ${n}`);
       }
     }
-    if (!isRegularFile(join(root, "LICENSE"))) failures.push("missing regular LICENSE file at candidate root");
+    for (const reqFile of REQUIRED_CANDIDATE_ROOT_FILES) {
+      if (!isRegularFile(join(root, reqFile))) {
+        failures.push(`missing regular root file: ${reqFile}`);
+      }
+    }
     if (!existsSync(obsDir) || !lstatSync(obsDir).isDirectory()) failures.push("missing observatory directory at candidate root");
   }
 

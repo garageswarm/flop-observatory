@@ -71,4 +71,50 @@ describe("standalone observatory release cut", () => {
     expect(pkgRes.failures).toContain("symbolic link refused: fixtures/pointer");
     expect(pkgRes.failures).toContain("dot entry refused: .gitattributes");
   });
+
+  it("requires LICENSE, README.md and AGENTS.md as plain root files in candidate mode and refuses any other root entry", () => {
+    const root = makeScratch();
+    mkdirSync(join(root, "observatory"), { recursive: true });
+    const reqFiles = ["LICENSE", "README.md", "AGENTS.md"];
+    for (const f of reqFiles) writeFileSync(join(root, f), `${f}\n`);
+
+    const baseRes = checkReleaseCut(root, { mode: "candidate" });
+    expect(baseRes.failures.filter((x) => x.startsWith("missing regular root file:") || x.startsWith("unexpected root entry:"))).toEqual([]);
+
+    for (const f of reqFiles) {
+      rmSync(join(root, f));
+      const missRes = checkReleaseCut(root, { mode: "candidate" });
+      expect(missRes.ok).toBe(false);
+      expect(missRes.failures).toContain(`missing regular root file: ${f}`);
+      writeFileSync(join(root, f), `${f}\n`);
+    }
+
+    writeFileSync(join(root, "EXTRA.md"), "extra\n");
+    mkdirSync(join(root, "public-root"));
+    const extraRes = checkReleaseCut(root, { mode: "candidate" });
+    expect(extraRes.ok).toBe(false);
+    expect(extraRes.failures).toContain("unexpected root entry: EXTRA.md");
+    expect(extraRes.failures).toContain("unexpected root entry: public-root");
+  });
+
+  it("refuses a root file when it is a symbolic link or directory instead of a plain file", () => {
+    const root = makeScratch();
+    mkdirSync(join(root, "observatory"), { recursive: true });
+    writeFileSync(join(root, "LICENSE"), "MIT\n");
+    writeFileSync(join(root, "README.md"), "# Readme\n");
+    const secretTarget = "0x" + "ef".repeat(32);
+    symlinkSync(secretTarget, join(root, "AGENTS.md"));
+
+    const symRes = checkReleaseCut(root, { mode: "candidate" });
+    expect(symRes.ok).toBe(false);
+    expect(symRes.failures).toContain("symbolic link refused: AGENTS.md");
+    expect(symRes.failures).toContain("missing regular root file: AGENTS.md");
+    expect(symRes.failures.join("\n")).not.toContain(secretTarget);
+
+    rmSync(join(root, "AGENTS.md"));
+    mkdirSync(join(root, "AGENTS.md"));
+    const dirRes = checkReleaseCut(root, { mode: "candidate" });
+    expect(dirRes.ok).toBe(false);
+    expect(dirRes.failures).toContain("missing regular root file: AGENTS.md");
+  });
 });
