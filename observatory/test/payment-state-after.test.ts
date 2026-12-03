@@ -636,7 +636,7 @@ describe("payment state after settlement: block-hash channel record", () => {
       "0.085",
     );
     expect(Object.hasOwn(p318, "channelAfter")).toBe(false);
-    expect(renderPayment(p318).split("\n")).toHaveLength(23);
+    expect(renderPayment(p318).split("\n")).toHaveLength(25);
 
     for (const [fixture, suffix, channel] of [
       ["payment-396572-with-channel", "396572", CH396572],
@@ -648,7 +648,7 @@ describe("payment state after settlement: block-hash channel record", () => {
       rmSync(join(unjoined, `runs/channel-${suffix}`), { recursive: true, force: true });
       const uRes = checkPayment(unjoined, channel, "2.975");
       expect(Object.hasOwn(uRes, "channelAfter")).toBe(false);
-      expect(renderPayment(uRes).split("\n")).toHaveLength(23);
+      expect(renderPayment(uRes).split("\n")).toHaveLength(25);
     }
 
     for (const sKind of ["complete", "child", "null-header"] as const) {

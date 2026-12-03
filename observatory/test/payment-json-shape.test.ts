@@ -341,9 +341,15 @@ function validateConditionalPresence(pageText: string, refRuns: readonly Observe
     "channelAfter.stillReservedReason",
     "channelAfter.summary",
     "channelAfter.evidence",
+    "transcriptCommitment",
+    "transcriptCommitment.present",
+    "transcriptCommitment.commitment",
+    "transcriptCommitment.retention",
+    "transcriptCommitment.evidence",
     "fieldEvidence.grossSettlementRaw",
     "fieldEvidence.issuances",
     "fieldEvidence.channelAfter",
+    "fieldEvidence.transcriptCommitment",
     "fees[].payerRole",
     "fees[].payerRoleEvidence",
   ];
@@ -467,6 +473,12 @@ function sourceEnums(): Map<string, Set<string>> {
   const receiptStatusLine = /export type ReceiptClaimStatus = ([^;]+);/.exec(receiptSrc)![1]!;
   const receiptStatuses = new Set([...receiptStatusLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
 
+  const retentionLine = /export type TranscriptRetention = ([^;]+);/.exec(checkerSrc)![1]!;
+  const retentionClasses = new Set([...retentionLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
+
+  const deliveryLine = /export type DeliveryLinkStatus = ([^;]+);/.exec(checkerSrc)![1]!;
+  const deliveryStatuses = new Set([...deliveryLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
+
   const channelStates = new Set(shape.compute_channel.channel_states.map((s) => s.name));
   return new Map([
     ["status", new Set(["settled", "not seen"])],
@@ -475,6 +487,8 @@ function sourceEnums(): Map<string, Set<string>> {
     ["issuances[].beneficiaryRole", partyRoles],
     ["issuances[].pallets", pallets],
     ["channelAfter.state", channelStates],
+    ["transcriptCommitment.retention", retentionClasses],
+    ["delivery.status", deliveryStatuses],
     ["receipt.claims[].status", receiptStatuses],
   ]);
 }
@@ -518,6 +532,14 @@ function validateEnums(pageText: string, runs: readonly ObservedRun[]): void {
     const chAfter = out.channelAfter as Record<string, unknown> | undefined;
     if (chAfter && typeof chAfter.state === "string" && !documented.get("channelAfter.state")?.has(chAfter.state)) {
       throw new Error(`channelAfter.state ${chAfter.state} missing from enum table`);
+    }
+    const tr = out.transcriptCommitment as Record<string, unknown> | undefined;
+    if (tr && typeof tr.retention === "string" && !documented.get("transcriptCommitment.retention")?.has(tr.retention)) {
+      throw new Error(`transcriptCommitment.retention ${tr.retention} missing from enum table`);
+    }
+    const del = out.delivery as Record<string, unknown> | undefined;
+    if (del && !documented.get("delivery.status")?.has(String(del.status))) {
+      throw new Error(`delivery.status ${String(del.status)} missing from enum table`);
     }
     const rcpt = out.receipt as { claims?: { status: string }[] } | undefined;
     if (rcpt?.claims) {

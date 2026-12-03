@@ -6,7 +6,7 @@ Read this before you change anything in this repository.
 
 1. FLOP Observatory is a TypeScript package. All of it is in `observatory/`. It holds no key, signs nothing and spends nothing.
 2. `record-payment` reads one block from a node of the FLOP test network (testnet) and writes what it read to one local folder, and nothing else. `check-payment` checks a channel's payment from that folder, offline, and writes nothing.
-3. Other commands check saved status, escrow, census and drift data from the FLOP development network (devnet).
+3. Other commands read saved views of the FLOP development network (devnet), such as its status and its escrow accounts. They are not about a payment.
 
 ## Where the truth lives
 

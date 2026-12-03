@@ -311,6 +311,7 @@ function renderedLabelsFor(text: string): string[] {
     "Miner payout (raw)",
     "Refund (raw)",
     "Measured compute (GN)",
+    "Cooperative settlement",
     "Gross settlement (raw)",
     "Scoring evidence",
     "Voucher evidence",
@@ -323,9 +324,11 @@ function renderedLabelsFor(text: string): string[] {
     "Transaction fee payer",
     "Transaction fee payer role",
     "Channel after block:",
+    "Transcript commitment",
     "Expected miner payout (raw)",
     "Verified miner transfer matches caller amount",
     "Ancestry to reported finalized head",
+    "Output delivery",
   ];
   for (const line of text.split("\n")) {
     const matched = knownPrefixes

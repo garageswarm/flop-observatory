@@ -336,10 +336,10 @@ describe("check-payment external session receipt checking", () => {
     expect(claimOf(withReceipt, "flopSettlement.escrow")?.status).toBe("match");
     expect(claimOf(withReceipt, "flopSettlement.agent")?.status).toBe("match");
     expect(claimOf(withReceipt, "flopSettlement.miner")?.status).toBe("match");
+    expect(claimOf(withReceipt, "flopSettlement.modelHash")?.status).toBe("mismatch");
+    expect(claimOf(withReceipt, "flopSettlement.cooperative")?.status).toBe("match");
 
     for (const uncheckedField of [
-      "flopSettlement.modelHash",
-      "flopSettlement.cooperative",
       "flopSettlement.settleTx",
       "cost.chargedFlop",
       "cost.escrowFlop",

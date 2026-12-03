@@ -747,7 +747,7 @@ describe("payment-check parties of a real job", () => {
       expect(Object.hasOwn(p318.json, "grossSettlementRaw")).toBe(false);
       expect(Object.hasOwn(p318.json, "issuances")).toBe(false);
       expect(Object.hasOwn(p318.json.fees.find((f) => f.kind === "transaction")!, "payerRole")).toBe(false);
-      expect(p318.text.split("\n")).toHaveLength(23);
+      expect(p318.text.split("\n")).toHaveLength(25);
 
       for (const [fixture, suffix, channel] of [
         ["payment-396572-with-channel", "396572", CH396572],
@@ -760,7 +760,7 @@ describe("payment-check parties of a real job", () => {
         expect(r.miner).toBeNull();
         expect(Object.hasOwn(r, "grossSettlementRaw")).toBe(false);
         expect(Object.hasOwn(r, "issuances")).toBe(false);
-        expect(renderPayment(r).split("\n")).toHaveLength(23);
+        expect(renderPayment(r).split("\n")).toHaveLength(25);
 
         const joined = checkPayment(join(FIXTURES_DIR, fixture), channel, "2.975");
         expect(joined.status).toBe("settled");

@@ -13,7 +13,7 @@ export interface ReceiptClaim {
   field: string;
   status: ReceiptClaimStatus;
   receiptValue: string | boolean | null;
-  chainValue: string | null;
+  chainValue: string | boolean | null;
   evidence: string;
 }
 
@@ -44,6 +44,10 @@ export interface ChainFactsForReceipt {
   burnedRaw: string | null;
   measuredCompute: string | null;
   measuredComputeEvidence: string;
+  cooperative: boolean | null;
+  cooperativeEvidence: string;
+  modelHash: string | null;
+  modelHashEvidence: string;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -88,8 +92,8 @@ function parseOptionalText(value: unknown, name: string): string | null {
 
 function compareClaim(
   field: string,
-  receiptValue: string | null,
-  chainValue: string | null,
+  receiptValue: string | boolean | null,
+  chainValue: string | boolean | null,
   chainEvidence: string,
   nullReason: string,
 ): ReceiptClaim {
@@ -284,8 +288,26 @@ export function checkPaymentReceipt(receiptPath: string, chain: ChainFactsForRec
       chain.measuredComputeEvidence,
       "receipt left flopSettlement.aggregateGn absent or null",
     ),
-    uncheckedClaim("flopSettlement.modelHash", modelHash, "modelHash is not checked by this reader"),
-    uncheckedClaim("flopSettlement.cooperative", cooperative, "cooperative is not checked by this reader"),
+    modelHash === null || HASH32.test(modelHash)
+      ? compareClaim(
+          "flopSettlement.modelHash",
+          modelHash,
+          chain.modelHash,
+          chain.modelHashEvidence,
+          "receipt left flopSettlement.modelHash null",
+        )
+      : uncheckedClaim(
+          "flopSettlement.modelHash",
+          modelHash,
+          "flopSettlement.modelHash is not a 32-byte lowercase hex hash",
+        ),
+    compareClaim(
+      "flopSettlement.cooperative",
+      cooperative,
+      chain.cooperative,
+      chain.cooperativeEvidence,
+      "receipt left flopSettlement.cooperative null",
+    ),
     uncheckedClaim("flopSettlement.settleTx", settleTx, "settleTx is not checked by this reader"),
     uncheckedClaim(
       "flopSettlement.complete",

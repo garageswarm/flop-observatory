@@ -29,11 +29,45 @@ export interface PaymentChannelAfter {
   summary: string;
   evidence: string;
 }
+export type TranscriptRetention = "Ephemeral" | "Leased";
+export interface PaymentTranscriptCommitment {
+  present: boolean | null;
+  commitment: string | null;
+  retention: TranscriptRetention | null;
+  evidence: string;
+}
+export type DeliveryLinkStatus = "unlinked";
+export interface PaymentDeliveryLink {
+  status: DeliveryLinkStatus;
+  reason: string;
+  leastEvidence: string;
+}
 function channelStateVariant(value: unknown): ChannelStateVariant | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const v = (value as Record<string, unknown>).variant;
   if (v === "Open" || v === "Settling" || v === "Closed" || v === "PendingAck") return v;
   return null;
+}
+function parseTranscriptRef(
+  value: unknown,
+):
+  | { ok: true; present: false; commitment: null; retention: null }
+  | { ok: true; present: true; commitment: string; retention: TranscriptRetention }
+  | { ok: false } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return { ok: false };
+  const outer = value as Record<string, unknown>;
+  if (outer.variant === "None" && outer.fields === null) {
+    return { ok: true, present: false, commitment: null, retention: null };
+  }
+  if (outer.variant !== "Some" || typeof outer.fields !== "object" || outer.fields === null || Array.isArray(outer.fields)) {
+    return { ok: false };
+  }
+  const data = outer.fields as Record<string, unknown>;
+  if (typeof data.commitment !== "string" || !hashPattern.test(data.commitment)) return { ok: false };
+  if (typeof data.retention !== "object" || data.retention === null || Array.isArray(data.retention)) return { ok: false };
+  const ret = data.retention as Record<string, unknown>;
+  if ((ret.variant !== "Ephemeral" && ret.variant !== "Leased") || ret.fields !== null) return { ok: false };
+  return { ok: true, present: true, commitment: data.commitment, retention: ret.variant };
 }
 export interface PaymentIssuance {
   asset: string;
@@ -422,7 +456,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
   if (channelMatches.length > 1) throw Error("ambiguous recorded answer for state_getStorage");
   const hasChannelRead = channelMatches.length === 1;
   const parentAttemptName = hasChannelRead ? channelMatches[0]!.call.attemptName : null;
-  let parentRecord: { agent: string; miner: string; escrow: string; seq: number } | null = null;
+  let parentRecord: { agent: string; miner: string; escrow: string; seq: number; modelHash: string | null } | null = null;
   let channelCallSeq: number | null = null;
   if (hasChannelRead) {
     const m = channelMatches[0]!;
@@ -441,9 +475,18 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
       ) {
         throw Error("invalid ComputeChannel.Channels record");
       }
-      parentRecord = { agent: rec.agent, miner: rec.miner, escrow: rec.escrow, seq: m.call.seq };
+      const modelHash = typeof rec.model_hash === "string" && hashPattern.test(rec.model_hash) ? rec.model_hash : null;
+      parentRecord = { agent: rec.agent, miner: rec.miner, escrow: rec.escrow, seq: m.call.seq, modelHash };
     }
   }
+  const parentModelHash = parentRecord?.modelHash ?? null;
+  const parentModelHashEvidence = !hasChannelRead
+    ? "No parent ComputeChannel.Channels read in this recording."
+    : parentRecord === null
+      ? "ComputeChannel.Channels seq " + channelCallSeq + " at " + parent + " returned null"
+      : parentRecord.modelHash !== null
+        ? "ComputeChannel.Channels seq " + parentRecord.seq + " at " + parent + ", model_hash"
+        : "Missing or invalid ComputeChannel.Channels.model_hash at " + parent + ".";
   const openedEvents = events.filter(
     (e) => e.pallet === "ComputeChannel" && e.event === "ChannelOpened" && applied(e.phase) && record(e.fields).channel_id === channel,
   );
@@ -500,6 +543,15 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
   const minerPaidRaw=transfer&&!shared?reportedMinerRaw:null;
   const refundRaw=returned&&!shared?refund.value:null;
   const compute=field("Settled","aggregate_gn");
+  const cooperative =
+    settled && typeof record(settled.fields).cooperative === "boolean"
+      ? (record(settled.fields).cooperative as boolean)
+      : null;
+  const cooperativeEvidence = !settled
+    ? "Missing ComputeChannel.Settled.cooperative for this channel in the recorded block."
+    : cooperative !== null
+      ? "System.Events seq " + vector.seq + ", event " + settled.index + ", ComputeChannel.Settled.cooperative; not a delivery judgment"
+      : "Missing or invalid ComputeChannel.Settled.cooperative at event " + settled.index + ".";
   const activation="No recorded scoring or voucher activation block establishes applicability.";
   if (hasChannelRead) {
     for (const f of fees) {
@@ -560,6 +612,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     }
   }
   let channelAfter: PaymentChannelAfter | undefined;
+  let transcriptCommitment: PaymentTranscriptCommitment | undefined;
   if (hasChannelRead) {
     const afterMatches = channelMatchesAt(hash);
     const sameRunMatches = afterMatches.filter((m) => m.call.attemptName === parentAttemptName);
@@ -573,20 +626,30 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
       summary: "UNKNOWN",
       evidence,
     });
+    const unknownTranscript = (evidence: string): PaymentTranscriptCommitment => ({
+      present: null,
+      commitment: null,
+      retention: null,
+      evidence,
+    });
     if (sameRunMatches.length === 0) {
       channelAfter = unknownAfter(
         otherRunMatches.length > 0
           ? "ComputeChannel.Channels read at " + hash + " is not in the parent channel run " + parentAttemptName + "."
           : "Missing ComputeChannel.Channels read at block hash " + hash + ".",
       );
+      transcriptCommitment = unknownTranscript(channelAfter.evidence);
     } else if (sameRunMatches.length > 1) {
       channelAfter = unknownAfter("Ambiguous recorded answer for ComputeChannel.Channels at " + hash + ".");
+      transcriptCommitment = unknownTranscript(channelAfter.evidence);
     } else {
       const m = sameRunMatches[0]!;
       if (m.badResult) {
         channelAfter = unknownAfter("Invalid recorded bytes for ComputeChannel.Channels at " + hash + ".");
+        transcriptCommitment = unknownTranscript(channelAfter.evidence);
       } else if (!m.decoded.decoded) {
         channelAfter = unknownAfter("ComputeChannel.Channels at " + hash + " refused: " + m.decoded.refused);
+        transcriptCommitment = unknownTranscript(channelAfter.evidence);
       } else if (!m.decoded.stored) {
         const absentEv = "ComputeChannel.Channels seq " + m.call.seq + " at " + hash + " returned null";
         channelAfter = {
@@ -598,6 +661,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
           summary: "UNKNOWN (record absent at block hash)",
           evidence: absentEv,
         };
+        transcriptCommitment = unknownTranscript(absentEv);
       } else if (typeof m.decoded.value === "object" && m.decoded.value !== null && !Array.isArray(m.decoded.value)) {
         const rec = record(m.decoded.value);
         const stateName = channelStateVariant(rec.state);
@@ -619,14 +683,40 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
               ")",
             evidence: "ComputeChannel.Channels seq " + m.call.seq + " at " + hash + ", state and escrow",
           };
+          const parsedRef = parseTranscriptRef(rec.transcript_ref);
+          transcriptCommitment = parsedRef.ok
+            ? {
+                present: parsedRef.present,
+                commitment: parsedRef.commitment,
+                retention: parsedRef.retention,
+                evidence: parsedRef.present
+                  ? "ComputeChannel.Channels seq " + m.call.seq + " at " + hash + ", transcript_ref"
+                  : "ComputeChannel.Channels seq " + m.call.seq + " at " + hash + ", transcript_ref is None",
+              }
+            : unknownTranscript("Missing or invalid ComputeChannel.Channels.transcript_ref at " + hash + ".");
         } else {
           channelAfter = unknownAfter("Invalid ComputeChannel.Channels record at " + hash + ".");
+          transcriptCommitment = unknownTranscript(channelAfter.evidence);
         }
       } else {
         channelAfter = unknownAfter("Invalid ComputeChannel.Channels record at " + hash + ".");
+        transcriptCommitment = unknownTranscript(channelAfter.evidence);
       }
     }
   }
+  const delivery: PaymentDeliveryLink = {
+    status: "unlinked",
+    reason:
+      transcriptCommitment?.present === true
+        ? "The chain wrote a transcript commitment (" +
+          transcriptCommitment.retention +
+          "), and this is still not delivery: no committed rule defines what bytes the commitment hashes or proves what output the buyer received."
+        : transcriptCommitment?.present === false
+          ? "No transcript commitment is present in ComputeChannel.Channels after the block (transcript_ref is None), and chain settlement events do not prove what output the buyer received."
+          : "No after-block transcript commitment is recorded or readable, and chain settlement events do not prove what output the buyer received.",
+    leastEvidence:
+      "The network's published preimage rule for ComputeChannel.Channels.transcript_ref.commitment so a buyer can recompute the commitment from their own transcript and output.",
+  };
   const fieldEvidence: {
     runtime: string;
     buyer: string;
@@ -635,12 +725,14 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     reportedRefundRaw: string;
     refundRaw: string;
     measuredCompute: string;
+    cooperative: string;
     minerPaidRaw: string;
     scoring: string;
     voucher: string;
     grossSettlementRaw?: string;
     issuances?: string;
     channelAfter?: string;
+    transcriptCommitment?: string;
     expectedMinerRaw?: string;
   } = {
     runtime:"System.LastRuntimeUpgrade seq "+markerSeq+", spec_name and spec_version at "+hash+"; "+metadataSource,
@@ -648,9 +740,9 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     reportedRefundRaw:refund.evidence,
     refundRaw:returned&&!shared ? refund.evidence+"; Balances.Transfer event "+returned.index
       : [refund.evidence, buyer.value===null ? buyer.evidence : "No unique verified escrow transfer to the buyer."].join(" "),
-    measuredCompute:compute.evidence, minerPaidRaw:transfer&&!shared?"Balances.Transfer event "+transfer.index+" from runtime escrow to the recorded miner.":miner.value===null ? miner.evidence : "Missing unique escrow transfer to the recorded miner.",
+    measuredCompute:compute.evidence, cooperative:cooperativeEvidence, minerPaidRaw:transfer&&!shared?"Balances.Transfer event "+transfer.index+" from runtime escrow to the recorded miner.":miner.value===null ? miner.evidence : "Missing unique escrow transfer to the recorded miner.",
     scoring:activation, voucher:activation,
-    ...(hasChannelRead ? { grossSettlementRaw: grossEvidence, issuances: issuancesEvidence, channelAfter: channelAfter!.evidence } : {}),
+    ...(hasChannelRead ? { grossSettlementRaw: grossEvidence, issuances: issuancesEvidence, channelAfter: channelAfter!.evidence, transcriptCommitment: transcriptCommitment!.evidence } : {}),
     ...(expected === null ? {expectedMinerRaw:NO_AMOUNT} : {})
   };
   const receipt =
@@ -674,11 +766,15 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
           burnedRaw: settledBurnedRaw,
           measuredCompute: compute.value,
           measuredComputeEvidence: compute.evidence,
+          cooperative,
+          cooperativeEvidence,
+          modelHash: parentModelHash,
+          modelHashEvidence: parentModelHashEvidence,
         })
       : undefined;
   return {runtime:{specName,specVersion},buyer:buyer.value,miner:miner.value,escrowRaw:escrow.value,refundRaw,reportedRefundRaw:refund.value,reportedMinerRaw,escrowAccount,metadataSource,reportedFinalizedHead:head??null,
-    measuredCompute:compute.value,scoring:null,voucher:null,
-    ...(hasChannelRead ? { grossSettlementRaw, issuances, channelAfter } : {}),
+    measuredCompute:compute.value,cooperative,delivery,scoring:null,voucher:null,
+    ...(hasChannelRead ? { grossSettlementRaw, issuances, channelAfter, transcriptCommitment } : {}),
     ...(receipt !== undefined ? { receipt } : {}),
     fieldEvidence,channel,hash,height:number,sourceSeq:vector.seq,expectedMinerRaw:expected === null ? null : String(expected),
     status:settled ? "settled" : "not seen",minerPaidRaw,matchesExpected:minerPaidRaw === null || expected === null ? null : BigInt(minerPaidRaw) === expected,
@@ -708,6 +804,7 @@ export function renderPayment(p:ReturnType<typeof checkPayment>):string {
   detail("Miner payout (raw)",p.minerPaidRaw,p.fieldEvidence.minerPaidRaw);
   detail("Refund (raw)",p.refundRaw,p.fieldEvidence.refundRaw);
   detail("Measured compute (GN)",p.measuredCompute,p.fieldEvidence.measuredCompute);
+  detail("Cooperative settlement",p.cooperative,p.fieldEvidence.cooperative);
   if (Object.hasOwn(p, "grossSettlementRaw")) {
     detail("Gross settlement (raw)", p.grossSettlementRaw, p.fieldEvidence.grossSettlementRaw ?? "missing evidence");
   }
@@ -759,9 +856,21 @@ export function renderPayment(p:ReturnType<typeof checkPayment>):string {
           : "UNKNOWN (" + p.channelAfter.evidence + ")";
     rows.push("Channel after block: " + afterText);
   }
+  if (Object.hasOwn(p, "transcriptCommitment") && p.transcriptCommitment !== undefined) {
+    const tr = p.transcriptCommitment;
+    const trText =
+      tr.present === true
+        ? "present " + tr.commitment + " retention " + tr.retention + " (" + tr.evidence + ")"
+        : tr.present === false
+          ? "absent (" + tr.evidence + ")"
+          : "UNKNOWN (" + tr.evidence + ")";
+    rows.push("Transcript commitment " + trText);
+  }
   rows.push("Expected miner payout (raw) "+(p.expectedMinerRaw==null ? "UNKNOWN (no --amount given)" : p.expectedMinerRaw+" (caller input)"),
     "Verified miner transfer matches caller amount "+(p.expectedMinerRaw==null ? "UNKNOWN (no --amount given)" : p.matchesExpected??"UNKNOWN (missing verified miner transfer)"),
-    "Ancestry to reported finalized head "+(p.atOrUnderFinalizedHead??"UNKNOWN")+(p.ancestryDetail ? " ("+p.ancestryDetail+")" : p.atOrUnderFinalizedHead==null ? " (missing recorded ancestry)" : ""),p.evidence);
+    "Ancestry to reported finalized head "+(p.atOrUnderFinalizedHead??"UNKNOWN")+(p.ancestryDetail ? " ("+p.ancestryDetail+")" : p.atOrUnderFinalizedHead==null ? " (missing recorded ancestry)" : ""),
+    "Output delivery "+p.delivery.status+" ("+p.delivery.reason+" Least evidence: "+p.delivery.leastEvidence+")",
+    p.evidence);
   if (Object.hasOwn(p, "receipt") && p.receipt !== undefined) {
     rows.push(
       "Receipt schema " +

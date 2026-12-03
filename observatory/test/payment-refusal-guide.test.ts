@@ -915,6 +915,7 @@ function extractSourceCatalog(): {
     "Miner payout (raw)",
     "Refund (raw)",
     "Measured compute (GN)",
+    "Cooperative settlement",
     "Gross settlement (raw)",
     "Scoring evidence",
     "Voucher evidence",
@@ -924,9 +925,11 @@ function extractSourceCatalog(): {
     "Transaction fee payer role ",
     "Fees UNKNOWN (no attributable fee recorded)",
     "Channel after block: ",
+    "Transcript commitment ",
     "Expected miner payout (raw) ",
     "Verified miner transfer matches caller amount ",
     "Ancestry to reported finalized head ",
+    "Output delivery ",
     "Receipt claim ",
   ]) {
     if (!renderBody.includes(marker)) throw new Error(`renderPayment missing expected marker: ${marker}`);
@@ -942,6 +945,7 @@ function extractSourceCatalog(): {
     "Miner payout (raw) UNKNOWN (<slot>)",
     "Refund (raw) UNKNOWN (<slot>)",
     "Measured compute (GN) UNKNOWN (<slot>)",
+    "Cooperative settlement UNKNOWN (<slot>)",
     "Gross settlement (raw) UNKNOWN (<slot>)",
     "Scoring evidence UNKNOWN (No recorded scoring or voucher activation block establishes applicability.)",
     "Voucher evidence UNKNOWN (No recorded scoring or voucher activation block establishes applicability.)",
@@ -953,10 +957,12 @@ function extractSourceCatalog(): {
     "Channel after block: record present; state <slot>; opening deposit <slot> raw; remaining reserved UNKNOWN (the record's escrow field is the opening deposit and does not fall on settle) (<slot>)",
     "Channel after block: UNKNOWN (record absent at block hash; <slot>)",
     "Channel after block: UNKNOWN (<slot>)",
+    "Transcript commitment UNKNOWN (<slot>)",
     "Expected miner payout (raw) UNKNOWN (no --amount given)",
     "Verified miner transfer matches caller amount UNKNOWN (no --amount given)",
     "Verified miner transfer matches caller amount UNKNOWN (missing verified miner transfer)",
     "Ancestry to reported finalized head UNKNOWN (<slot>)",
+    "Output delivery unlinked (<slot> Least evidence: <slot>)",
     "Receipt claim <slot> UNKNOWN [<slot>] (<slot>)",
   ];
 

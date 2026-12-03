@@ -65,6 +65,7 @@ const UNKNOWN_VALUES = [
   "minerPaidRaw",
   "refundRaw",
   "measuredCompute",
+  "cooperative",
   "grossSettlementRaw",
   "scoring",
   "voucher",
@@ -171,6 +172,12 @@ it("an undefined value prints the same UNKNOWN line, with its reason, as a null 
   expect(cUndef).toBe(cNull);
   expect(cUndef).not.toContain("undefined");
   expect(line(cNull, "Channel after block: ")).toMatch(/^Channel after block: UNKNOWN \(/);
+
+  const trWith = (val: unknown) => ({ ...p.transcriptCommitment!, present: val as never });
+  const trNull = renderPayment({ ...p, transcriptCommitment: trWith(null) }), trUndef = renderPayment({ ...p, transcriptCommitment: trWith(undefined) });
+  expect(trUndef).toBe(trNull);
+  expect(trUndef).not.toContain("undefined");
+  expect(line(trNull, "Transcript commitment ")).toMatch(/^Transcript commitment UNKNOWN \(/);
 
   const claimIdx = p.receipt!.claims.findIndex((c) => c.receiptValue !== null);
   expect(claimIdx).toBeGreaterThan(-1);

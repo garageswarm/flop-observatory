@@ -2,9 +2,19 @@
 
 Check a payment on the FLOP test network (testnet) from a saved copy of one block, on your own machine. Or inspect saved status, escrow and event data from the FLOP development network (devnet).
 
+If you have no job of your own, do not invent a height or a channel. Run this saved example as written, in the `observatory` directory, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache.
+
+```sh
+npm ci
+npm run build
+node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
+```
+
+[Try a payment check](#try-a-payment-check) runs a second saved example, block 318078, whose answer shows what an unknown looks like: `null` in its JSON, and `UNKNOWN` with its reason when you add `--format text`.
+
 ## Check your own job
 
-Start in the `observatory` directory with Node.js 22.18 or later and npm. Run these four commands in order, replacing `--height`, `--channel`, `--amount`, and `--out` with your own block height (the block where your channel was settled), 32-byte channel ID (`0x` plus 64 lower case hex digits), expected miner payout in FLOP (optional; omit `--amount` to check the recording without comparing against a caller amount), and a new output folder. `record-payment` makes read-only RPC calls to the testnet node at `wss://testnet.flop.network`, the only address it calls, and writes the recorded bundle to `job-456258` (it holds no key, signs nothing, and spends nothing). `check-payment` reads that local folder and writes nothing. If you have no job of your own, do not invent a height or a channel. Run the saved example below as written.
+Start in the `observatory` directory with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. Run these four commands in order, replacing `--height`, `--channel`, `--amount`, and `--out` with your own block height (the block where your channel was settled), 32-byte channel ID (`0x` plus 64 lower case hex digits), expected miner payout in FLOP, the network's token (optional; omit `--amount` to check the recording without comparing against a caller amount), and a new output folder. `record-payment` makes read-only RPC calls to the testnet node at `wss://testnet.flop.network`, the only address it calls, and writes the recorded bundle to `job-456258` (it holds no key, signs nothing, and spends nothing). `check-payment` reads that local folder and writes nothing.
 
 ```sh
 npm ci
@@ -15,15 +25,18 @@ node dist/cli.js check-payment --recording job-456258 --channel 0xb9cf90c5cbe33c
 
 The sample values are one real job on the test network, shown so you can see their shape: block 456258, its channel ID, and 2.975 FLOP, the miner payout that job settled. `job-456258` is only a folder name, and any new folder works. The same job's recording ships in this package's fixtures folder, as `payment-456258-with-channel`. This package does not look up a height or a channel ID for you. They come from your own record of the job.
 
-`check-payment` prints JSON by default; pass `--format text` to print the line-by-line receipt explained below. In JSON, `status: "settled"` means one `ComputeChannel.Settled` event appeared in that single recorded block (it does not by itself identify the buyer or prove an escrow transfer), and `status: "not seen"` means no such event appeared in that one block. Optionally pass `--receipt <file>` with a `justweight-receipt/1` JSON file to append `Receipt schema`, `Receipt claim`, and `Receipt note` lines comparing claims backed by recorded calls (`seq`) while leaving unrecorded claims as `receipt's word only`, null fields as `UNKNOWN`, `complete` as `false`, and every chain fact unchanged.
+The answer cites the chain's own names, so you can find each figure again in the chain's records. Read a name like `ComputeChannel.Settled` as a part of the chain and a record in it: `ComputeChannel` is the part that runs payment channels, and `Settled` is the event it writes when a channel is settled. `System.Events` is the list of events in one block. A name in lower case with an underscore, such as `chain_getHeader`, is a question this tool asked the node. `Balances.Transfer` is a token transfer between two accounts. A `PalletId` is the fixed ID of one part of the chain, and that part's escrow account is derived from it.
 
-Read the answer across these parts (`1 FLOP = 1000000000000000000` raw units):
+`check-payment` prints JSON by default; pass `--format text` to print the line-by-line receipt explained below. In JSON, `status: "settled"` means one `ComputeChannel.Settled` event appeared in that single recorded block (it does not by itself identify the buyer or prove an escrow transfer), and `status: "not seen"` means no such event appeared in that one block. If a payment tool gave you a receipt file in the `justweight-receipt/1` format, you may pass it with `--receipt <file>` to append `Receipt schema`, `Receipt claim`, and `Receipt note` lines comparing claims backed by recorded calls (`seq`) while leaving unrecorded claims as `receipt's word only`, null fields as `UNKNOWN`, `complete` as `false`, and every chain fact unchanged. If you have no such file, leave `--receipt` out.
 
-- **Block and context:**
-  - `Channel`: the 32-byte channel ID you asked for.
-  - `Recorded block`: block height and hash from `chain_getHeader.number` and `System.Events`.
-  - `Runtime`: spec name and version that executed the block, paired with parent state metadata.
-  - `Escrow account`: the pallet escrow account derived from `ComputeChannel.PalletId` in parent metadata.
+Read the answer across these parts. A figure marked raw is in the token's smallest unit: `1 FLOP = 1000000000000000000` raw units, a 1 followed by 18 zeros.
+
+### Block and context
+
+- `Channel`: the 32-byte channel ID you asked for.
+- `Recorded block`: block height and hash from `chain_getHeader.number` and `System.Events`.
+- `Runtime`: spec name and version that executed the block, paired with parent state metadata.
+- `Escrow account`: the payment channel part's escrow account, derived from `ComputeChannel.PalletId` in parent metadata.
 
 ### Who paid
 
@@ -45,12 +58,16 @@ Read the answer across these parts (`1 FLOP = 1000000000000000000` raw units):
 
 ### What was delivered as far as the chain says
 
-- `Measured compute (GN)`: `ComputeChannel.Settled.aggregate_gn`, the chain's recorded compute figure for that settlement (or `UNKNOWN` if no `Settled` event occurred).
+- `Measured compute (GN)`: `ComputeChannel.Settled.aggregate_gn`, the chain's recorded compute figure for that settlement (or `UNKNOWN` if no `Settled` event occurred). GN is the chain's own name for that unit of compute; no file in this package says what the letters stand for.
 - This check reads one block and says nothing about what the miner delivered, output quality, or whether the payer was right to pay.
+- `Cooperative settlement` (`cooperative` in JSON): `true` or `false` from `ComputeChannel.Settled.cooperative`, citing `System.Events` `seq` and event index, or `UNKNOWN` with reason if missing; not an output proof.
+- `Transcript commitment` (`transcriptCommitment` in JSON, when parent channel read is recorded): decoded from `ComputeChannel.Channels.transcript_ref` at the block hash (`present` with 32-byte commitment hash and retention `Ephemeral` or `Leased`, `absent` when `None`, or `UNKNOWN` with reason).
+- `Output delivery` (`delivery` in JSON): always `unlinked`, with reason (noting whether a commitment was written or `transcript_ref` is `None`, and that chain events do not prove what bytes the buyer received) and the least evidence (32-byte commitment preimage rule). Never claims receipt of output bytes and never rules on spending.
 
 ### What stays UNKNOWN and why
 
 - `Channel after block:` (`channelAfter` in JSON): decodes `ComputeChannel.Channels` at the block's own hash when recorded, printing `record present`, `state` (such as `Closed`), and `opening deposit` (`openingDepositRaw` in JSON), while `remaining reserved` (`stillReserved` in JSON) stays `UNKNOWN` (`null`) with the reason that the record's escrow field is the opening deposit and does not fall on settle (never subtracting and never calling an amount free; when the block-hash channel read is absent, it stays `UNKNOWN`).
+- Spender's ledger inputs (`channelAfter.state`, `atOrUnderFinalizedHead`, `grossSettlementRaw`): the checker does not rule on whether the next worker may spend; a spender's ledger reads those three chain facts alongside `UNKNOWN`, treating any `UNKNOWN` value as unproved rather than permission to spend.
 - `Scoring evidence` and `Voucher evidence`: both stay `UNKNOWN (No recorded scoring or voucher activation block establishes applicability.)` because this bundle holds no activation block establishing them.
 - `Reported finalized head`: the hash returned by `chain_getFinalizedHead` from that single RPC endpoint, or `UNKNOWN` if absent.
 - `Ancestry to reported finalized head` (`atOrUnderFinalizedHead` in JSON): `true`, `false`, or `UNKNOWN` (`null` in JSON) using recorded block hashes and headers only. When `record-payment` captures the finalized head in the anchor run and reads that head's header by hash in a later `head-header` run from the same endpoint, `ancestryDetail` reports `at or under the finalized head, by this endpoint's answers` (naming the anchor run, header run, endpoint, and head height) while `atOrUnderFinalizedHead` is `true` only when the head is the payment block or names it as its direct parent, `false` when another head is at or below the payment block's height, so a head that is the payment block's parent gives `false`, and `UNKNOWN` otherwise; when no head header was recorded, it stays `UNKNOWN (missing recorded ancestry)`. Even when set, `atOrUnderFinalizedHead` is not finality.
