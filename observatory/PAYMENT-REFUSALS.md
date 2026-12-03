@@ -15,7 +15,7 @@ All `check-payment` refusals print `flop-observatory: <message>` to `stderr` and
 
 | Message template | Stream | Exit | Category | Meaning | What to do next |
 |---|---|---|---|---|---|
-| `usage: flop-observatory <status\|escrow\|census\|drift\|snapshot\|channel-cost\|check-payment\|record-payment> ...` | `stderr` | `2` | `usage` | Unknown or missing subcommand name passed to the CLI binary. | Pass a valid subcommand such as `check-payment` or `record-payment`. |
+| `usage: flop-observatory <status\|escrow\|census\|drift\|snapshot\|channel-cost\|check-payment\|record-payment\|miner-board> ...` | `stderr` | `2` | `usage` | Unknown or missing subcommand name passed to the CLI binary. | Pass a valid subcommand such as `check-payment` or `record-payment`. |
 | `<arg> is no flag's value; every argument is --name followed by its value` | `stderr` | `2` | `flag` | Bare positional argument passed instead of `--name value`. | Pass every option as `--flag value` (for example `--channel 0x...`). |
 | `<arg>: give a flag's value as the next argument, not after =` | `stderr` | `2` | `flag` | Flag used `=` syntax (`--channel=...`) instead of space-separated value. | Separate the flag name and its value with a space instead of `=`. |
 | `<flag> is not a flag <command> reads` | `stderr` | `2` | `flag` | Unrecognized flag name for `check-payment` (such as `--now` or a typo). | Remove or fix the unsupported flag; valid flags are `--recording`, `--channel`, `--amount`, `--format`, `--network`, and `--receipt`. |

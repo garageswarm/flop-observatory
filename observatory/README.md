@@ -1229,6 +1229,42 @@ Its limits:
   net are UNKNOWN, not 0.
 - The recordings come from one RPC node. They show what that node answered, not what the network
   agreed.
+## Miner board
+
+```sh
+npm run build
+node dist/cli.js miner-board --recordings fixtures/testnet-1014040-window --ours <file> [--format json] [--sources <miner account> | --fact-sources <fact>]
+```
+
+`miner-board` prints one row per miner account from the ComputeChannel events of one recorded window: a folder with
+`lists/` and `runs/`, read by the same reader as `channel-cost`. It reads the recording's files, and the shape file of each runtime the
+recording holds, from `observatory/shapes`, and the `--ours` file. Nothing else. It
+makes no network call, holds no key, signs nothing and writes nothing. The heights must be contiguous. A field the
+board reads that is not recorded as its kind (a settlement's `cooperative` not true or false, say) refuses the window
+whole; it is never read as 0 or false.
+
+Each row names its recording and span and counts:
+
+- channels opened, and how many acknowledge a force open asked in the window;
+- force opens asked in the window, joined by `channel_id` to what followed: opened, expired, or no outcome by the
+  window's end;
+- force open expiries whose ask is not in the window, kept apart;
+- settlements, and how many carry `cooperative` true; timeouts; channels still open at the window's end. A close is
+  joined to the open of the same channel. A close whose open is not in the window has no miner, and is counted in the
+  board's facts as UNKNOWN;
+- distinct payers, and channels whose payer is the miner;
+- the smallest and largest escrow, in raw units. Raw units per FLOP: UNKNOWN.
+
+Accounts, by the owner's rule: a miner's account shows on its row, as it is public on chain. A payer's account is
+never kept or printed; payers are counts only. `--ours` names a file of the operator's own accounts, one per line:
+each is withheld from every row, and the board prints only how many rows it withheld. The file is required, may be
+empty, and is never printed. The board cannot tell on its own whether an account is anyone's own.
+
+Result quality is UNKNOWN on every row: the chain records settlement, not answer quality. The board cannot say who is
+behind an account. `--sources` prints, for one miner's row, the tape file, seq,
+event index and field behind each number. `--fact-sources` prints the same for one of the window's facts:
+`settledMinerUnknown`, `timedOutMinerUnknown` or `askedNoOutcomeDeadlinePassed`.
+
 ## Payment check
 
 ```sh

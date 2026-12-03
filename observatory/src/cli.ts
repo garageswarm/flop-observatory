@@ -32,6 +32,7 @@ import type { RpcHead, Snapshot } from "./types.js";
 import type { UpgradeReading } from "./upgrade-watch.js";
 
 import { checkPayment, renderPayment } from "./payment-check.js";
+import { factSourcesFor, minerBoard, readOurs, renderBoard, renderSources, sourcesFor } from "./miner-board.js";
 import { realTransport } from "./net-root.js";
 import { parseRecordPaymentArgs, runRecordPayment } from "./record-payment.js";
 import { RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS } from "./record-run.js";
@@ -44,6 +45,7 @@ const COMMANDS = new Map<string, { one: readonly string[]; many: readonly string
   ["channel-cost", { one: ["--recordings", "--channel", "--format", "--network"], many: [] }],
   ["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt"], many: [] }],
   ["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha"], many: [] }],
+  ["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network"], many: [] }],
   ["status", { one: ["--fixtures", "--now"], many: [] }],
   ["escrow", { one: ["--fixtures", "--now"], many: ["--id"] }],
   ["census", { one: ["--fixtures", "--genesis", "--from", "--to", "--now"], many: [] }],
@@ -65,7 +67,7 @@ function parse(argv: readonly string[]): Args {
   const rest = [...argv];
   const cmd = rest.shift();
   const known = cmd === undefined ? undefined : COMMANDS.get(cmd);
-  if (cmd === undefined || known === undefined) fail("usage: flop-observatory <status|escrow|census|drift|snapshot|channel-cost|check-payment|record-payment> ...");
+  if (cmd === undefined || known === undefined) fail("usage: flop-observatory <status|escrow|census|drift|snapshot|channel-cost|check-payment|record-payment|miner-board> ...");
   const refuse = (why: string): never => fail(cmd === "census" ? `census refused (request): ${why}` : why);
   const flags = new Map<string, string[]>();
   while (rest.length > 0) {
@@ -171,6 +173,24 @@ async function main(): Promise<void> {
     const result = view(readBlocks(need(a, "--recordings")), need(a, "--channel"));
     if (format === "json") print(result);
     else process.stdout.write(render(result) + "\n");
+    return;
+  }
+  if (cmd === "miner-board") {
+    if ((a.flags.get("--network")?.at(0) ?? "testnet") !== "testnet") fail("miner-board reads testnet recordings only");
+    const format = a.flags.get("--format")?.at(0) ?? "text";
+    if (format !== "text" && format !== "json") fail("expected text or json output");
+    const asked = a.flags.get("--sources")?.at(0), fact = a.flags.get("--fact-sources")?.at(0);
+    if (asked !== undefined && fact !== undefined) fail("give --sources or --fact-sources, not both");
+    const dir = need(a, "--recordings"), ours = readOurs(need(a, "--ours"));
+    const board = minerBoard(dir, ours);
+    if (asked !== undefined || fact !== undefined) {
+      const sources = asked !== undefined ? sourcesFor(board, asked) : factSourcesFor(board, fact!);
+      if (format === "json") print(sources);
+      else process.stdout.write(renderSources(sources) + "\n");
+      return;
+    }
+    if (format === "json") print({ ...board, rows: board.rows.map(({ sources: omitted, ...r }) => r), facts: { ...board.facts, sources: undefined } });
+    else process.stdout.write(renderBoard(board) + "\n");
     return;
   }
   if (cmd === "check-payment") {
