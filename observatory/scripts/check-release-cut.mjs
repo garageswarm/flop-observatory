@@ -64,6 +64,9 @@ const ALLOWED_CANDIDATE_ROOT_ENTRIES = new Set([
   "observatory",
 ]);
 
+// The one dot path a candidate may carry at its root: the CI workflow, and the two folders above it.
+const ALLOWED_CANDIDATE_GITHUB_PATHS = new Set([".github", ".github/workflows", ".github/workflows/ci.yml"]);
+
 const FORBIDDEN_CANDIDATE_NAMES = new Set([".git", "node_modules", "dist", "__pycache__"]);
 
 // All 30 distinct SHA256 digests covering the 2 removed batch-record files and 30 removed recording files.
@@ -173,7 +176,12 @@ export function checkReleaseCut(targetDir, options = {}) {
       const st = lstatSync(full);
       const obsRel = toObsRel(rel);
 
-      if (name.startsWith(".") && (obsRel === null || !ALLOWED_DOT_OBS_PATHS.has(obsRel))) {
+      if (isCandidate && (rel === ".github" || rel.startsWith(".github/"))) {
+        if (!ALLOWED_CANDIDATE_GITHUB_PATHS.has(rel)) {
+          failures.push(`unexpected .github entry: ${rel}`);
+          continue;
+        }
+      } else if (name.startsWith(".") && (obsRel === null || !ALLOWED_DOT_OBS_PATHS.has(obsRel))) {
         failures.push(`dot entry refused: ${rel}`);
         continue;
       }

@@ -117,4 +117,25 @@ describe("standalone observatory release cut", () => {
     expect(dirRes.ok).toBe(false);
     expect(dirRes.failures).toContain("missing regular root file: AGENTS.md");
   });
+
+  it("lets a candidate carry .github/workflows/ci.yml and nothing else under .github", () => {
+    const root = makeScratch();
+    mkdirSync(join(root, "observatory"), { recursive: true });
+    for (const f of ["LICENSE", "README.md", "AGENTS.md"]) writeFileSync(join(root, f), `${f}\n`);
+    mkdirSync(join(root, ".github/workflows"), { recursive: true });
+    writeFileSync(join(root, ".github/workflows/ci.yml"), "name: ci\n");
+
+    const okRes = checkReleaseCut(root, { mode: "candidate" });
+    expect(okRes.failures.filter((x) => x.includes(".github"))).toEqual([]);
+
+    writeFileSync(join(root, ".github/workflows/other.yml"), "name: other\n");
+    writeFileSync(join(root, ".github/CODEOWNERS"), "* @someone\n");
+    mkdirSync(join(root, ".github/ISSUE_TEMPLATE"));
+    const badRes = checkReleaseCut(root, { mode: "candidate" });
+    expect(badRes.ok).toBe(false);
+    expect(badRes.failures).toContain("unexpected .github entry: .github/workflows/other.yml");
+    expect(badRes.failures).toContain("unexpected .github entry: .github/CODEOWNERS");
+    expect(badRes.failures).toContain("unexpected .github entry: .github/ISSUE_TEMPLATE");
+    expect(badRes.failures.filter((x) => x === "unexpected .github entry: .github/workflows/ci.yml")).toEqual([]);
+  });
 });
