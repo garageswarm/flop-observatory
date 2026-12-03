@@ -3,7 +3,8 @@
 // writes with the same first line, is allowed because its .js is named). The other way: every
 // target "bin" names exists in dist and starts with #!. Nothing is typed here: the names come from
 // package.json and the files from dist. The check builds before it tests (scripts/check.sh: build,
-// then test); before `npm test` alone, run `npm run build` in observatory/.
+// then test). `npm test` builds first too; `npm run test:only` skips the build, so run
+// `npm run build` before it.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

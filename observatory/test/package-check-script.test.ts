@@ -37,4 +37,13 @@ describe("package.json check script truth", () => {
       }
     }
   });
+
+  it("npm test builds before it runs the suite, so a clean checkout passes without a manual build", () => {
+    const pkg = JSON.parse(readFileSync(join(PKG_DIR, "package.json"), "utf8")) as {
+      scripts?: Record<string, string>;
+    };
+    expect(pkg.scripts?.test).toBe("npm run build && vitest run");
+    // The build-free runner stays available for people who built already.
+    expect(pkg.scripts?.["test:only"]).toBe("vitest run");
+  });
 });
