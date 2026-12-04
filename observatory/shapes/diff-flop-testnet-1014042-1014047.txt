@@ -1,0 +1,10 @@
+specs: flop-testnet 1014042 to flop-testnet 1014047
+Aleph: no difference in what the shapes state
+ComputeChannel: no difference in what the shapes state
+FlopSessionKeys: no difference in what the shapes state
+HwCalibration: no difference in what the shapes state
+MinerStaking: no difference in what the shapes state
+ModelRegistry: no difference in what the shapes state
+System.Events value each.event variant HwCalibration variant BenchmarkCapInvalidated.reason: variant DeclaredGpuInventoryChanged added at index 2 ()
+System.Events value each.event variant HwCalibration: variant HardwareRevalidationAttested added at index 7 (who: AccountId32, fingerprint: H256)
+System.Events value each.event variant HwCalibration: variant RecoveryRenewalRequested added at index 8 (who: AccountId32, requested_at: u32)

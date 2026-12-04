@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { feedText } from "../../src/feed.js";
 export const recording = new URL("../../fixtures/payment-396572/",import.meta.url).pathname;
-export function sample(kind: "complete"|"foreign"|"other-head"|"child"|"null-header"="complete"){
+export function sample(kind: "complete"|"foreign"|"other-head"|"child"|"null-header"|"unreviewed"="complete"){
  const dir=mkdtempSync(join(tmpdir(),"payment-sample-"));
  const get=(name:string)=>readFileSync(join(recording,name),"utf8");
  const rows=get("tape.jsonl").trimEnd().split("\n").map(t=>JSON.parse(t));
@@ -16,6 +16,12 @@ export function sample(kind: "complete"|"foreign"|"other-head"|"child"|"null-hea
  };
  const meta=readFileSync(new URL("../../fixtures/testnet-1014040-window/runs/meta-304224/tape.jsonl",import.meta.url),"utf8");
  add("state_getMetadata",[rows[3].answer.result.parentHash],JSON.parse(meta.split("\n")[1]!).answer.result);
+ if(kind==="unreviewed"){
+  // LastRuntimeUpgrade begins with Compact<u32>; preserve the recorded spec name.
+  const marker = Buffer.from(rows[6].answer.result.slice(2), "hex");
+  marker.writeUInt32LE(1014043 * 4 + 2);
+  rows[6].answer.result = "0x" + marker.toString("hex");
+ }
  if(kind==="child")add("chain_getHeader",[rows[2].answer.result],{...rows[3].answer.result,number:"0x60d1d",parentHash:rows[3].request.params[0]});
  if(kind==="null-header")add("chain_getHeader",[rows[2].answer.result],null);
  if(kind==="other-head")add("chain_getHeader",[rows[2].answer.result],{...rows[3].answer.result,number:"0x60d20"});

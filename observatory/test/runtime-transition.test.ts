@@ -56,3 +56,21 @@ it("records the reviewed switch change to System.Events", () => {
   expect(transitionDifferences(before,candidate)).toEqual(["System.Events value"]);
   expect(lineFor(row.specName,row.specVersion,row.genesisHash)).toEqual(row);
 });
+it("records the 1014042 to 1014047 switch change to System.Events while refusing skipped and successor specs", () => {
+  const folder47="fixtures/testnet-1014047-candidate/";
+  const row47: ReviewedShape=JSON.parse(readFileSync(new URL(folder47+"candidate.json",root),"utf8"));
+  const bytes47=readFileSync(new URL(folder47+"metadata.scale",root));
+  const candidate47=parseMetadata(bytes47);
+  expect(bytes47.length).toBe(row47.metadataBytes);
+  expect(sha(bytes47)).toBe(row47.metadataSha256);
+  const shape47=deriveShape(candidate47), text47=shapeText(shape47), digest47=sha(text47);
+  expect(text47).toBe(readFileSync(new URL(row47.shapeFile,root),"utf8"));
+  expect(digest47).toBe(row47.shapeSha256);
+  expect(metadataIdentityRefusal(row47,shape47)).toBeNull();
+  expect(metadataIdentityRefusal({...row,specVersion:row47.specVersion},deriveShape(candidate))).toMatch(/System.Version/);
+  expect(transitionDifferences(candidate,candidate47)).toEqual(["System.Events value"]);
+  expect(lineFor(row47.specName,row47.specVersion,row47.genesisHash)).toEqual(row47);
+  for(const unreviewed of [1014043,1014044,1014045,1014046,1014048]){
+    expect(lineFor(row47.specName,unreviewed,row47.genesisHash)).toMatch(/is not a reviewed shape/);
+  }
+});

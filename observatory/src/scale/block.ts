@@ -323,3 +323,14 @@ export function escrowAccountOf(input: PinInput): string | null {
     throw err;
   }
 }
+
+/** Pinned genesis hash shared by every reviewed row of `specName` in src/scale/shape.ts, or null when none or mixed. */
+export function reviewedGenesisOf(specName: string): string | null {
+  let found: string | null = null;
+  for (const row of REVIEWED) {
+    if (row.specName !== specName) continue;
+    if (found === null) found = row.genesisHash;
+    else if (found !== row.genesisHash) return null;
+  }
+  return found;
+}

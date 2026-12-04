@@ -74,8 +74,8 @@
   {
     "id": "readme-1014042-listed",
     "file": "README.md",
-    "find": "This tree includes testnet 1014035, 1014039, 1014040 and 1014042.",
-    "replace": "This tree includes testnet 1014035, 1014039 and 1014040. The separate 1014042 row is absent here.",
+    "find": "This tree includes testnet 1014035, 1014039, 1014040, 1014042 and 1014047.",
+    "replace": "This tree includes testnet 1014035, 1014039, 1014040 and 1014047. The separate 1014042 row is absent here.",
     "test": "test/runtime-testnet-1014042-reader.test.ts",
     "why": "The README lists 1014042 among the tree's reviewed testnet rows."
   },

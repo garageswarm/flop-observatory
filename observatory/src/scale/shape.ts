@@ -411,6 +411,16 @@ export const REVIEWED: readonly ReviewedShape[] = Object.freeze([
     "shapeSha256": "37fd9b502f34919979c643d3bbc6afbf333e349079adfb42d8e01b6c68ad76e0",
     "shapeFile": "shapes/flop-testnet-1014042.json"
   }),
+  // Recorded switch carrier at 745004: version 1, upgrade 2, metadata 3, events 4 (tape sequence).
+  Object.freeze({
+    "specName": "flop-testnet",
+    "specVersion": 1014047,
+    "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+    "metadataBytes": 503668,
+    "metadataSha256": "a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33",
+    "shapeSha256": "b439800909e090ffa5be4c3a10e1558b40687d9f3a13a8e21c6f015347838340",
+    "shapeFile": "shapes/flop-testnet-1014047.json"
+  }),
 ]);
 
 /** A fresh copy of a reviewed line: the one way a line leaves src/scale, so a write to an answer changes no line. */

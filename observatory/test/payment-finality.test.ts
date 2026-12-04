@@ -1,3 +1,4 @@
+import { NEXT_FEE_MULTIPLIER_KEY } from "../src/channel-cost/recordings.js";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -161,6 +162,7 @@ function loadWorldForRecorder(fixtureName: string, height: number, finalizedHead
   const header = answers.get(JSON.stringify(["chain_getHeader", [blockHash]])) as { parentHash: string };
   const head = answers.get(JSON.stringify(["chain_getFinalizedHead", []])) as string;
   answers.set(JSON.stringify(["chain_getBlockHash", [height - 1]]), header.parentHash);
+  answers.set(JSON.stringify(["state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, header.parentHash]]), null);
   answers.set(JSON.stringify(["chain_getHeader", [head]]), finalizedHeader);
   return { answers, blockHash, parentHash: header.parentHash, head };
 }

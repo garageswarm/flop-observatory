@@ -1,0 +1,3 @@
+# Testnet runtime 1014047
+
+At switch carrier block 745004 the node reported post-state flop-testnet 1014047 and transaction version 2 while System.LastRuntimeUpgrade remained 1014042 for that carrier block's own extrinsics. switch.json retains sequences 0 through 4 from switch-745004. Sequence 3 points to metadata.scale, the decoded 1014047 metadata bytes. Sequence 4 contains the carrier block's recorded System.Events bytes. Sequence 0 names block hash 0xcd74647952501d628a1c1e8033c769d9fc0dd022c36043c2a66cf80a3887170e and parent hash 0xc2f298ff61ef6e16cadfb2649a79b3c20870d4554ec5ecee1f45562ae06d6915 (height 745003). genesis.json is sequence 0 from anchor, the testnet genesis lookup.

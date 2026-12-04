@@ -1289,7 +1289,7 @@ What it does, in order:
 - Needs exactly one `System.Events` read in it, and takes that block's hash, header and height from
   the same recording.
 - Names the runtime that executed the block from `System.LastRuntimeUpgrade` at that hash, through
-  `runtimeOfBlock`. The [reviewed rows](src/scale/shape.ts) list the exact runtime and genesis. This tree includes testnet 1014035, 1014039, 1014040 and 1014042. Other rows require their own review.
+  `runtimeOfBlock`. The [reviewed rows](src/scale/shape.ts) list the exact runtime and genesis. This tree includes testnet 1014035, 1014039, 1014040, 1014042 and 1014047. Other rows require their own review.
 - Requires metadata recorded at the payment block’s parent hash and decodes the block’s events with it.
 - Accepts the reported head’s direct parent link to the payment block. A different head at or above that height without the link refuses when its header is present.
 - Looks for the `Settled` event of the channel. One is `settled`. None is `not seen`. Two are refused.
@@ -1334,3 +1334,83 @@ Limits. Read them before you rely on a result:
 The flop-testnet 1014042 shape is shapes/flop-testnet-1014042.json, SHA-256
 37fd9b502f34919979c643d3bbc6afbf333e349079adfb42d8e01b6c68ad76e0 (37fd9b50...76e0).
 Its 501008 metadata bytes have SHA-256 ad65bef0eccea8e848ef69ae5ab99700e13156788728cb4a2a784c9044294cd0.
+
+The flop-testnet 1014047 shape is shapes/flop-testnet-1014047.json, SHA-256
+b439800909e090ffa5be4c3a10e1558b40687d9f3a13a8e21c6f015347838340 (b4398009...8340).
+Its 503668 metadata bytes have SHA-256 a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33.
+
+## Public static page builder (testnet default)
+
+Both `live-bin.js` and `live-page-bin.js` are read-only and make zero wallet, key, or signing calls:
+
+```sh
+# 1. Capture a verified reading folder (`--network testnet` makes 0 HTTP calls; devnet is optional)
+node dist/live-bin.js --network testnet --out /tmp/obs-live --log /tmp/obs-log
+
+# 2. Build a static `site/` folder offline after `judgeLatest` and withheld-account checks
+node dist/live-page-bin.js \
+  --recording /tmp/obs-live \
+  --out /tmp/obs-site \
+  --ours /path/to/withheld-accounts.txt \
+  --now 2026-12-04T03:00:00Z \
+  --network testnet \
+  --max-age 3600
+```
+
+- `--ours` is required (one SS58 or 64-hex account per line; comments start with `#`); any malformed entry exits `2`, and any matching account found in `index.html` or any JSON artifact exits `4` before writing `site/`.
+- Every figure cites its verified source (`status.json`, `upgrade.json`, `snapshot.json`, `run.json`, optional `board.json`), unknown or unconfigured reads stay blank grey (`unknown`, never `ok` or `0`), and `SHA256SUMS` covers every emitted file.
+
+### Compare a settlement with the recorded fee split
+
+Append `--fee-split testnet-1014042` to a `check-payment` command. It works with either output format and with or without `--amount`. It compares the miner transfer, validator fee, audit earmark and burn to the 85%, 14%, 1% and 0% observed at blocks 456258 and 461430. The comparison uses the recording’s own executing runtime. A complete, exactly representable split gives SAME or CHANGED. UNKNOWN explains missing evidence or fractional baseline raw units. The settlement transaction fee is separate. See [the JSON fields](PAYMENT-JSON.md#optional-settlement-fee-split).
+
+### Read the fee level of a recorded testnet block
+
+Run `node dist/cli.js fee-level --recording DIR` against a local payment bundle. The header identifies the parent whose fee multiplier priced this block. New `record-payment` bundles append one parent-state read of `TransactionPayment.NextFeeMultiplier`. Missing and null answers print **UNKNOWN**. A stored value requires a reviewed runtime shape that admits the entry.
+
+On an admitted runtime the report lists each observed transaction fee, including fees on failed extrinsics. Each row names the block's extrinsic index and the fee and outcome events in its tape. “Fee including tip” already includes the tip. Escrow transfers and settlement distributions are separate. Direct settle and force-open attribution requires a reviewed reader for the signed outer call. Until it is available the fee rows are unclassified. A historical fee is a measurement at the recorded height. Pricing a different call also depends on its weight, encoded length and tip.
+
+## Runtime 1014047
+
+On FLOP testnet, the state after block 745003 reported 1014042. Its child, block 745004, first reported 1014047 after execution. Use the parent metadata to decode a block’s calls. Metadata at blocks 745003 and 751534 shows changes to hardware calibration and evidence registration fees.
+
+### Metadata at blocks 745003 and 751534
+
+| Item | Added | Removed | Changed |
+|---|---:|---:|---:|
+| Calls | 3 | 0 | 20 |
+| Events | 2 | 0 | 1 |
+| Storage entries | 4 | 0 | 1 |
+| Constants | 1 | 0 | 1 |
+| Errors | 8 | 0 | 0 |
+
+- `HwCalibration` adds calls `declare_gpu_inventory`, `request_recovery_renewal` and `confirm_hardware_revalidation`. It adds events `HardwareRevalidationAttested` and `RecoveryRenewalRequested`, plus storage maps `DeclaredGpuInventories`, `HardwareRevalidationAt`, `PendingHardwareAttestation` and `RecoveryRenewals`. The reason in `BenchmarkCapInvalidated` gains `DeclaredGpuInventoryChanged`.
+- `HwCalibration` adds errors `MinerNotRegistered`, `InvalidGpuInventoryRemark`, `BurstPredatesHardwareChange`, `HardwareAttestationRequired`, `UnexpectedHardwareDeclaration`, `CalibrationVersionChanged`, `CalibrationPredatesRecovery` and `CalibrationVersionExhausted`.
+- The calls counted as changed embed `RuntimeCall`, which now admits the added calls. They are `FlopSessionKeys.execute_via_session`, `Multisig.{as_multi,as_multi_threshold_1}`, `Proxy.{proxy,proxy_announced}`, `Scheduler.{schedule,schedule_after,schedule_named,schedule_named_after}`, `Sudo.{sudo,sudo_as,sudo_unchecked_weight}` and `Utility.{as_derivative,batch,batch_all,dispatch_as,dispatch_as_fallible,force_batch,if_else,with_weight}`. At block 745003, `System.Version.spec_version` was 1014042. At block 751534 it was 1014047. Its other fields and all 68 pallet indices match.
+- Block 751534 declares `ComputeChannel.SessionEvidenceInclusionFeeCap` at **0.012 FLOP**. It caps the inclusion fee when a caller registers a fresh ephemeral session evidence blob directly and registration succeeds. A tip is extra. Block 745003 had no such constant. The upfront withdrawal at block 755683 is shown below.
+- At blocks 745003 and 751534, `ComputeChannel.InferenceFeeMinerSharePpt` is 850 per 1,000, `InferenceFeeValidatorSharePpt` is 150 per 1,000 and `AuditFeeSplitPpm` is 10,000 per million. At blocks 456258 and 461430, the 15% outside the miner payout covered both the 14% validator fee and the 1% audit earmark.
+- The changed storage entry is `System.Events`, which contains the `HwCalibration` events. Because the event vector changed, the observatory’s `check-payment` needs a reviewed 1014047 row to replay these blocks. Its 1014042 row refuses them. The payment event layouts match at both blocks, including `ComputeChannel.{Settled,ValidatorFeeAccrued,AuditFeeEarmarked,ChannelOpened,EscrowToppedUp,TimedOutRefunded,DegradedRefunded}`, `Balances.Transfer`, `TransactionPayment.TransactionFeePaid`, `Assets.Issued` and `Ledger.Issued`. The layouts of `System.LastRuntimeUpgrade`, `ComputeChannel.Channels` and `ComputeChannel.PalletId` also match.
+- The voucher pallet indices and layouts match at blocks 745003 and 751534 for Assets (150), Holder (151), Ledger (152), Campaign (153), RetainedBootstrap (154) and RetainedMint (156). Neither block assigns index 155.
+
+### Settlement amounts in FLOP
+
+Each row covers one job. Independent decodes using the parent metadata agree on the amounts at blocks 755675, 755677 and 755683, pending replay by `check-payment` with an admitted 1014047 row. The miner pays the settlement transaction fee separately from escrow.
+
+| Block | Executing runtime | Gross from escrow | Miner | Validator fee | Audit earmark | Burn | Settlement transaction fee |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 456258 | 1014042 | 3.5 | 2.975 | 0.49 | 0.035 | 0 | 0.022330119995775788 |
+| 461430 | 1014042 | 3.5 | 2.975 | 0.49 | 0.035 | 0 | 0.018307892955 |
+| 755675 | 1014047 | 41.83 | 35.5555 | 5.8562 | 0.4183 | 0 | 3.405769335366157258 |
+| 755677 | 1014047 | 0.000072420000000002 | 0.000061557000000002 | 0.0000101388 | 0.0000007242 | 0 | 3.032884687211424863 |
+| 755683 | 1014047 | 5.23 | 4.4455 | 0.7322 | 0.0523 | 0 | 2.840179410490249448 |
+
+Blocks 456258, 461430, 755675 and 755683 split gross at 85% miner, 14% validator, 1% audit and 0% burn. At block 755677 those percentages require fractions of a raw unit (1 FLOP = 10¹⁸ raw units). The rounding rule remains unknown.
+At blocks 755675, 755677 and 755683, paired `Assets.Issued` and `Ledger.Issued` events record non-FLOP instrument units issued to the buyer and miner.
+
+In blocks 755670 to 755685 on 1014047, miners paid 2.840 to 3.406 FLOP per `ComputeChannel.settle` across 12 calls, with no refund. The fee shown for block 755675 includes a 0.000000001 FLOP tip. Tips were zero on the jobs at blocks 755677 and 755683.
+The settles at blocks 456258, 461430, 755675, 755677 and 755683 had the same weight (`ref_time` 3,661,578,000 and `proof_size` 359,509). The 0.012218 FLOP settle at block 396572 ran on 1014040 with lower `ref_time` (2,443,698,000).
+At block 755683, `register_session_evidence` ran in separate calls for other channels. Extrinsic 10 withdrew about 208.48 FLOP and returned all but 0.012 FLOP. Extrinsic 2 withdrew about 208.49 FLOP and returned all but 0.019 FLOP, including a 0.007 FLOP tip. The signer needed about 208.5 FLOP available for each call.
+
+At blocks 755675, 755677 and 755683, signers paid 1.264 to 1.516 FLOP for `force_open`, versus 0.0718 FLOP at the same weight at block 745004, the block reporting 1014047 after the upgrade. Across blocks 755670 to 755683, `open_channel` cost 1.692 FLOP, `open_channel_with_profiled_offer` cost 1.715 to 2.120 FLOP and `top_up_escrow` cost 0.414 to 0.543 FLOP.
+At blocks 755675, 755677 and 755683, 23 opens failed for lack of funds. Each signer paid the full transaction fee without a refund or escrow transfer. For opens and top-ups the upfront fee withdrawal equalled the fee paid, with nothing returned to the signer. Successful opens and top-ups moved escrow separately.
+The force-open fee varied with chain state at the same weight. The recordings contain no `TransactionPayment.NextFeeMultiplier` read to isolate its contribution or establish the cause of the settlement fee increase across runtimes. The recovery call `expire_force_open` cost 0.0586 FLOP at block 745004. Its cost at the fee level of blocks 755670 to 755685 remains unmeasured. Fee recipient identity and consensus finality remain unverified.

@@ -39,3 +39,35 @@ it("refuses the recorded switch events under the previous row",()=>{
     shapeText:readFileSync(new URL("../shapes/flop-testnet-1014040.json",import.meta.url),"utf8")});
   expect(result).toMatchObject({decoded:false,refused:expect.stringContaining("LastRuntimeUpgrade")});
 });
+it("keeps switch carrier 745004 in executing runtime 1014042 while decoding post-switch 1014047 blocks under 1014047",()=>{
+  const dir47=new URL("../fixtures/testnet-1014047-candidate/",import.meta.url);
+  const rows47=JSON.parse(readFileSync(new URL("switch.json",dir47),"utf8"));
+  const pins47=JSON.parse(readFileSync(new URL("candidate.json",dir47),"utf8"));
+  const genesis47=JSON.parse(readFileSync(new URL("genesis.json",dir47),"utf8"));
+  const meta47=readFileSync(new URL("metadata.scale",dir47));
+  const shape47=readFileSync(new URL("../shapes/flop-testnet-1014047.json",import.meta.url),"utf8");
+  expect(rows47.map((r:{seq:number})=>r.seq)).toEqual([0,1,2,3,4]);
+  expect(genesis47.answer.result).toBe(pins47.genesisHash);
+  const carrierHash=rows47[0].request.params[0];
+  expect(Number(rows47[0].answer.result.number)).toBe(745004);
+  for(const row of rows47) expect(row.request.params.at(-1)).toBe(carrierHash);
+  // At carrier 745004 post-state version is already 1014047, while LastRuntimeUpgrade is still 1014042.
+  expect(rows47[1].answer.result).toMatchObject({specName:"flop-testnet",specVersion:1014047,transactionVersion:2});
+  const carrierUpgrade=bytes(rows47[2].answer.result);
+  const carrierEvents=bytes(rows47[4].answer.result);
+  expect(runtimeOfBlock(carrierUpgrade,pins47.genesisHash)).toMatchObject({found:true,reviewed:{specName:"flop-testnet",specVersion:1014042}});
+  expect(decodeBlockEvents({specName:"flop-testnet",specVersion:1014047,genesisHash:pins47.genesisHash,
+    metadata:meta47,shapeText:shape47,lastRuntimeUpgrade:carrierUpgrade,events:carrierEvents})).toMatchObject({
+    decoded:false,refused:expect.stringContaining("LastRuntimeUpgrade")});
+  const carrierDecoded=decodeBlockEvents({...input,lastRuntimeUpgrade:carrierUpgrade,events:carrierEvents});
+  expect(carrierDecoded.decoded).toBe(true);
+  // Post-switch block 755683 names 1014047 in LastRuntimeUpgrade: decodes under 1014047 and refuses under 1014042.
+  const blk83=readFileSync(new URL("../fixtures/payment-755683-with-channel/runs/block/tape.jsonl",import.meta.url),"utf8").trim().split("\n");
+  const events83=bytes(JSON.parse(blk83[3]!).answer.result);
+  const upgrade83=bytes(JSON.parse(blk83[4]!).answer.result);
+  expect(runtimeOfBlock(upgrade83,pins47.genesisHash)).toMatchObject({found:true,reviewed:pins47});
+  expect(decodeBlockEvents({specName:"flop-testnet",specVersion:1014047,genesisHash:pins47.genesisHash,
+    metadata:meta47,shapeText:shape47,lastRuntimeUpgrade:upgrade83,events:events83})).toMatchObject({decoded:true});
+  expect(decodeBlockEvents({...input,lastRuntimeUpgrade:upgrade83,events:events83})).toMatchObject({
+    decoded:false,refused:expect.stringContaining("LastRuntimeUpgrade")});
+});

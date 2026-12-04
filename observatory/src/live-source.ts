@@ -2,29 +2,38 @@
 // transport's: "trusted RPC" over the network, "fixture" over a tape.
 //
 // It reads once, in a fixed order, one request at a time, so a tape of the reading has one order
-// and replays exactly: the faucet's /health and /chain, the gateway's model list, the clock (the
-// head's observed_at), then the head (src/rpc-head.ts says which calls) with the two reads of the
-// upgrade watch right after state_getRuntimeVersion(F) (src/upgrade-watch.ts), then, when the run builds
-// on a log that holds one, the anchor: the block hash at the latest finalized height logged on the
-// pinned genesis (RULES.md 1.1). Its height comes from the log (src/history.ts); the source only
-// reads it, and src/status.ts judges it. Every Source method answers from that one reading.
+// and replays exactly: when HTTP endpoints are configured (devnet), the faucet's /health and /chain
+// and the gateway's model list; then the clock (the head's observed_at), then the head (src/rpc-head.ts
+// says which calls) with the two reads of the upgrade watch right after state_getRuntimeVersion(F)
+// (src/upgrade-watch.ts), then, when the run builds on a log that holds one, the anchor: the block
+// hash at the latest finalized height logged on the pinned genesis (RULES.md 1.1). Its height comes
+// from the log (src/history.ts); the source only reads it, and src/status.ts judges it. Every Source
+// method answers from that one reading.
 //
 // This step reads network status only. It reads no event pages and no runtime constants: event
 // pages are none and their errors none, as for a scenario with no event-pages folder, so a census
 // over them is partial over its whole range and every escrow unverified, never "no events"
 // (RULES.md sections 2 and 3). Runtime constants are null, as for a scenario without them.
+import type { NetworkHttpUrls } from "./network-profile.js";
 import { type Answer, anchorFrom, finalizedHashOf, headFrom } from "./rpc-head.js";
 import type { Source } from "./source.js";
 import { type Transport, TransportError } from "./transport.js";
 import type { AnchorReading, EventPage, FaucetChainBody, FaucetHealthBody, HttpResult, RpcHead, RuntimeConstants, Trust } from "./types.js";
 import { UPGRADE_KEYS, type UpgradeReading } from "./upgrade-watch.js";
 
-/** What a live reading GETs. Each host is on the allow list in src/rpc-address.ts. */
-export const LIVE_URLS = {
+/** What a devnet live reading GETs. Each host is on the allow list in src/rpc-address.ts. */
+export const LIVE_URLS: NetworkHttpUrls = {
   faucetHealth: "https://faucet.flop.network/health",
   faucetChain: "https://faucet.flop.network/chain",
   gatewayModels: "https://api.flop.network/v1/models",
 } as const;
+
+const UNCONFIGURED_TESTNET_HTTP: HttpResult<null> = Object.freeze({
+  http: null,
+  body: null,
+  error: "not configured for testnet",
+  fetched_at: null,
+});
 
 export interface LiveReading {
   faucetHealth: HttpResult<unknown>;
@@ -43,12 +52,14 @@ export class LiveSource implements Source {
   readonly label: string;
   private readonly transport: Transport;
   private readonly anchorHeight: number | null;
+  private readonly httpUrls: NetworkHttpUrls | null;
   private reading: Promise<LiveReading> | null = null;
 
   /** anchorHeight: the height of the anchor to read back, from the log; null for none. */
-  constructor(transport: Transport, anchorHeight: number | null = null) {
+  constructor(transport: Transport, anchorHeight: number | null = null, httpUrls: NetworkHttpUrls | null = LIVE_URLS) {
     this.transport = transport;
     this.anchorHeight = anchorHeight;
+    this.httpUrls = httpUrls;
     this.trust = transport.trust;
     this.label = `live:${transport.label}`;
   }
@@ -60,9 +71,10 @@ export class LiveSource implements Source {
   }
 
   private async readAll(): Promise<LiveReading> {
-    const faucetHealth = await this.transport.httpGet(LIVE_URLS.faucetHealth);
-    const faucetChain = await this.transport.httpGet(LIVE_URLS.faucetChain);
-    const gatewayModels = await this.transport.httpGet(LIVE_URLS.gatewayModels);
+    const urls = this.httpUrls;
+    const faucetHealth = urls === null ? UNCONFIGURED_TESTNET_HTTP : await this.transport.httpGet(urls.faucetHealth);
+    const faucetChain = urls === null ? UNCONFIGURED_TESTNET_HTTP : await this.transport.httpGet(urls.faucetChain);
+    const gatewayModels = urls === null ? UNCONFIGURED_TESTNET_HTTP : await this.transport.httpGet(urls.gatewayModels);
     const { rpcHead, upgrade } = await this.readHead();
     // After the head calls, and only when the log gave one: a first run reads no anchor.
     const h = this.anchorHeight;

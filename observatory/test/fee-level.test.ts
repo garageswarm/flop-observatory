@@ -1,0 +1,128 @@
+import { REVIEWED } from "../src/scale/shape.js";
+import { afterEach, expect, it, vi } from "vitest";
+import { NEXT_FEE_MULTIPLIER_KEY } from "../src/channel-cost/recordings.js";
+import { feeLevel, feeRows, multiplierRead, renderFeeLevel, units } from "../src/fee-level.js";
+import * as bundles from "../src/payment-check.js";
+import * as scale from "../src/scale/block.js";
+import { twox128 } from "../src/scale/storage-key.js";
+import { defaultPlanner } from "../src/record-payment.js";
+import type { AnsweredCall } from "../src/recording-reader.js";
+
+const fixture = new URL("../fixtures/payment-456258-with-channel", import.meta.url).pathname;
+const source = bundles.paymentCalls(fixture);
+const meta = source.calls.find(c => c.method === "state_getMetadata")!;
+const parent = String(meta.params[0]);
+const child = String(source.calls.find(c => c.method === "chain_getBlockHash" && c.params[0] === 456258)!.result);
+const key = NEXT_FEE_MULTIPLIER_KEY;
+function read(value: unknown, at = parent): AnsweredCall {
+  return { ...meta, method: "state_getStorage", params: [key, at], why: "NextFeeMultiplier", result: value, seq: 2 };
+}
+function use(calls: AnsweredCall[]) {
+  vi.spyOn(bundles, "paymentCalls").mockReturnValue({ ...source, calls });
+}
+afterEach(() => vi.restoreAllMocks());
+
+it("derives the plain storage key and appends exactly one parent read", () => {
+  const derived = Buffer.concat(["TransactionPayment", "NextFeeMultiplier"].map(s => twox128(Buffer.from(s))));
+  expect(key).toBe("0x" + derived.toString("hex"));
+  expect(defaultPlanner.parentMetadata(parent).map(c => [c.method, ...c.params])).toEqual([
+    ["state_getMetadata", parent], ["state_getRuntimeVersion", parent], ["state_getStorage", key, parent],
+  ]);
+});
+it("replays a legacy bundle with observed fees and an unknown multiplier", () => {
+  const text = renderFeeLevel(feeLevel(fixture));
+  expect(text).toContain("Fee multiplier: UNKNOWN (no exact-parent read)");
+  expect(text).toContain("fee including tip 0.022330119995775788 FLOP");
+  expect(text).toContain("ComputeChannel.settle: UNKNOWN");
+  expect(text).toContain("block-456258 seq 2");
+  const older = new URL("../fixtures/payment-318078", import.meta.url).pathname;
+  expect(feeLevel(older).multiplier).toBe("UNKNOWN (no exact-parent read)");
+});
+it("keeps a recorded null unknown without applying the storage default", () => {
+  use([...source.calls, read(null)]);
+  const decoder = vi.spyOn(scale, "decodeStorageValue");
+  expect(feeLevel(fixture).multiplier).toContain("UNKNOWN (null");
+  expect(decoder).not.toHaveBeenCalled();
+});
+it("holds a well-formed non-null observation behind the actual reviewed storage door", () => {
+  use([...source.calls, read("0x" + "00".repeat(16))]);
+  expect(feeLevel(fixture).multiplier).toMatch(/UNKNOWN.*not a storage entry/);
+});
+it.each([0n, 1n, 1000000000000000000n, 123456789012345678910n])("formats an admitted FixedU128 exactly (%s)", value => {
+  const buf = Buffer.alloc(16);
+  buf.writeBigUInt64LE(value & ((1n << 64n) - 1n));
+  buf.writeBigUInt64LE(value >> 64n, 8);
+  use([...source.calls, read("0x" + buf.toString("hex"))]);
+  // T2 contract double. The preceding test exercises the unmodified production admission rule.
+  const decode = vi.spyOn(scale, "decodeStorageValue").mockImplementation(input => {
+    expect(Buffer.from(input.answer!)).toEqual(buf);
+    expect(input).toMatchObject({ pallet: "TransactionPayment", entry: "NextFeeMultiplier", keys: [] });
+    return { decoded: true, stored: true, value: value.toString(), reviewed: { ...sourceShape } };
+  });
+  const report = feeLevel(fixture);
+  const expected = new Map([[0n, "0"], [1n, "0.000000000000000001"], [1000000000000000000n, "1"], [123456789012345678910n, "123.45678901234567891"]]);
+  expect(report.multiplier).toBe(expected.get(value) + " (raw " + value + ", " + meta.attemptName + " seq 2)");
+  expect(report.rows.length).toBeGreaterThan(0);
+  expect(decode).toHaveBeenCalledOnce();
+});
+const sourceShape = REVIEWED.find(r => r.specVersion === 1014042 && r.specName === "flop-testnet")!;
+it("refuses a child read even alongside a different exact parent value", () => {
+  const childRead = read("0x" + "02".repeat(16), child);
+  expect(() => multiplierRead([childRead], parent)).toThrow(/exact storage key/);
+  expect(() => multiplierRead([childRead, read("0x" + "01".repeat(16))], parent)).toThrow(/ambiguous/);
+});
+it("refuses duplicate, conflicting, substituted, truncated and trailing answers", () => {
+  expect(() => multiplierRead([read(null), read(null)], parent)).toThrow(/ambiguous/);
+  expect(() => multiplierRead([read(null), read("0x" + "01".repeat(16))], parent)).toThrow(/ambiguous/);
+  expect(() => multiplierRead([{ ...read(null), params: [child, parent] }], parent)).toThrow(/exact storage key/);
+  for (const size of [0, 15, 17]) expect(() => multiplierRead([read("0x" + "01".repeat(size))], parent)).toThrow(/16 recorded bytes/);
+});
+it("rejects a foreign genesis and a disagreement between marker and parent runtime", () => {
+  use(source.calls.map(c => c.method === "chain_getBlockHash" && c.params[0] === 0 ? { ...c, result: parent } : c));
+  expect(() => feeLevel(fixture)).toThrow(/testnet genesis/);
+  use(source.calls.map(c => c.method === "state_getRuntimeVersion" && c.params[0] === parent ? { ...c, result: { specName: "flop-testnet", specVersion: 1 } } : c));
+  expect(() => feeLevel(fixture)).toThrow(/parent runtime/);
+});
+it("retains independently observed fees when the block body is missing", () => {
+  use(source.calls.filter(c => c.method !== "chain_getBlock"));
+  const report = feeLevel(fixture);
+  expect(report.rows.length).toBeGreaterThan(0);
+  expect(renderFeeLevel(report)).toContain("ComputeChannel.force_open: UNKNOWN (missing block body)");
+});
+
+const signer = "0x" + "ab".repeat(32);
+const phase = { variant: "ApplyExtrinsic", fields: 0 };
+const fee = { index: 4, phase, pallet: "TransactionPayment", event: "TransactionFeePaid", fields: { who: signer, actual_fee: "12000000000000000001", tip: "11" } };
+const outcome = { index: 5, phase, pallet: "System", event: "ExtrinsicFailed", fields: {} };
+const outer = { pallet: "ComputeChannel", name: "force_open", signer };
+it("keeps failed call fees, excludes escrow and provides the range and event locations", () => {
+  const events = [fee, outcome];
+  const second = events.map(e => ({ ...e, phase: { ...phase, fields: 1 }, index: e.index + 2 }));
+  const observed = feeRows([...events, ...second], [outer, outer]);
+  expect(observed.issues).toEqual([]);
+  expect(observed.rows.map(r => r.outcome)).toEqual(["failed", "failed"]);
+  const text = renderFeeLevel({ ...feeLevel(fixture), ...observed });
+  expect(text).toContain("12.000000000000000001 to 12.000000000000000001 FLOP");
+  expect(text).toContain("excluding tip 11.99999999999999999");
+  expect(units(observed.rows[0]!.tip)).toBe("0.000000000000000011");
+  const transfer = { ...fee, pallet: "Balances", event: "Transfer", fields: { amount: "9999" } };
+  expect(feeRows([...events, transfer, ...second], [outer, outer])).toEqual(observed);
+});
+it("excludes a settle on another pallet even when the signer and fee match", () => {
+  const sameName = { ...outer, name: "settle" };
+  const observed = feeRows([fee, outcome], [sameName]);
+  expect(observed.rows.map(row => row.name)).toEqual(["settle"]);
+  expect(feeRows([fee, outcome], [{ ...sameName, pallet: "OtherPallet" }])).toEqual({ rows: [], issues: [] });
+});
+it("excludes wrapped calls and keeps an absent call unknown", () => {
+  expect(feeRows([fee, outcome], [{ ...outer, pallet: "Utility", name: "batch" }]).rows).toEqual([]);
+  expect(feeRows([], [outer]).issues[0]).toContain("UNKNOWN");
+});
+it("refuses ambiguous fees, ambiguous outcomes, mixed indices and a payer mismatch", () => {
+  for (const events of [[fee, fee, outcome], [fee, outcome, outcome], [fee], [fee, { ...outcome, phase: { ...phase, fields: 1 } }]]) {
+    const observed = feeRows(events, [outer, outer]);
+    expect(observed.rows).toEqual([]);
+    expect(observed.issues.length).toBeGreaterThan(0);
+  }
+  expect(feeRows([fee, outcome], [{ ...outer, signer: child }]).issues[0]).toContain("mismatch");
+});

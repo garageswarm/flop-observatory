@@ -1,0 +1,42 @@
+{
+  "calls": [
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0xb8e150cd6bd70db9ad339f39d4757273d25c73013f0a948e268e1259dda980c2"
+      ],
+      "why": "Read the header for its number and parent."
+    },
+    {
+      "method": "chain_getBlock",
+      "params": [
+        "0xb8e150cd6bd70db9ad339f39d4757273d25c73013f0a948e268e1259dda980c2"
+      ],
+      "why": "Read all extrinsics in order."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xb8e150cd6bd70db9ad339f39d4757273d25c73013f0a948e268e1259dda980c2"
+      ],
+      "why": "Read the full event vector including phase and fees."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0xb8e150cd6bd70db9ad339f39d4757273d25c73013f0a948e268e1259dda980c2"
+      ],
+      "why": "Read LastRuntimeUpgrade."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0xb8e150cd6bd70db9ad339f39d4757273d25c73013f0a948e268e1259dda980c2"
+      ],
+      "why": "Identify the runtime at this state."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

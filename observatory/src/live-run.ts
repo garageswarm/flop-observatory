@@ -29,9 +29,9 @@ import { feedText, writeFeeds } from "./feed.js";
 import { attemptLog } from "./guard.js";
 import { type History, earlierOf, readHistory, usable } from "./history.js";
 import { LiveSource } from "./live-source.js";
+import { type NetworkName, networkProfile, parseNetworkName } from "./network-profile.js";
 import { buildSnapshot } from "./snapshot.js";
 import { EXIT, commandText, readFlags, sumsText } from "./run-command.js";
-import { DEVNET_GENESIS } from "./status.js";
 import { logLine, sealSnapshot } from "./store.js";
 import { Recorder } from "./tape.js";
 import type { Transport } from "./transport.js";
@@ -44,23 +44,33 @@ export interface LiveArgs {
   /** The published log: a folder of day files. One that does not exist is a first run. */
   log: string;
   sourceSha: string | null;
+  network?: NetworkName;
 }
 
 /**
- * The flags: --out <folder>, --log <folder> (the published log), and --source-sha <revision> when
- * known. --log is always given, so a run never forgets its history by a flag left out. Read as the command line
- * reads its own (src/cli.ts): each flag is --name followed by its value as the next argument, so
- * --name=value, an unknown flag, one given twice, an empty value or one that starts with -- and a
- * stray argument are each refused. Gives the reason as a string when refused.
+ * The flags: --out <folder>, --log <folder> (the published log), --source-sha <revision> when
+ * known, and optional --network <devnet|testnet>. --log is always given, so a run never forgets
+ * its history by a flag left out. Read as the command line reads its own (src/cli.ts): each flag
+ * is --name followed by its value as the next argument, so --name=value, an unknown flag, one given
+ * twice, an empty value or one that starts with -- and a stray argument are each refused. Gives
+ * the reason as a string when refused.
  */
 export function parseLiveArgs(argv: readonly string[]): LiveArgs | string {
-  const got = readFlags(argv, ["--out", "--log", "--source-sha"], "live");
+  const got = readFlags(argv, ["--out", "--log", "--source-sha", "--network"], "live");
   if (typeof got === "string") return got;
   const out = got.get("--out");
   if (out === undefined) return "missing --out";
   const log = got.get("--log");
   if (log === undefined) return "missing --log";
-  return { out, log, sourceSha: got.get("--source-sha") ?? null };
+  const rawNetwork = got.get("--network");
+  let network: NetworkName | undefined;
+  if (rawNetwork !== undefined) {
+    const parsed = parseNetworkName(rawNetwork);
+    if (parsed === null) return "--network must be devnet or testnet";
+    network = parsed;
+  }
+  const base: LiveArgs = { out, log, sourceSha: got.get("--source-sha") ?? null };
+  return network === undefined ? base : { ...base, network };
 }
 
 export interface RunOptions extends LiveArgs {
@@ -135,15 +145,16 @@ export async function runLive(transport: Transport, o: RunOptions): Promise<RunR
     // The published log first: a run that cannot build on it reads nothing from the network.
     history = readHistory(o.log);
     if (usable(history)) {
+      const profile = networkProfile(o.network ?? "devnet");
       // The inputs of the checks against earlier snapshots, the anchor among them: the source reads
       // it back by its height, and the status judges what it read against the logged hash.
-      const earlier = earlierOf(history.snapshots, DEVNET_GENESIS);
-      const source = new LiveSource(recorder, earlier.anchor?.height ?? null);
+      const earlier = earlierOf(history.snapshots, profile.genesis);
+      const source = new LiveSource(recorder, earlier.anchor?.height ?? null, profile.httpUrls);
       await source.read();
       // The snapshot time is taken once every reading is in, so no reading is later than it.
       const now = recorder.now();
       const reading = await source.upgradeReading();
-      const fresh = await buildSnapshot({ status: source, upgrade: reading === null ? null : { reading } }, { pinnedGenesis: DEVNET_GENESIS, now, sourceSha: o.sourceSha, ...earlier });
+      const fresh = await buildSnapshot({ status: source, upgrade: reading === null ? null : { reading } }, { pinnedGenesis: profile.genesis, now, sourceSha: o.sourceSha, ...earlier });
       snapshot = sealSnapshot(fresh, history.snapshots.at(-1));
       writeFileSync(join(o.out, "snapshots.jsonl"), logLine(snapshot));
       writeFeeds(o.out, snapshot);

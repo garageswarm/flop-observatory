@@ -860,7 +860,7 @@ describe("payment-check parties of a real job", () => {
     });
   });
 
-  describe("review 166 defects and rules", () => {
+  describe("payment party evidence and settlement edge cases", () => {
     const madeHex = (label: string) => "0x" + createHash("sha256").update(label).digest("hex");
 
     it("R1: issuance when agent equals miner never prints 'no parent channel record' and gives ambiguous reason", () => {

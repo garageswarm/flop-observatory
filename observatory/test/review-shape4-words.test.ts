@@ -48,3 +48,10 @@ it("prints the reviewed metadata digest in the 1014042 README entry", () => {
   const entry = /The flop-testnet 1014042 shape is [^.]+\.json,[^.]+\.\.\.[^.]+\. Its \d+ metadata bytes have SHA-256 ([0-9a-f]{64})\./.exec(README);
   expect(entry?.[1]).toBe(row!.metadataSha256);
 });
+
+it("prints the reviewed metadata digest in the 1014047 README entry", () => {
+  const row = REVIEWED.find(r => r.specName === "flop-testnet" && r.specVersion === 1014047);
+  expect(row).toBeDefined();
+  const entry = /The flop-testnet 1014047 shape is [^.]+\.json,[^.]+\.\.\.[^.]+\. Its \d+ metadata bytes have SHA-256 ([0-9a-f]{64})\./.exec(README);
+  expect(entry?.[1]).toBe(row!.metadataSha256);
+});

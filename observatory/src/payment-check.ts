@@ -1,10 +1,11 @@
+import { compareFeeSplit, FEE_BASELINE, renderFeeSplit } from "./fee-split.js";
 // All assertions here describe answers in one recorded RPC exchange.
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRegularFile } from "./files.js";
 import { parseZoned } from "./strict.js";
-import { SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
+import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
 import { readAnsweredRecording, type AnsweredCall, type RecordRun } from "./recording-reader.js";
 import { decodeBlockEvents, decodeStorageValue, escrowAccountOf, runtimeOfBlock } from "./scale/block.js";
 import { UPGRADE_KEYS } from "./upgrade-watch.js";
@@ -248,7 +249,7 @@ type RunTimes = { started: number | null; ended: number | null };
 function runTimes(run: RecordRun): RunTimes {
   return { started: parseZoned(run.started_at), ended: parseZoned(run.ended_at) };
 }
-function paymentCalls(dir: string): { calls: AnsweredCall[]; endpoints: Map<string, string>; times: Map<string, RunTimes> } {
+export function paymentCalls(dir: string): { calls: AnsweredCall[]; endpoints: Map<string, string>; times: Map<string, RunTimes> } {
   const endpoints = new Map<string, string>();
   const times = new Map<string, RunTimes>();
   if (!existsSync(join(dir, "runs"))) {
@@ -270,7 +271,7 @@ function paymentCalls(dir: string): { calls: AnsweredCall[]; endpoints: Map<stri
   });
   return { calls, endpoints, times };
 }
-function answerCall(calls: AnsweredCall[], method: string, ...params: unknown[]): AnsweredCall | undefined {
+export function answerCall(calls: AnsweredCall[], method: string, ...params: unknown[]): AnsweredCall | undefined {
   const rows = calls.filter(c => c.method === method && JSON.stringify(c.params) === JSON.stringify(params));
   if (rows.length > 1) throw Error("ambiguous recorded answer for " + method);
   return rows[0];
@@ -306,7 +307,8 @@ function expectedRaw(amount: string | undefined) {
   return expected;
 }
 export const NO_AMOUNT = "No --amount given, so nothing is compared.";
-export function checkPayment(dir: string, channel: string, amount?: string, receiptPath?: string) {
+export function checkPayment(dir: string, channel: string, amount?: string, receiptPath?: string, feeBaseline?: string) {
+  if (feeBaseline !== undefined && feeBaseline !== FEE_BASELINE) throw Error("unknown fee split baseline");
   if (!hashPattern.test(channel)) throw Error("expected a 32-byte channel ID");
   const expected = expectedRaw(amount);
   const { calls, endpoints, times } = paymentCalls(dir);
@@ -427,6 +429,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
         c.params[1] === targetHash &&
         typeof c.params[0] === "string" &&
         /^0x(?:[0-9a-f]{2})+$/.test(c.params[0]) &&
+        c.params[0] !== NEXT_FEE_MULTIPLIER_KEY &&
         c.params[0] !== SYSTEM_EVENTS_KEY &&
         c.params[0] !== UPGRADE_KEYS.lastRuntimeUpgrade,
     );
@@ -772,12 +775,18 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
           modelHashEvidence: parentModelHashEvidence,
         })
       : undefined;
+  const feeSplit = feeBaseline === undefined ? undefined : compareFeeSplit({
+    height: number, blockHash: hash, channel, specVersion, settled: settled !== undefined,
+    verifiedParent: parentRecord !== null, mixed: settledMixed, grossRaw: grossSettlementRaw,
+    minerRaw: minerPaidRaw, burnedRaw: settledBurnedRaw, fees,
+  });
   return {runtime:{specName,specVersion},buyer:buyer.value,miner:miner.value,escrowRaw:escrow.value,refundRaw,reportedRefundRaw:refund.value,reportedMinerRaw,escrowAccount,metadataSource,reportedFinalizedHead:head??null,
     measuredCompute:compute.value,cooperative,delivery,scoring:null,voucher:null,
     ...(hasChannelRead ? { grossSettlementRaw, issuances, channelAfter, transcriptCommitment } : {}),
     ...(receipt !== undefined ? { receipt } : {}),
     fieldEvidence,channel,hash,height:number,sourceSeq:vector.seq,expectedMinerRaw:expected === null ? null : String(expected),
     status:settled ? "settled" : "not seen",minerPaidRaw,matchesExpected:minerPaidRaw === null || expected === null ? null : BigInt(minerPaidRaw) === expected,
+    ...(feeSplit === undefined ? {} : { feeSplit }),
     fees,atOrUnderFinalizedHead:ancestry,
     ancestryDetail:ancestry===true && head!==hash ? "recorded head names the payment block as its direct parent"
       : endpointFinalized ? "at or under the finalized head, by this endpoint's answers; head reported by anchor run " + headCall!.attemptName + ", header read by hash in later run " + finalizedHeaderCall!.attemptName + ", by one endpoint " + anchorEndpoint + "; head height " + finalizedHeight + "; seq " + heightHashCall!.seq + "," + headCall!.seq + "," + finalizedHeaderCall!.seq + "; consensus finality was not checked"
@@ -889,5 +898,6 @@ export function renderPayment(p:ReturnType<typeof checkPayment>):string {
     }
     rows.push("Receipt note: " + p.receipt.evidence);
   }
+  if (p.feeSplit !== undefined) rows.push(renderFeeSplit(p.feeSplit));
   return rows.join("\n");
 }

@@ -1,0 +1,106 @@
+[
+  {
+    "id": "row-1014047-drop",
+    "file": "src/scale/shape.ts",
+    "find": "  Object.freeze({\n    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014047,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    \"metadataBytes\": 503668,\n    \"metadataSha256\": \"a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33\",\n    \"shapeSha256\": \"b439800909e090ffa5be4c3a10e1558b40687d9f3a13a8e21c6f015347838340\",\n    \"shapeFile\": \"shapes/flop-testnet-1014047.json\"\n  }),\n",
+    "replace": "",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "Dropping the 1014047 row refuses every 1014047 block."
+  },
+  {
+    "id": "row-1014047-spec-name",
+    "file": "src/scale/shape.ts",
+    "find": "    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014047,",
+    "replace": "    \"specName\": \"tzkv-runtime\",\n    \"specVersion\": 1014047,",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The 1014047 row is keyed by testnet's spec name flop-testnet."
+  },
+  {
+    "id": "row-1014047-spec-version",
+    "file": "src/scale/shape.ts",
+    "find": "    \"specVersion\": 1014047,",
+    "replace": "    \"specVersion\": 1014046,",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The row names exact spec version 1014047 and never a skipped intermediate spec."
+  },
+  {
+    "id": "row-1014047-genesis",
+    "file": "src/scale/shape.ts",
+    "find": "    \"specVersion\": 1014047,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",",
+    "replace": "    \"specVersion\": 1014047,\n    \"genesisHash\": \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The 1014047 row is pinned to testnet's genesis hash."
+  },
+  {
+    "id": "row-1014047-metadata-bytes",
+    "file": "src/scale/shape.ts",
+    "find": "    \"metadataBytes\": 503668,",
+    "replace": "    \"metadataBytes\": 503669,",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The 1014047 row pins the exact 503668 metadata byte length."
+  },
+  {
+    "id": "row-1014047-metadata-sha",
+    "file": "src/scale/shape.ts",
+    "find": "    \"metadataSha256\": \"a796db3dac165c10",
+    "replace": "    \"metadataSha256\": \"a796db3dac165c11",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The 1014047 row pins the exact metadata sha256 digest."
+  },
+  {
+    "id": "row-1014047-shape-sha",
+    "file": "src/scale/shape.ts",
+    "find": "    \"shapeSha256\": \"b439800909e090ff",
+    "replace": "    \"shapeSha256\": \"b439800909e090fe",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The 1014047 row pins the exact shape file sha256 digest."
+  },
+  {
+    "id": "row-1014047-shape-file",
+    "file": "src/scale/shape.ts",
+    "find": "    \"shapeFile\": \"shapes/flop-testnet-1014047.json\"",
+    "replace": "    \"shapeFile\": \"shapes/flop-testnet-1014042.json\"",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The 1014047 row names shapes/flop-testnet-1014047.json, never an earlier shape."
+  },
+  {
+    "id": "diff-1014042-1014047-reason-variant",
+    "file": "shapes/diff-flop-testnet-1014042-1014047.txt",
+    "find": "variant DeclaredGpuInventoryChanged added at index 2 ()",
+    "replace": "variant DeclaredGpuInventoryChanged added at index 3 ()",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The committed shape diff matches a fresh shapeDiff run byte for byte on reason variant #2."
+  },
+  {
+    "id": "diff-1014042-1014047-attested-event",
+    "file": "shapes/diff-flop-testnet-1014042-1014047.txt",
+    "find": "variant HardwareRevalidationAttested added at index 7",
+    "replace": "variant HardwareRevalidationAttested added at index 6",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The committed shape diff matches a fresh shapeDiff run byte for byte on event #7."
+  },
+  {
+    "id": "diff-1014042-1014047-renewal-event",
+    "file": "shapes/diff-flop-testnet-1014042-1014047.txt",
+    "find": "variant RecoveryRenewalRequested added at index 8",
+    "replace": "variant RecoveryRenewalRequested added at index 9",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The committed shape diff matches a fresh shapeDiff run byte for byte on event #8."
+  },
+  {
+    "id": "readme-1014047-listed",
+    "file": "README.md",
+    "find": "This tree includes testnet 1014035, 1014039, 1014040, 1014042 and 1014047.",
+    "replace": "This tree includes testnet 1014035, 1014039, 1014040 and 1014042. The separate 1014047 row is absent here.",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The README lists 1014047 among the tree's reviewed testnet rows."
+  },
+  {
+    "id": "readme-1014047-digests",
+    "file": "README.md",
+    "find": "Its 503668 metadata bytes have SHA-256 a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33.",
+    "replace": "Its 503668 metadata bytes have SHA-256 a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba34.",
+    "test": "test/runtime-testnet-1014047-reader.test.ts",
+    "why": "The README prints the exact reviewed 1014047 metadata digest."
+  }
+]

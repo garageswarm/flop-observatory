@@ -10,6 +10,8 @@ import { type AnsweredCall, readAnsweredRecording } from "../recording-reader.js
 import { decodeBlockEvents, escrowAccountOf, runtimeOfBlock } from "../scale/block.js";
 import { UPGRADE_KEYS } from "../upgrade-watch.js";
 
+/** The parent-state fee multiplier for the next block. */
+export const NEXT_FEE_MULTIPLIER_KEY = "0x3f1467a096bcd71a5b6a0c8155e208103f2edf3bdf381debe331ab7446addfdc";
 /** The storage key of System.Events: twox128("System") then twox128("Events") (test/channel-cost.test.ts derives it). */
 export const SYSTEM_EVENTS_KEY = "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7";
 

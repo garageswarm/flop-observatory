@@ -2,12 +2,13 @@
 // The live network status command. Its one transport comes from src/net-root.ts, the one module in
 // src that names the global socket class and the global HTTP call.
 //
-//   node dist/live-bin.js --out <a new folder> --log <the published log folder> [--source-sha <revision>]
+//   node dist/live-bin.js --out <a new folder> --log <the published log folder> [--network <devnet|testnet>] [--source-sha <revision>]
 //
-// It reads the published log, then FLOP devnet read only, writes the output folder src/live-run.ts
+// It reads the published log, then FLOP devnet (default) or testnet read only, writes the output folder src/live-run.ts
 // describes, prints one GitHub Actions notice line with what the snapshot says, and exits with the
 // code live-run gives.
 import { parseLiveArgs, runLive } from "./live-run.js";
+import { networkProfile } from "./network-profile.js";
 import { EXIT, endCommand } from "./run-command.js";
 import { realTransport } from "./net-root.js";
 
@@ -17,7 +18,8 @@ if (typeof args === "string") {
   process.exit(EXIT.usage);
 }
 
-const transport = realTransport();
+const profile = networkProfile(args.network ?? "devnet");
+const transport = realTransport(undefined, undefined, profile.rpcUrl);
 
 runLive(transport, { ...args, clock: () => new Date().toISOString() }).then(
   (r) => endCommand("observatory live", r.code, r.notice, r.reason),

@@ -2,7 +2,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkPayment } from "../src/payment-check.js";
+import { createHash } from "node:crypto";
+import { checkPayment, renderPayment } from "../src/payment-check.js";
 import { sample } from "./helpers/payment-sample.js";
 
 const OBS_ROOT = new URL("../", import.meta.url).pathname;
@@ -42,6 +43,7 @@ interface RefRow {
 
 interface ObservedRun {
   recording: string;
+  withFeeSplit?: boolean;
   withAmount: boolean;
   withReceipt: boolean;
   hasChannelRead: boolean;
@@ -225,6 +227,10 @@ function runReferenceMatrix(pageText: string): { refs: RefRow[]; runs: ObservedR
     const recDir = join(OBS_ROOT, ref.recording);
     const noAmt = checkPayment(recDir, ref.channel) as Record<string, unknown>;
     const rcptPath = makeSampleReceipt(recDir, ref.channel, rcptDir, ref.recording.replaceAll("/", "_"), noAmt);
+    runs.push({
+      recording: ref.recording, withAmount: false, withReceipt: false, hasChannelRead: true,
+      withFeeSplit: true, output: checkPayment(recDir, ref.channel, undefined, undefined, "testnet-1014042"),
+    });
     runs.push({ recording: ref.recording, withAmount: false, withReceipt: false, hasChannelRead: true, output: noAmt });
     runs.push({
       recording: ref.recording,
@@ -248,6 +254,10 @@ function runReferenceMatrix(pageText: string): { refs: RefRow[]; runs: ObservedR
       output: checkPayment(recDir, ref.channel, ref.amount, rcptPath) as Record<string, unknown>,
     });
   }
+  runs.push({
+    recording: NO_CHANNEL_FIXTURE, withAmount: false, withReceipt: false, hasChannelRead: false,
+    withFeeSplit: true, output: checkPayment(join(OBS_ROOT, NO_CHANNEL_FIXTURE), NO_CHANNEL_ID, undefined, undefined, "testnet-1014042"),
+  });
   return { refs, runs };
 }
 
@@ -276,7 +286,13 @@ function validateConditionalPresence(pageText: string, refRuns: readonly Observe
   const byField = new Map(parseFieldTable(pageText).map((r) => [r.field, r]));
   const hasKey = (out: Record<string, unknown>, path: string) => collectKeyPaths(out).has(path);
 
+  for (const row of byField.values()) {
+    if ((row.field === "feeSplit" || row.field.startsWith("feeSplit.")) && !row.whenPresent.includes("`--fee-split`")) {
+      throw new Error(row.field + " must document presence with --fee-split");
+    }
+  }
   for (const run of refRuns) {
+    if (hasKey(run.output, "feeSplit") !== Boolean(run.withFeeSplit)) throw new Error("feeSplit presence disagrees with flag");
     if (run.withReceipt) {
       if (!hasKey(run.output, "receipt")) throw new Error("expected receipt when --receipt is passed");
     } else {
@@ -496,6 +512,9 @@ function sourceEnums(): Map<string, Set<string>> {
 function validateEnums(pageText: string, runs: readonly ObservedRun[]): void {
   const documented = parseEnumTable(pageText);
   const expected = sourceEnums();
+  if (JSON.stringify([...(documented.get("feeSplit.verdict") ?? [])].sort()) !== JSON.stringify(["CHANGED", "SAME", "UNKNOWN"])) {
+    throw new Error("feeSplit.verdict must list exactly SAME, CHANGED and UNKNOWN");
+  }
   for (const [field, vals] of expected.entries()) {
     const docVals = documented.get(field);
     if (!docVals) throw new Error(`enum table missing field ${field}`);
@@ -505,6 +524,10 @@ function validateEnums(pageText: string, runs: readonly ObservedRun[]): void {
   }
   for (const run of runs) {
     const out = run.output;
+    const split = out.feeSplit as { verdict: string } | undefined;
+    if (split !== undefined && !documented.get("feeSplit.verdict")?.has(split.verdict)) {
+      throw new Error("emitted feeSplit.verdict absent from enum table: " + split.verdict);
+    }
     if (!documented.get("status")?.has(String(out.status))) {
       throw new Error(`status value ${String(out.status)} missing from enum table`);
     }
@@ -847,4 +870,16 @@ describe("payment check JSON answer shape page and offline parity", () => {
     expect(opening).toMatch(/When present/i);
     expect(opening).toMatch(/`?UNKNOWN`?, never `?0`?, and never treated as satisfied/i);
   });
+});
+
+it("keeps both default receipt formats byte identical when the fee comparison is omitted", () => {
+  const dir = join(OBS_ROOT, "fixtures/payment-456258-with-channel");
+  const channel = "0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba";
+  const plain = checkPayment(dir, channel);
+  const digest = (s: string) => createHash("sha256").update(s + "\n").digest("hex");
+  expect(digest(JSON.stringify(plain, null, 2))).toBe("fb7405bd48dd11210fda82f31afa9b2a8020b863d2d42cf06c3949c9c79c2ceb");
+  expect(digest(renderPayment(plain))).toBe("80b3046043e90696f959ae0ccf44a63e46af78b10859e668fb16b8d1468bdcc8");
+  const { feeSplit, ...rest } = checkPayment(dir, channel, undefined, undefined, "testnet-1014042");
+  expect(rest).toEqual(plain);
+  expect(feeSplit?.verdict).toBe("SAME");
 });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
@@ -23,4 +23,28 @@ test("the recording reader explains its current file input", () => {
 test("public product copy uses current product terms", () => {
   assert.doesNotMatch(JSON.parse(read("package.json")).description, /\bM0\b/);
   assert.doesNotMatch(read("README.md"), /mutants\/payment-check\.json|fixtures\/issue-1987/);
+});
+
+test("CLI forwards the fee baseline and refuses an unknown baseline", () => {
+  const args = ["dist/cli.js", "check-payment", "--recording", "fixtures/payment-318078",
+    "--channel", channel, "--fee-split"];
+  const options = { cwd: new URL("../", import.meta.url), encoding: "utf8" };
+  const valid = spawnSync(process.execPath, [...args, "testnet-1014042"], options);
+  assert.equal(valid.status, 0, valid.stderr);
+  const { feeSplit } = JSON.parse(valid.stdout);
+  assert.equal(feeSplit.baseline, "testnet-1014042");
+  assert.equal(feeSplit.verdict, "UNKNOWN");
+  const invalid = spawnSync(process.execPath, [...args, "unrecognised"], options);
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /unknown fee split baseline/);
+});
+
+test("offline fee-level CLI reads the legacy bundle and leaves its multiplier unknown", () => {
+  const run = spawnSync(process.execPath, ["dist/cli.js", "fee-level", "--recording", "fixtures/payment-456258-with-channel"],
+    { cwd: new URL("../", import.meta.url), encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /^Fee multiplier: UNKNOWN \(no exact-parent read\)$/m);
+  assert.match(run.stdout, /fee including tip 0\.022330119995775788 FLOP/);
+  assert.match(run.stdout, /^ComputeChannel\.force_open: UNKNOWN/m);
 });

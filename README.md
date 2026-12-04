@@ -54,6 +54,8 @@ The answer names where its figures come from. Anything the recorded block does n
 
 [observatory/README.md](observatory/README.md) explains each line of the answer, and the package's other commands.
 
+For testnet runtime 1014047 metadata changes, settlement amounts, and observed fees, see [Runtime 1014047](observatory/README.md#runtime-1014047).
+
 If you use a coding agent, point it at [AGENTS.md](AGENTS.md).
 
 ## License

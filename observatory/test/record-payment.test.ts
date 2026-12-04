@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { SYSTEM_EVENTS_KEY } from "../src/channel-cost/recordings.js";
+import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY } from "../src/channel-cost/recordings.js";
 import { READ_ONLY_RPC_METHODS, attemptLog, resetAttempts } from "../src/guard.js";
 import { checkPayment } from "../src/payment-check.js";
 import {
@@ -94,6 +94,7 @@ function loadFixtureWorld(fixtureName: string, height: number, channel: string):
   const header = answers.get(JSON.stringify(["chain_getHeader", [blockHash]])) as { parentHash: string };
   const parentHash = header.parentHash;
   const finalizedHead = answers.get(JSON.stringify(["chain_getFinalizedHead", []])) as string;
+  answers.set(JSON.stringify(["state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, parentHash]]), null);
   answers.set(JSON.stringify(["chain_getBlockHash", [height - 1]]), parentHash);
   if (!answers.has(JSON.stringify(["chain_getHeader", [finalizedHead]]))) {
     answers.set(JSON.stringify(["chain_getHeader", [finalizedHead]]), {
@@ -251,7 +252,12 @@ describe("flop-observatory record-payment", () => {
       expect(world.blockHash).not.toBe(world.parentHash);
       const out = join(makeTempDir("obs-rp-b2-"), "out");
 
+      const parentValue = "0x" + "01".repeat(16);
+      const childValue = "0x" + "02".repeat(16);
       const strict = makeScriptedFactory(world, (method, params) => {
+        if (method === "state_getStorage" && params[0] === NEXT_FEE_MULTIPLIER_KEY) {
+          return { result: params[1] === world.parentHash ? parentValue : childValue };
+        }
         if (method === "state_getMetadata" && params[0] !== world.parentHash) {
           return { error: { code: -32000, message: "metadata must be at parentHash" } };
         }
@@ -283,8 +289,15 @@ describe("flop-observatory record-payment", () => {
       const metaList = JSON.parse(readFileSync(join(out, "lists/parent-metadata.json"), "utf8")) as {
         calls: { method: string; params: unknown[] }[];
       };
-      expect(metaList.calls[0]).toMatchObject({ method: "state_getMetadata", params: [world.parentHash] });
+      expect(metaList.calls.map(({ method, params }) => [method, params])).toEqual([
+        ["state_getMetadata", [world.parentHash]],
+        ["state_getRuntimeVersion", [world.parentHash]],
+        ["state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, world.parentHash]],
+      ]);
 
+      const tape = readFileSync(join(out, "runs/parent-metadata/tape.jsonl"), "utf8").trimEnd().split("\n");
+      expect(JSON.parse(tape.at(-1)!)).toMatchObject({ seq: 2, answer: { result: parentValue },
+        request: { method: "state_getStorage", params: [NEXT_FEE_MULTIPLIER_KEY, world.parentHash] } });
       const chanList = JSON.parse(readFileSync(join(out, "lists/channel.json"), "utf8")) as {
         calls: { method: string; params: unknown[] }[];
       };
@@ -386,7 +399,7 @@ describe("flop-observatory record-payment", () => {
     const metaList = JSON.parse(readFileSync(join(outSuccess, "lists/parent-metadata.json"), "utf8")) as {
       calls: { method: string; params: unknown[] }[];
     };
-    for (const c of metaList.calls) expect(c.params[0]).toBe(world.parentHash);
+    for (const c of metaList.calls) expect(c.params.at(-1)).toBe(world.parentHash);
     const chanList = JSON.parse(readFileSync(join(outSuccess, "lists/channel.json"), "utf8")) as {
       calls: { method: string; params: unknown[] }[];
     };
@@ -828,7 +841,7 @@ describe("flop-observatory record-payment", () => {
     expect(readdirSync(join(noChOut, "runs")).sort()).toEqual(["anchor", "block", "head-header", "parent-metadata"]);
     expect(
       recNoCh.asked.filter(
-        (c) => c.method === "state_getStorage" && c.params[0] !== SYSTEM_EVENTS_KEY && c.params[0] !== UPGRADE_KEYS.lastRuntimeUpgrade,
+        (c) => c.method === "state_getStorage" && c.params[0] !== NEXT_FEE_MULTIPLIER_KEY && c.params[0] !== SYSTEM_EVENTS_KEY && c.params[0] !== UPGRADE_KEYS.lastRuntimeUpgrade,
       ),
     ).toEqual([]);
     const checkedNoCh = checkPayment(noChOut, world.channel, "2.975");

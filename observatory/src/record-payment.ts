@@ -4,7 +4,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
+import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
 import { readRegularFile } from "./files.js";
 import { readyOutFolder, runRecord } from "./record-run.js";
 import { readAnsweredRecording, requestListText, type AnsweredCall, type RequestCall } from "./recording-reader.js";
@@ -115,6 +115,7 @@ export const defaultPlanner: PaymentPlanner = {
     return [
       { method: "state_getMetadata", params: [parentHash], why: "Read metadata at this exact parent state." },
       { method: "state_getRuntimeVersion", params: [parentHash], why: "Identify the runtime at this exact parent state." },
+      { method: "state_getStorage", params: [NEXT_FEE_MULTIPLIER_KEY, parentHash], why: "Read TransactionPayment.NextFeeMultiplier at the parent that prices this block." },
     ];
   },
   channel(storageKeyHex: string, parentHash: string, blockHash: string, channelId: string): RequestCall[] {

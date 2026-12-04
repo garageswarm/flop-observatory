@@ -41,6 +41,25 @@ Every emitted top-level, nested object, and array-element key path across `check
 | `matchesExpected` | `boolean`, `null` | always | Whether `minerPaidRaw` equals `expectedMinerRaw` bit for bit. | Exact `BigInt(minerPaidRaw) === expected` comparison when both exist. | `null` when `--amount` is omitted (`no --amount given`) or when `minerPaidRaw` is `null` (`missing verified miner transfer`). |
 | `measuredCompute` | `string`, `null` | always | Chain-recorded compute units (`ComputeChannel.Settled.aggregate_gn`) as an integer string. | `fieldEvidence.measuredCompute` (`ComputeChannel.Settled.aggregate_gn`). | `null` when no `ComputeChannel.Settled` event for this channel appears in the block; says nothing about output quality. |
 | `cooperative` | `boolean`, `null` | always | Whether settlement was cooperative (`ComputeChannel.Settled.cooperative`). | `fieldEvidence.cooperative` (`System.Events` `seq` and event index). | `null` when no `ComputeChannel.Settled` event for this channel appears in the block. |
+| `feeSplit` | `object` | with `--fee-split` | Settlement shares compared with the named baseline. | One block, channel and executing runtime. | Omitted without the flag. |
+| `feeSplit.baseline` | `string` | with `--fee-split` | Selected baseline ID. | The value of `--fee-split`. | Omitted without the flag. |
+| `feeSplit.height` | `number` | with `--fee-split` | Payment block height. | Same as `height`. | Omitted without the flag. |
+| `feeSplit.blockHash` | `string` | with `--fee-split` | Payment block hash. | Same as `hash`. | Omitted without the flag. |
+| `feeSplit.channel` | `string` | with `--fee-split` | Channel being checked. | Same as `channel`. | Omitted without the flag. |
+| `feeSplit.specVersion` | `number` | with `--fee-split` | Executing runtime version. | Same as `runtime.specVersion`. | Omitted without the flag. |
+| `feeSplit.grossRaw` | `string`, `null` | with `--fee-split` | Gross settlement in raw units. | Same calculation as `grossSettlementRaw`. | Null when the parent read or settlement components are missing or ambiguous. |
+| `feeSplit.legsRaw` | `object` | with `--fee-split` | Recorded raw amounts for the four escrow legs. | Matched miner transfer and settlement-phase events. | Omitted without the flag. |
+| `feeSplit.legsRaw.miner` | `string`, `null` | with `--fee-split` | Miner payout in raw units. | Escrow transfer to the miner. | Null without a unique verified transfer. |
+| `feeSplit.legsRaw.validator` | `string`, `null` | with `--fee-split` | Validator fee in raw units. | ValidatorFeeAccrued.amount. | Null without exactly one attributed event. |
+| `feeSplit.legsRaw.audit` | `string`, `null` | with `--fee-split` | Audit earmark in raw units. | AuditFeeEarmarked.amount. | Null without exactly one attributed event. |
+| `feeSplit.legsRaw.burn` | `string`, `null` | with `--fee-split` | Amount burned in raw units. | Settled.burned. | Null without a recorded burn. |
+| `feeSplit.ratios` | `object`, `null` | with `--fee-split` | Measured shares as unreduced integer fractions. | Four attributable nonnegative legs closing to positive gross. | Null without those conditions. Fractional baseline units retain measured ratios. |
+| `feeSplit.ratios.miner` | `string` | with `--fee-split` and measured ratios | Raw miner amount divided by gross, written as numerator/denominator. | `feeSplit.legsRaw.miner` and `feeSplit.grossRaw`. | Absent when ratios are null or the flag is omitted. |
+| `feeSplit.ratios.validator` | `string` | with `--fee-split` and measured ratios | Raw validator amount divided by gross, written as numerator/denominator. | `feeSplit.legsRaw.validator` and `feeSplit.grossRaw`. | Absent when ratios are null or the flag is omitted. |
+| `feeSplit.ratios.audit` | `string` | with `--fee-split` and measured ratios | Raw audit amount divided by gross, written as numerator/denominator. | `feeSplit.legsRaw.audit` and `feeSplit.grossRaw`. | Absent when ratios are null or the flag is omitted. |
+| `feeSplit.ratios.burn` | `string` | with `--fee-split` and measured ratios | Raw burn amount divided by gross, written as numerator/denominator. | `feeSplit.legsRaw.burn` and `feeSplit.grossRaw`. | Absent when ratios are null or the flag is omitted. |
+| `feeSplit.verdict` | `string` | with `--fee-split` | Result of the exact comparison. | Measured shares compared with baseline percentages. | Omitted without the flag. |
+| `feeSplit.reason` | `string` | with `--fee-split` | Explanation for the verdict. | Evidence check, representability or differing legs. | Omitted without the flag. |
 | `grossSettlementRaw` | `string`, `null` | present when parent channel read is recorded | Sum of `Settled.miner_paid`, `ValidatorFeeAccrued.amount`, `AuditFeeEarmarked.amount`, and `Settled.burned`. | `fieldEvidence.grossSettlementRaw` (event indexes of all four parts in the settlement extrinsic). | `null` when no `Settled` event appears or any of the four settlement components is missing or ambiguous; absent without a parent channel read. |
 | `scoring` | `null` | always | Reserved placeholder for scoring applicability; never a measured scoring result. | `fieldEvidence.scoring` (`No recorded scoring or voucher activation block establishes applicability.`). | Always `null` because no recorded scoring or voucher activation block establishes applicability. |
 | `voucher` | `null` | always | Reserved placeholder for voucher applicability; never a measured voucher result. | `fieldEvidence.voucher` (`No recorded scoring or voucher activation block establishes applicability.`). | Always `null` because no recorded scoring or voucher activation block establishes applicability. |
@@ -118,6 +137,7 @@ Exact allowed string values from checker logic and `shapes/flop-testnet-1014042.
 | Field | Allowed string values |
 |---|---|
 | `status` | `settled`, `not seen` |
+| `feeSplit.verdict` | `SAME`, `CHANGED`, `UNKNOWN` |
 | `fees[].kind` | `validator`, `audit earmark`, `transaction` |
 | `fees[].payerRole` | `buyer`, `miner`, `another account` |
 | `issuances[].beneficiaryRole` | `buyer`, `miner`, `another account` |
@@ -126,3 +146,9 @@ Exact allowed string values from checker logic and `shapes/flop-testnet-1014042.
 | `transcriptCommitment.retention` | `Ephemeral`, `Leased` |
 | `delivery.status` | `unlinked` |
 | `receipt.claims[].status` | `match`, `mismatch`, `not_checked`, `unknown` |
+
+### Optional settlement fee split
+
+With `--fee-split testnet-1014042`, the receipt also contains `feeSplit`. It identifies the baseline, height, block hash, channel and executing spec version. `grossRaw` and `legsRaw.{miner,validator,audit,burn}` are decimal integer strings or null for missing evidence. `ratios` holds exact numerator/denominator strings for these four legs when attributable and closed, otherwise null. Every verdict has a reason.
+
+`SAME` requires an exact 85/14/1/0 split of positive gross. `CHANGED` identifies differing legs. `UNKNOWN` covers missing or ambiguous attribution, a missing parent channel, nonpositive gross, a negative escrow leg, or a denominator that requires an unreviewed rounding rule. The latter retains the measured ratios. Existing recording refusals still apply. Fees paid for extrinsic inclusion, refunds and non-FLOP issuances fall outside gross.

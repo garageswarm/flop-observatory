@@ -15,15 +15,16 @@ All `check-payment` refusals print `flop-observatory: <message>` to `stderr` and
 
 | Message template | Stream | Exit | Category | Meaning | What to do next |
 |---|---|---|---|---|---|
-| `usage: flop-observatory <status\|escrow\|census\|drift\|snapshot\|channel-cost\|check-payment\|record-payment\|miner-board> ...` | `stderr` | `2` | `usage` | Unknown or missing subcommand name passed to the CLI binary. | Pass a valid subcommand such as `check-payment` or `record-payment`. |
+| `usage: flop-observatory <status\|escrow\|census\|drift\|snapshot\|channel-cost\|check-payment\|fee-level\|record-payment\|miner-board> ...` | `stderr` | `2` | `usage` | Unknown or missing subcommand name passed to the CLI binary. | Pass a valid subcommand such as `check-payment` or `record-payment`. |
 | `<arg> is no flag's value; every argument is --name followed by its value` | `stderr` | `2` | `flag` | Bare positional argument passed instead of `--name value`. | Pass every option as `--flag value` (for example `--channel 0x...`). |
 | `<arg>: give a flag's value as the next argument, not after =` | `stderr` | `2` | `flag` | Flag used `=` syntax (`--channel=...`) instead of space-separated value. | Separate the flag name and its value with a space instead of `=`. |
-| `<flag> is not a flag <command> reads` | `stderr` | `2` | `flag` | Unrecognized flag name for `check-payment` (such as `--now` or a typo). | Remove or fix the unsupported flag; valid flags are `--recording`, `--channel`, `--amount`, `--format`, `--network`, and `--receipt`. |
+| `<flag> is not a flag <command> reads` | `stderr` | `2` | `flag` | Unrecognized flag name for `check-payment` (such as `--now` or a typo). | Remove or fix the unsupported flag; valid flags are `--recording`, `--channel`, `--amount`, `--format`, `--network`, `--receipt`, and `--fee-split`. |
 | `<flag> is given twice` | `stderr` | `2` | `flag` | Single-valued flag supplied more than once on the command line. | Keep only one occurrence of that flag on the command line. |
 | `<flag> needs a value` | `stderr` | `2` | `flag` | Flag has no following value, an empty string `""`, or another flag immediately after it. | Provide a non-empty value directly after the flag name. |
 | `missing --recording` | `stderr` | `2` | `usage` | Required `--recording` flag was omitted. | Add `--recording <dir>` pointing to the saved bundle folder. |
 | `missing --channel` | `stderr` | `2` | `usage` | Required `--channel` flag was omitted. | Add `--channel 0x...` with the 32-byte channel ID. |
 | `check-payment requires a testnet recording` | `stderr` | `2` | `usage` | `--network` was passed with a value other than `testnet`. | Omit `--network` or pass `--network testnet` when checking testnet recordings. |
+| `unknown fee split baseline` | `stderr` | `2` | `flag` | The requested settlement comparison baseline is unknown. | Pass `--fee-split testnet-1014042`. |
 | `expected text or json output` | `stderr` | `2` | `flag` | `--format` received a value other than `text` or `json`. | Pass `--format json` (default) or `--format text`. |
 | `expected a 32-byte channel ID` | `stderr` | `2` | `usage` | `--channel` is not `0x` followed by 64 lowercase hex digits. | Pass the exact 32-byte channel ID (`0x` plus 64 lowercase hex digits). |
 | `expected an exact FLOP amount` | `stderr` | `2` | `usage` | `--amount` is negative, uses exponent notation, has leading zeros, has over 18 decimals, or is non-numeric. | Pass a plain non-negative decimal FLOP string with at most 18 fractional digits, or omit `--amount`. |

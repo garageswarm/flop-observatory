@@ -758,7 +758,7 @@ describe("flop-testnet 1014042 decoder row, new event variants and recording rea
 
   it("README.md lists 1014042 among the reviewed testnet rows", () => {
     const readme = readPkg("README.md");
-    expect(readme).toContain("This tree includes testnet 1014035, 1014039, 1014040 and 1014042.");
+    expect(readme).toContain("This tree includes testnet 1014035, 1014039, 1014040, 1014042 and 1014047.");
     expect(readme).not.toContain("The separate 1014042 row is absent here.");
   });
 });

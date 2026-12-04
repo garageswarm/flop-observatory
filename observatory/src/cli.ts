@@ -34,6 +34,7 @@ import type { UpgradeReading } from "./upgrade-watch.js";
 import { checkPayment, renderPayment } from "./payment-check.js";
 import { factSourcesFor, minerBoard, readOurs, renderBoard, renderSources, sourcesFor } from "./miner-board.js";
 import { realTransport } from "./net-root.js";
+import { feeLevel, renderFeeLevel } from "./fee-level.js";
 import { parseRecordPaymentArgs, runRecordPayment } from "./record-payment.js";
 import { RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS } from "./record-run.js";
 import { EXIT } from "./run-command.js";
@@ -43,7 +44,8 @@ const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** The flags each command reads. A flag in many may be given more than once, any other once. */
 const COMMANDS = new Map<string, { one: readonly string[]; many: readonly string[] }>([
   ["channel-cost", { one: ["--recordings", "--channel", "--format", "--network"], many: [] }],
-  ["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt"], many: [] }],
+  ["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }],
+  ["fee-level", { one: ["--recording"], many: [] }],
   ["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha"], many: [] }],
   ["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network"], many: [] }],
   ["status", { one: ["--fixtures", "--now"], many: [] }],
@@ -67,7 +69,7 @@ function parse(argv: readonly string[]): Args {
   const rest = [...argv];
   const cmd = rest.shift();
   const known = cmd === undefined ? undefined : COMMANDS.get(cmd);
-  if (cmd === undefined || known === undefined) fail("usage: flop-observatory <status|escrow|census|drift|snapshot|channel-cost|check-payment|record-payment|miner-board> ...");
+  if (cmd === undefined || known === undefined) fail("usage: flop-observatory <status|escrow|census|drift|snapshot|channel-cost|check-payment|fee-level|record-payment|miner-board> ...");
   const refuse = (why: string): never => fail(cmd === "census" ? `census refused (request): ${why}` : why);
   const flags = new Map<string, string[]>();
   while (rest.length > 0) {
@@ -193,12 +195,16 @@ async function main(): Promise<void> {
     else process.stdout.write(renderBoard(board) + "\n");
     return;
   }
+  if (cmd === "fee-level") {
+    process.stdout.write(renderFeeLevel(feeLevel(need(a, "--recording"))) + "\n");
+    return;
+  }
   if (cmd === "check-payment") {
     const network=a.flags.get("--network")?.at(0)??"testnet";
     if(network!=="testnet")fail("check-payment requires a testnet recording");
     const format=a.flags.get("--format")?.at(0)??"json";
     if(format!=="text" && format!=="json")fail("expected text or json output");
-    const payment=checkPayment(need(a,"--recording"),need(a,"--channel"),a.flags.get("--amount")?.at(0),one(a,"--receipt"));
+    const payment=checkPayment(need(a,"--recording"),need(a,"--channel"),a.flags.get("--amount")?.at(0),one(a,"--receipt"),one(a,"--fee-split"));
     if(format==="json")print(payment);
     else process.stdout.write(renderPayment(payment)+"\n");
     return;
