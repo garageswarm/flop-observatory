@@ -2,8 +2,8 @@
 // with #! is a program, so it is named in "bin" (and its declaration file beside it, which tsc
 // writes with the same first line, is allowed because its .js is named). The other way: every
 // target "bin" names exists in dist and starts with #!. Nothing is typed here: the names come from
-// package.json and the files from dist. The check builds before it tests (scripts/check.sh: build,
-// then test); before `npm test` alone, run `npm run build` in observatory/.
+// package.json and the files from dist. `npm test` builds before it runs vitest (package.json:
+// "test" runs "build" then "test:only"); before `npm run test:only` alone, run `npm run build` in observatory/.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

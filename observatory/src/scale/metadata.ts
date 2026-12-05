@@ -10,7 +10,7 @@
 // pallet, a field or variant name of only digits, a signed extension listed twice, a map with no hasher, and a map of several hashers whose
 // key is not a tuple of as many types. It knows no pallet and no type by
 // name: what the observatory relies on is the shape pin's to say (src/scale/shape.ts).
-import { Reader, ScaleError, toHex, withinSize } from "./reader.js";
+import { MAX_INPUT_BYTES, Reader, ScaleError, toHex, withinSize } from "./reader.js";
 
 export const PRIMITIVES = Object.freeze(["bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "u256", "i8", "i16", "i32", "i64", "i128", "i256"] as const);
 export type Primitive = (typeof PRIMITIVES)[number];
@@ -202,7 +202,17 @@ function storageEntry(r: Reader, pallet: string): StorageEntry {
     throw new ScaleError(`${what}: ${t} is neither a plain entry (0) nor a map (1)`);
   }
   const fallback = r.take(r.length(`${what} default`), `${what} default`);
-  return { name, modifier: m === 0 ? "Optional" : "Default", hashers, key, value, fallback, docs: strings(r, `${what} docs`) };
+  return {
+    name,
+    modifier: m === 0 ? "Optional" : "Default",
+    hashers,
+    key,
+    value,
+    get fallback() {
+      return Uint8Array.from(fallback);
+    },
+    docs: strings(r, `${what} docs`),
+  };
 }
 
 function palletOf(r: Reader): Pallet {
@@ -220,12 +230,20 @@ function palletOf(r: Reader): Pallet {
   });
   const calls = option(r, `${what} calls`, (x) => typeId(x, `${what} calls`));
   const event = option(r, `${what} event`, (x) => typeId(x, `${what} event`));
-  const constants = list(r, `${what} constants`, (x) => ({
-    name: x.text(`${what} constant name`),
-    type: typeId(x, `${what} constant type`),
-    value: x.take(x.length(`${what} constant value`), `${what} constant value`),
-    docs: strings(x, `${what} constant docs`),
-  }));
+  const constants = list(r, `${what} constants`, (x) => {
+    const cname = x.text(`${what} constant name`);
+    const ctype = typeId(x, `${what} constant type`);
+    const rawValue = x.take(x.length(`${what} constant value`), `${what} constant value`);
+    const cdocs = strings(x, `${what} constant docs`);
+    return {
+      name: cname,
+      type: ctype,
+      get value() {
+        return Uint8Array.from(rawValue);
+      },
+      docs: cdocs,
+    };
+  });
   const named = new Set<string>();
   for (const c of constants) {
     if (named.has(c.name)) throw new ScaleError(`pallet ${name}: the constant ${JSON.stringify(c.name)} is named twice`);
@@ -301,9 +319,72 @@ function check(m: Metadata): void {
   exists(m.runtimeType, "the runtime type");
 }
 
+/** Successful parses kept, newest first, at most PARSED_MAX. A refusal is never kept. */
+const PARSED_MAX = 16;
+const PARSED: { bytes: Uint8Array; md: Metadata }[] = [];
+const SLOT = new TextEncoder();
+
+/** Bounded internal-slot copy of caller bytes; detached or oversized inputs refuse with ScaleError. */
+function copyMetadataBytes(v: Uint8Array): Uint8Array {
+  let length: number;
+  try {
+    length = Uint8Array.prototype.findLastIndex.call(v, () => true) + 1;
+    SLOT.encodeInto("", v);
+  } catch {
+    throw new ScaleError("the metadata is not bytes");
+  }
+  if (length > MAX_INPUT_BYTES) {
+    throw new ScaleError("the metadata is not bytes");
+  }
+  const own = new Uint8Array(length);
+  try {
+    Uint8Array.prototype.set.call(own, v);
+  } catch {
+    throw new ScaleError("the metadata is not bytes");
+  }
+  return own;
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.byteLength !== b.byteLength || a.length !== b.length) return false;
+  const va = new DataView(a.buffer, a.byteOffset, a.byteLength);
+  const vb = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let k = 0;
+  for (; k + 4 <= a.byteLength; k += 4) if (va.getUint32(k) !== vb.getUint32(k)) return false;
+  for (; k < a.byteLength; k++) if (va.getUint8(k) !== vb.getUint8(k)) return false;
+  return true;
+}
+
+/** Freezes every object and array below v. Byte arrays are copied on each property read. */
+function frozenDeep<T>(v: T): T {
+  if (v !== null && typeof v === "object" && !(v instanceof Uint8Array) && !Object.isFrozen(v)) {
+    Object.freeze(v);
+    for (const child of Object.values(v)) frozenDeep(child);
+  }
+  return v;
+}
+
 /** The metadata these bytes hold, or a ScaleError saying why they hold none. Pure. */
 export function parseMetadata(bytes: Uint8Array): Metadata {
   withinSize(bytes, "the metadata");
+  const ownBytes = copyMetadataBytes(bytes);
+  for (let i = 0; i < PARSED.length; i++) {
+    const kept = PARSED.at(i);
+    if (kept !== undefined && sameBytes(kept.bytes, ownBytes)) {
+      if (i > 0) {
+        PARSED.splice(i, 1);
+        PARSED.unshift(kept);
+      }
+      return kept.md;
+    }
+  }
+  const md = frozenDeep(parseOnce(ownBytes));
+  PARSED.unshift({ bytes: ownBytes, md });
+  if (PARSED.length > PARSED_MAX) PARSED.pop();
+  return md;
+}
+
+function parseOnce(bytes: Uint8Array): Metadata {
   const r = new Reader(bytes);
   const magic = toHex(r.take(4, "the magic"));
   if (magic !== MAGIC) throw new ScaleError(`not metadata: the first four bytes are ${magic}, not ${MAGIC} (meta)`);

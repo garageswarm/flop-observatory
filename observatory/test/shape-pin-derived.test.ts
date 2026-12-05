@@ -1,12 +1,11 @@
 // The pin's fourth refusal (src/scale/shape.ts pinLine): the shape derived again from the metadata
 // differs from the reviewed file. With the committed metadata bytes and the committed shape file the
 // two sha256 checks before it hold, so no input reaches it: the derivation can differ only if the
-// parse does. This file is the one test allowed a module mock (RULES.md section 4, held by
-// test/guard.test.ts): src/scale/metadata.js, whose parseMetadata here answers the real parse, or,
-// when a test turns the change on, the real parse with one stated detail changed, the index of the
-// ComputeChannel pallet, which deriveShape writes as compute_channel.index. The bytes handed in are
-// the committed bytes, unchanged. Nothing under src changes and pinLine has no seam (audit 56b900b
-// note 5, rule A-12 and G2).
+// parse does. This file is the one test allowed a module mock (RULES.md section 4):
+// src/scale/metadata.js, whose parseMetadata here answers the real parse, or, when a test turns the
+// change on, the real parse with one stated detail changed, the index of the ComputeChannel pallet,
+// which deriveShape writes as compute_channel.index. The bytes handed in are the committed bytes,
+// unchanged, and pinLine checks the derived shape again with no seam.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { parseMetadata } from "../src/scale/metadata.js";

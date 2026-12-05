@@ -31,8 +31,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.check.json",
-    "test": "vitest run",
-    "check": "npm run typecheck && npm run build && npm test"
+    "test": "npm run build && npm run test:only",
+    "test:only": "vitest run",
+    "check": "npm run typecheck && npm test"
   },
   "license": "MIT",
   "dependencies": {

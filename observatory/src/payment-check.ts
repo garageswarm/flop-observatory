@@ -7,15 +7,52 @@ import { readRegularFile } from "./files.js";
 import { parseZoned } from "./strict.js";
 import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
 import { readAnsweredRecording, type AnsweredCall, type RecordRun } from "./recording-reader.js";
-import { decodeBlockEvents, decodeStorageValue, escrowAccountOf, runtimeOfBlock } from "./scale/block.js";
+import { decodeBlockEvents, escrowAccountOf, runtimeOfBlock } from "./scale/block.js";
 import { UPGRADE_KEYS } from "./upgrade-watch.js";
+import {
+  checkPaymentVoucher,
+  matchStorageReadAt,
+  renderVoucherLines,
+  type PaymentVoucherReport,
+  type VoucherAccountStatus,
+  type VoucherAssetStatus,
+  type VoucherCampaignReport,
+  type VoucherCampaignState,
+  type VoucherCloseReason,
+  type VoucherConversionMode,
+  type VoucherEarningSource,
+  type VoucherEnvironment,
+  type VoucherIndependenceReport,
+  type VoucherIndependenceStatus,
+  type VoucherIssuanceStatus,
+  type VoucherPauseReport,
+  type VoucherRoleIssuanceReport,
+} from "./payment-voucher.js";
 import {
   checkPaymentReceipt,
   type PaymentReceiptReport,
   type ReceiptClaim,
   type ReceiptClaimStatus,
 } from "./payment-receipt.js";
-export type { PaymentReceiptReport, ReceiptClaim, ReceiptClaimStatus };
+export type {
+  PaymentReceiptReport,
+  PaymentVoucherReport,
+  ReceiptClaim,
+  ReceiptClaimStatus,
+  VoucherAccountStatus,
+  VoucherAssetStatus,
+  VoucherCampaignReport,
+  VoucherCampaignState,
+  VoucherCloseReason,
+  VoucherConversionMode,
+  VoucherEarningSource,
+  VoucherEnvironment,
+  VoucherIndependenceReport,
+  VoucherIndependenceStatus,
+  VoucherIssuanceStatus,
+  VoucherPauseReport,
+  VoucherRoleIssuanceReport,
+};
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const hashPattern = /^0x[0-9a-f]{64}$/;
@@ -421,40 +458,16 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     return {value,evidence:"System.Events seq "+vector.seq+", event "+e.index+", "+path};
   }
   const shapeText = read(join(root, shapeFile));
-  const channelMatchesAt = (targetHash: string) => {
-    const candidates = calls.filter(
-      (c) =>
-        c.method === "state_getStorage" &&
-        c.params.length === 2 &&
-        c.params[1] === targetHash &&
-        typeof c.params[0] === "string" &&
-        /^0x(?:[0-9a-f]{2})+$/.test(c.params[0]) &&
-        c.params[0] !== NEXT_FEE_MULTIPLIER_KEY &&
-        c.params[0] !== SYSTEM_EVENTS_KEY &&
-        c.params[0] !== UPGRADE_KEYS.lastRuntimeUpgrade,
-    );
-    const out: { call: AnsweredCall; decoded: ReturnType<typeof decodeStorageValue>; badResult: boolean }[] = [];
-    for (const c of candidates) {
-      const rawKey = c.params[0] as string;
-      const validHexResult = typeof c.result === "string" && /^0x(?:[0-9a-f]{2})+$/.test(c.result);
-      const decodedChannel = decodeStorageValue({
-        specName,
-        specVersion,
-        genesisHash: genesis,
-        metadata: hex(metadata),
-        lastRuntimeUpgrade: marker,
-        shapeText,
-        pallet: "ComputeChannel",
-        entry: "Channels",
-        keys: [hex(channel)],
-        key: hex(rawKey),
-        answer: validHexResult ? hex(c.result) : null,
-      });
-      if (!decodedChannel.decoded && decodedChannel.refused.startsWith("ComputeChannel.Channels: the key asked is ")) continue;
-      out.push({ call: c, decoded: decodedChannel, badResult: c.result !== null && !validHexResult });
-    }
-    return out;
+  const pin = {
+    specName,
+    specVersion,
+    genesisHash: genesis,
+    metadata: hex(metadata),
+    lastRuntimeUpgrade: marker,
+    shapeText,
   };
+  const channelMatchesAt = (targetHash: string) =>
+    matchStorageReadAt(calls, pin, "ComputeChannel", "Channels", [hex(channel)], targetHash);
   const channelMatches = channelMatchesAt(parent);
   if (channelMatches.length > 1) throw Error("ambiguous recorded answer for state_getStorage");
   const hasChannelRead = channelMatches.length === 1;
@@ -555,7 +568,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     : cooperative !== null
       ? "System.Events seq " + vector.seq + ", event " + settled.index + ", ComputeChannel.Settled.cooperative; not a delivery judgment"
       : "Missing or invalid ComputeChannel.Settled.cooperative at event " + settled.index + ".";
-  const activation="No recorded scoring or voucher activation block establishes applicability.";
+  const scoringReason = "No buyer scoring pallet or activation block exists in runtime state.";
   if (hasChannelRead) {
     for (const f of fees) {
       if (f.kind !== "transaction") continue;
@@ -720,6 +733,25 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     leastEvidence:
       "The network's published preimage rule for ComputeChannel.Channels.transcript_ref.commitment so a buyer can recompute the commitment from their own transcript and output.",
   };
+  const voucherIssuances =
+    issuances ??
+    (!settled || settledMixed
+      ? null
+      : pairIssuances(settledGroup, vector.seq, parentRecord, { parentHash: parent, channelCallSeq }));
+  const voucher = checkPaymentVoucher({
+    calls,
+    pin,
+    blockHash: hash,
+    parentHash: parent,
+    height: number,
+    sourceSeq: vector.seq,
+    settled,
+    settledMixed,
+    settledGroup,
+    issuances: voucherIssuances,
+    buyer: buyer.value,
+    miner: miner.value,
+  });
   const fieldEvidence: {
     runtime: string;
     buyer: string;
@@ -744,7 +776,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     refundRaw:returned&&!shared ? refund.evidence+"; Balances.Transfer event "+returned.index
       : [refund.evidence, buyer.value===null ? buyer.evidence : "No unique verified escrow transfer to the buyer."].join(" "),
     measuredCompute:compute.evidence, cooperative:cooperativeEvidence, minerPaidRaw:transfer&&!shared?"Balances.Transfer event "+transfer.index+" from runtime escrow to the recorded miner.":miner.value===null ? miner.evidence : "Missing unique escrow transfer to the recorded miner.",
-    scoring:activation, voucher:activation,
+    scoring:scoringReason, voucher:voucher.evidence,
     ...(hasChannelRead ? { grossSettlementRaw: grossEvidence, issuances: issuancesEvidence, channelAfter: channelAfter!.evidence, transcriptCommitment: transcriptCommitment!.evidence } : {}),
     ...(expected === null ? {expectedMinerRaw:NO_AMOUNT} : {})
   };
@@ -781,7 +813,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     minerRaw: minerPaidRaw, burnedRaw: settledBurnedRaw, fees,
   });
   return {runtime:{specName,specVersion},buyer:buyer.value,miner:miner.value,escrowRaw:escrow.value,refundRaw,reportedRefundRaw:refund.value,reportedMinerRaw,escrowAccount,metadataSource,reportedFinalizedHead:head??null,
-    measuredCompute:compute.value,cooperative,delivery,scoring:null,voucher:null,
+    measuredCompute:compute.value,cooperative,delivery,scoring:null,voucher,
     ...(hasChannelRead ? { grossSettlementRaw, issuances, channelAfter, transcriptCommitment } : {}),
     ...(receipt !== undefined ? { receipt } : {}),
     fieldEvidence,channel,hash,height:number,sourceSeq:vector.seq,expectedMinerRaw:expected === null ? null : String(expected),
@@ -818,7 +850,7 @@ export function renderPayment(p:ReturnType<typeof checkPayment>):string {
     detail("Gross settlement (raw)", p.grossSettlementRaw, p.fieldEvidence.grossSettlementRaw ?? "missing evidence");
   }
   detail("Scoring evidence",p.scoring,p.fieldEvidence.scoring);
-  detail("Voucher evidence",p.voucher,p.fieldEvidence.voucher);
+  rows.push(...renderVoucherLines(p.voucher,p.fieldEvidence.voucher));
   if (Object.hasOwn(p, "issuances")) {
     if (p.issuances == null) {
       rows.push("Issuances UNKNOWN (" + (p.fieldEvidence.issuances ?? "missing evidence") + ")");

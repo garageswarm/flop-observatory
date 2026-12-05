@@ -143,9 +143,14 @@ it("names the execution runtime and measured GN with recording evidence",()=>{
  expect(p.runtime).toEqual({specName:'flop-testnet',specVersion:1014040});
  expect(p.measuredCompute).toMatch(/^\d+$/);
  expect(p.fieldEvidence.measuredCompute).toContain('ComputeChannel.Settled.aggregate_gn');
- for(const k of ['buyer','miner','escrowRaw','refundRaw','scoring','voucher'] as const){
+ for(const k of ['buyer','miner','escrowRaw','refundRaw','scoring'] as const){
    expect(p[k]).toBeNull();expect(p.fieldEvidence[k]).toMatch(/missing|no |absent/i);
  }
+ expect(p.voucher.runtimeSupport).toBe(false);
+ expect(p.voucher.beforeAnnouncedStart).toBe(true);
+ expect(p.voucher.buyerIssuance.unitsRaw).toBeNull();
+ expect(p.voucher.minerIssuance.unitsRaw).toBeNull();
+ expect(p.fieldEvidence.voucher).toMatch(/missing|no |absent/i);
 });
 it("reads buyer, miner and escrow only from the matching opening",()=>{
  const fields={channel_id:channel,agent:'0x'+'11'.repeat(32),miner:'0x'+'22'.repeat(32),escrow:'17'};

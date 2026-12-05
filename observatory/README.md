@@ -68,7 +68,8 @@ Read the answer across these parts. A figure marked raw is in the token's smalle
 
 - `Channel after block:` (`channelAfter` in JSON): decodes `ComputeChannel.Channels` at the block's own hash when recorded, printing `record present`, `state` (such as `Closed`), and `opening deposit` (`openingDepositRaw` in JSON), while `remaining reserved` (`stillReserved` in JSON) stays `UNKNOWN` (`null`) with the reason that the record's escrow field is the opening deposit and does not fall on settle (never subtracting and never calling an amount free; when the block-hash channel read is absent, it stays `UNKNOWN`).
 - Spender's ledger inputs (`channelAfter.state`, `atOrUnderFinalizedHead`, `grossSettlementRaw`): the checker does not rule on whether the next worker may spend; a spender's ledger reads those three chain facts alongside `UNKNOWN`, treating any `UNKNOWN` value as unproved rather than permission to spend.
-- `Scoring evidence` and `Voucher evidence`: both stay `UNKNOWN (No recorded scoring or voucher activation block establishes applicability.)` because this bundle holds no activation block establishing them.
+- `Scoring evidence`: stays `UNKNOWN (No buyer scoring pallet or activation block exists in runtime state.)` because runtime state holds no buyer scoring pallet.
+- `Voucher evidence`, `Voucher campaign`, `Voucher pause`, `Voucher buyer issuance`, `Voucher miner issuance`, and `Voucher independence`: check single-block `Campaign`, `EmergencyPause`, `Ledger.Instruments`, `Assets`, `Holder`, and `RetainedMint.VoucherMintSkipped` evidence (`flop-testnet >= 1014042`) with buyer and miner reported separately and `Voucher independence` always `not_checked_on_chain`; any unrecorded, absent (`stored: false`), or pre-`448897` piece stays `UNKNOWN` (`null`), never `0`.
 - `Reported finalized head`: the hash returned by `chain_getFinalizedHead` from that single RPC endpoint, or `UNKNOWN` if absent.
 - `Ancestry to reported finalized head` (`atOrUnderFinalizedHead` in JSON): `true`, `false`, or `UNKNOWN` (`null` in JSON) using recorded block hashes and headers only. When `record-payment` captures the finalized head in the anchor run and reads that head's header by hash in a later `head-header` run from the same endpoint, `ancestryDetail` reports `at or under the finalized head, by this endpoint's answers` (naming the anchor run, header run, endpoint, and head height) while `atOrUnderFinalizedHead` is `true` only when the head is the payment block or names it as its direct parent, `false` when another head is at or below the payment block's height, so a head that is the payment block's parent gives `false`, and `UNKNOWN` otherwise; when no head header was recorded, it stays `UNKNOWN (missing recorded ancestry)`. Even when set, `atOrUnderFinalizedHead` is not finality.
 - Closing evidence line: `Recorded events. A status of not seen covers only the single recorded block. Validator and audit fee events have no payer field. Missing fees and null values are unknown. Ancestry uses recorded hashes. Consensus finality was not checked.`
@@ -1332,11 +1333,11 @@ Limits. Read them before you rely on a result:
 - Validator and audit fee events have no payer field. A transaction fee identifies its payer.
 
 The flop-testnet 1014042 shape is shapes/flop-testnet-1014042.json, SHA-256
-37fd9b502f34919979c643d3bbc6afbf333e349079adfb42d8e01b6c68ad76e0 (37fd9b50...76e0).
+422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb (422b9e05...8bbb).
 Its 501008 metadata bytes have SHA-256 ad65bef0eccea8e848ef69ae5ab99700e13156788728cb4a2a784c9044294cd0.
 
 The flop-testnet 1014047 shape is shapes/flop-testnet-1014047.json, SHA-256
-b439800909e090ffa5be4c3a10e1558b40687d9f3a13a8e21c6f015347838340 (b4398009...8340).
+7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453 (7a42abfc...6453).
 Its 503668 metadata bytes have SHA-256 a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33.
 
 ## Public static page builder (testnet default)
@@ -1414,3 +1415,15 @@ At block 755683, `register_session_evidence` ran in separate calls for other cha
 At blocks 755675, 755677 and 755683, signers paid 1.264 to 1.516 FLOP for `force_open`, versus 0.0718 FLOP at the same weight at block 745004, the block reporting 1014047 after the upgrade. Across blocks 755670 to 755683, `open_channel` cost 1.692 FLOP, `open_channel_with_profiled_offer` cost 1.715 to 2.120 FLOP and `top_up_escrow` cost 0.414 to 0.543 FLOP.
 At blocks 755675, 755677 and 755683, 23 opens failed for lack of funds. Each signer paid the full transaction fee without a refund or escrow transfer. For opens and top-ups the upfront fee withdrawal equalled the fee paid, with nothing returned to the signer. Successful opens and top-ups moved escrow separately.
 The force-open fee varied with chain state at the same weight. The recordings contain no `TransactionPayment.NextFeeMultiplier` read to isolate its contribution or establish the cause of the settlement fee increase across runtimes. The recovery call `expire_force_open` cost 0.0586 FLOP at block 745004. Its cost at the fee level of blocks 755670 to 755685 remains unmeasured. Fee recipient identity and consensus finality remain unverified.
+
+## Voucher evidence on FLOP testnet (Release 6)
+
+`check-payment` reports voucher evidence for one recorded payment block. The reviewed testnet runtimes with voucher support are 1014042 and 1014047. At block 318078, runtime 1014040 had no voucher pallets and the block preceded the announced voucher start at 448897. The receipt reports `unsupported` and leaves the earned amount unknown.
+
+At block 456258, runtime 1014042 supported vouchers, but the recording contains no voucher storage reads. The receipt reports `UNKNOWN` for the campaign, pause and issuance checks. At block 755675 on 1014047, paired `Assets.Issued` and `Ledger.Issued` events record 41,830,000,000,000,000,000 raw instrument units for the buyer and 35,555,500,000,000,000,000 for the miner. Each amount is denominated in its instrument’s raw units. The FLOP settlement is reported separately. The original recording holds these events but no voucher storage reads, so issuance verification stays unknown.
+
+For a recording with voucher reads, the receipt shows campaign eligibility and pause state at the block, then checks buyer and miner issuance separately. A verified issuance matches the paired events to a campaign instrument, its earning source and the beneficiary’s balance change from the parent to the payment block. A recorded `VoucherMintSkipped` event gives the skip reason. When no issuance or skip event was emitted, the receipt can report `not_emitted`. It also identifies recorded holds or transfer restrictions. Whether the buyer and the miner are independent parties under separate off-chain control remains `not_checked_on_chain`. To include voucher reads in a recording, add `--voucher yes` to `record-payment`.
+
+### Tests on a clean checkout
+
+In `observatory/`, `npm test` now builds `dist/` before running the tests. `npm run check` typechecks and builds once. With a current build, `npm run test:only` runs the tests directly. Credit for reporting the clean-checkout failure goes to flop-observatory pull request #1.

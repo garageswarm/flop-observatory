@@ -261,10 +261,14 @@ describe("flop-testnet 1014047 decoder row, changed HwCalibration events, and pa
       lastRuntimeUpgrade: upgrade47Bytes,
     };
     expect(escrowAccountOf(basePin)).toBe(`0x6d6f646c666c6f702f63686e${"00".repeat(20)}`);
-    for (const [pallet, constant] of STATED_CONSTANTS) {
+    for (const [pallet, constant] of [...STATED_CONSTANTS, ["Ledger", "MaxInstruments"] as const]) {
       const got = decodeConstantValue({ ...basePin, pallet, constant });
       expect(got.decoded, `${pallet}.${constant}`).toBe(true);
     }
+    expect(decodeConstantValue({ ...basePin, pallet: "Ledger", constant: "MaxInstruments" })).toMatchObject({
+      decoded: true,
+      value: 3,
+    });
 
     // Verify ComputeChannel fee rates and the new SessionEvidenceInclusionFeeCap (0.012 FLOP = 12e15 raw) in 1014047 metadata.
     const cc = md47.pallets.find((p) => p.name === "ComputeChannel")!;
@@ -320,14 +324,22 @@ describe("flop-testnet 1014047 decoder row, changed HwCalibration events, and pa
     expect(committed.trim().split("\n")).toEqual([
       "specs: flop-testnet 1014042 to flop-testnet 1014047",
       "Aleph: no difference in what the shapes state",
+      "Assets: no difference in what the shapes state",
+      "Campaign: no difference in what the shapes state",
       "ComputeChannel: no difference in what the shapes state",
+      "EmergencyPause: no difference in what the shapes state",
       "FlopSessionKeys: no difference in what the shapes state",
+      "Holder: no difference in what the shapes state",
       "HwCalibration: no difference in what the shapes state",
+      "Ledger: no difference in what the shapes state",
       "MinerStaking: no difference in what the shapes state",
       "ModelRegistry: no difference in what the shapes state",
+      "RetainedBootstrap: no difference in what the shapes state",
+      "RetainedMint: no difference in what the shapes state",
       "System.Events value each.event variant HwCalibration variant BenchmarkCapInvalidated.reason: variant DeclaredGpuInventoryChanged added at index 2 ()",
       "System.Events value each.event variant HwCalibration: variant HardwareRevalidationAttested added at index 7 (who: AccountId32, fingerprint: H256)",
       "System.Events value each.event variant HwCalibration: variant RecoveryRenewalRequested added at index 8 (who: AccountId32, requested_at: u32)",
+      "Timestamp: no difference in what the shapes state",
     ]);
   });
 
@@ -530,6 +542,12 @@ describe("flop-testnet 1014047 decoder row, changed HwCalibration events, and pa
 
       const renderedPay = renderPayment(payment);
       expect(renderedPay).toContain("Runtime flop-testnet 1014047");
+      expect(renderedPay).toContain(
+        `Issuance asset ${buyerIss!.asset} beneficiary ${payment.buyer} (buyer (${buyerIss!.beneficiaryRoleEvidence})) units (raw) ${job.grossRaw} [paired] (${buyerIss!.evidence})`,
+      );
+      expect(renderedPay).toContain(
+        `Issuance asset ${minerIss!.asset} beneficiary ${payment.miner} (miner (${minerIss!.beneficiaryRoleEvidence})) units (raw) ${job.minerRaw} [paired] (${minerIss!.evidence})`,
+      );
 
       // Also replay channel-cost on the same admitted 1014047 bundle (single close block without ChannelOpened keeps parties unknown, never 0).
       const costBlocks = readBlocks(fixtureDir);

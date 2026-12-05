@@ -1,13 +1,27 @@
 specs: flop-testnet 1014040 to flop-testnet 1014042
 Aleph: no difference in what the shapes state
+Assets.Account: newly stated in the reviewed shape
+Assets.Asset: newly stated in the reviewed shape
+Assets.Metadata: newly stated in the reviewed shape
+Campaign.Campaign: newly stated in the reviewed shape
+Campaign.ObservedTime: newly stated in the reviewed shape
 ComputeChannel: no difference in what the shapes state
+EmergencyPause.GlobalPause: newly stated in the reviewed shape
+EmergencyPause.PausedPallets: newly stated in the reviewed shape
 FlopSessionKeys: no difference in what the shapes state
+Holder.BalancesOnHold: newly stated in the reviewed shape
 HwCalibration: no difference in what the shapes state
+Ledger.Instruments: newly stated in the reviewed shape
+Ledger.MaxInstruments constant: newly stated in the reviewed shape
 MinerStaking: no difference in what the shapes state
 ModelRegistry: no difference in what the shapes state
+RetainedBootstrap.BootstrappedAt: newly stated in the reviewed shape
+RetainedBootstrap.Configuration: newly stated in the reviewed shape
+RetainedMint.Cutoff: newly stated in the reviewed shape
 System.Events value each.event: variant Assets added at index 150 (_: Event)
 System.Events value each.event: variant Campaign added at index 153 (_: Event)
 System.Events value each.event: variant Holder added at index 151 (_: Event)
 System.Events value each.event: variant Ledger added at index 152 (_: Event)
 System.Events value each.event: variant RetainedBootstrap added at index 154 (_: Event)
 System.Events value each.event: variant RetainedMint added at index 156 (_: Event)
+Timestamp.Now: newly stated in the reviewed shape

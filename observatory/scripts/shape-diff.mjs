@@ -114,6 +114,45 @@ const LISTS = { "system.events": "record", "system.last_runtime_upgrade": "field
 
 const hasMarketState = s => s.spec_name === "tzkv-runtime" && s.spec_version === 1014038;
 const marketEntry = ["model_registry", "market_states", "ModelRegistry.MarketStates"];
+const hasTestnetVoucher = s => s.spec_name === "flop-testnet" && Number.isSafeInteger(s.spec_version) && s.spec_version >= 1014042 && s.spec_version <= 0xffffffff;
+const VOUCHER_HANDLED = {
+  assets: ["account", "asset", "index", "metadata", "storage_prefix"],
+  holder: ["balances_on_hold", "index", "storage_prefix"],
+  ledger: ["constants", "index", "instruments", "storage_prefix"],
+  campaign: ["campaign", "index", "observed_time", "storage_prefix"],
+  retained_bootstrap: ["bootstrapped_at", "configuration", "index", "storage_prefix"],
+  retained_mint: ["cutoff", "index", "storage_prefix"],
+  timestamp: ["index", "now", "storage_prefix"],
+  emergency_pause: ["global_pause", "index", "paused_pallets", "storage_prefix"],
+};
+const VOUCHER_PALLETS = [
+  ["assets", "Assets"],
+  ["holder", "Holder"],
+  ["ledger", "Ledger"],
+  ["campaign", "Campaign"],
+  ["retained_bootstrap", "RetainedBootstrap"],
+  ["retained_mint", "RetainedMint"],
+  ["timestamp", "Timestamp"],
+  ["emergency_pause", "EmergencyPause"],
+];
+const VOUCHER_ENTRIES = [
+  ["assets", "asset", "Assets.Asset"],
+  ["assets", "account", "Assets.Account"],
+  ["assets", "metadata", "Assets.Metadata"],
+  ["holder", "balances_on_hold", "Holder.BalancesOnHold"],
+  ["ledger", "instruments", "Ledger.Instruments"],
+  ["campaign", "campaign", "Campaign.Campaign"],
+  ["campaign", "observed_time", "Campaign.ObservedTime"],
+  ["retained_bootstrap", "configuration", "RetainedBootstrap.Configuration"],
+  ["retained_bootstrap", "bootstrapped_at", "RetainedBootstrap.BootstrappedAt"],
+  ["retained_mint", "cutoff", "RetainedMint.Cutoff"],
+  ["timestamp", "now", "Timestamp.Now"],
+  ["emergency_pause", "global_pause", "EmergencyPause.GlobalPause"],
+  ["emergency_pause", "paused_pallets", "EmergencyPause.PausedPallets"],
+];
+const VOUCHER_CONSTANTS = [
+  ["ledger", "max_instruments", "Ledger.MaxInstruments"],
+];
 const PALLETS = [
   ["system", "System"],
   ["compute_channel", "ComputeChannel"],
@@ -187,15 +226,28 @@ export function checkShape(s, name) {
   };
   if (!isRecord(s)) refuse("the shape is not an object");
   if (s.schema !== SHAPE_SCHEMA) refuse(`the schema is ${JSON.stringify(s.schema)}, not ${SHAPE_SCHEMA}`);
-  exactly(s, HANDLED.top, "the shape");
-  if (typeof s.spec_name !== "string" || !Number.isInteger(s.spec_version)) refuse("spec_name and spec_version are not a string and an integer");
+  const validSpec =
+    typeof s.spec_name === "string" &&
+    Number.isSafeInteger(s.spec_version) &&
+    s.spec_version >= 0 &&
+    s.spec_version <= 0xffffffff &&
+    !Object.is(s.spec_version, -0);
+  if ("spec_name" in s && "spec_version" in s && !validSpec)
+    refuse("spec_name and spec_version are not a string and a u32 safe integer");
+  const voucher = hasTestnetVoucher(s);
+  const topKeys = voucher ? [...HANDLED.top, ...VOUCHER_PALLETS.map(([k]) => k)].sort() : HANDLED.top;
+  exactly(s, topKeys, "the shape");
+  if (!validSpec) refuse("spec_name and spec_version are not a string and a u32 safe integer");
   if (!isRecord(s.types)) refuse("types is not an object");
-  for (const [k, pallet] of PALLETS) {
-    const fields = k === "model_registry" && hasMarketState(s) ? [...HANDLED[k], "market_states"] : HANDLED[k];
+  const pallets = voucher ? [...PALLETS, ...VOUCHER_PALLETS] : PALLETS;
+  for (const [k, pallet] of pallets) {
+    const baseFields = HANDLED[k] ?? VOUCHER_HANDLED[k];
+    const fields = k === "model_registry" && hasMarketState(s) ? [...baseFields, "market_states"].sort() : baseFields;
     exactly(s[k], fields, pallet);
     if (!Number.isInteger(s[k].index) || typeof s[k].storage_prefix !== "string") refuse(`${pallet} has no integer index and string storage prefix`);
   }
-  for (const [p, e, label] of (hasMarketState(s) ? [...ENTRIES, marketEntry] : ENTRIES)) {
+  const entries = [...ENTRIES, ...(hasMarketState(s) ? [marketEntry] : []), ...(voucher ? VOUCHER_ENTRIES : [])];
+  for (const [p, e, label] of entries) {
     const list = LISTS[`${p}.${e}`];
     // An entry with no list beside it may be the absent form, and then holds that and nothing else.
     if (list === undefined && isRecord(s[p][e]) && "absent" in s[p][e]) {
@@ -208,11 +260,12 @@ export function checkShape(s, name) {
     if (typeof x.modifier !== "string" || !Array.isArray(x.hashers) || typeof x.default !== "string" || typeof x.value !== "string" || (x.key !== null && typeof x.key !== "string")) refuse(`${label} is not an entry of the form the diff reads`);
     if (list !== undefined && !isFieldList(x[list])) refuse(`${label} ${list} is not a list of fields`);
   }
-  for (const p of [...new Set(CONSTANTS.map(([section]) => section))]) {
-    const label = PALLETS.find(([k]) => k === p)?.[1];
-    exactly(s[p].constants, CONSTANTS.filter(([section]) => section === p).map(([, k]) => k).sort(), `${label} constants`);
+  const constants = voucher ? [...CONSTANTS, ...VOUCHER_CONSTANTS] : CONSTANTS;
+  for (const p of [...new Set(constants.map(([section]) => section))]) {
+    const label = pallets.find(([k]) => k === p)?.[1];
+    exactly(s[p].constants, constants.filter(([section]) => section === p).map(([, k]) => k).sort(), `${label} constants`);
   }
-  for (const [p, k, label] of CONSTANTS) {
+  for (const [p, k, label] of constants) {
     const c = s[p].constants[k];
     if (isRecord(c) && "absent" in c) {
       exactly(c, HANDLED.absent, `${label} constant`);
@@ -299,7 +352,9 @@ export function shapeDiff(a, b) {
   const same = (label, x, y) => {
     if (JSON.stringify(x) !== JSON.stringify(y)) out.add(`${label}: was ${JSON.stringify(x)}, now ${JSON.stringify(y)}`);
   };
-  for (const [k, name] of PALLETS) {
+  const bothVoucher = hasTestnetVoucher(a) && hasTestnetVoucher(b);
+  const pallets = bothVoucher ? [...PALLETS, ...VOUCHER_PALLETS] : PALLETS;
+  for (const [k, name] of pallets) {
     same(`${name} index`, a[k].index, b[k].index);
     same(`${name} storage prefix`, a[k].storage_prefix, b[k].storage_prefix);
   }
@@ -314,7 +369,13 @@ export function shapeDiff(a, b) {
   const entryText = (x) => `${x.modifier}, hashers ${JSON.stringify(x.hashers)}, key ${x.key === null ? "none" : plainName(x.key)}, value ${plainName(x.value)}, default bytes ${x.default}`;
   if (hasMarketState(a) !== hasMarketState(b))
     out.add(`ModelRegistry.MarketStates: ${hasMarketState(b) ? "newly stated" : "no longer stated"} in the reviewed shape`);
-  for (const [p, e, name] of (hasMarketState(a) && hasMarketState(b) ? [...ENTRIES, marketEntry] : ENTRIES)) {
+  if (hasTestnetVoucher(a) !== hasTestnetVoucher(b)) {
+    const dir = hasTestnetVoucher(b) ? "newly stated" : "no longer stated";
+    for (const [, , name] of VOUCHER_ENTRIES) out.add(`${name}: ${dir} in the reviewed shape`);
+    for (const [, , label] of VOUCHER_CONSTANTS) out.add(`${label} constant: ${dir} in the reviewed shape`);
+  }
+  const entries = [...ENTRIES, ...(hasMarketState(a) && hasMarketState(b) ? [marketEntry] : []), ...(bothVoucher ? VOUCHER_ENTRIES : [])];
+  for (const [p, e, name] of entries) {
     const x = a[p][e];
     const y = b[p][e];
     if (presence(name, x, y, entryText)) continue;
@@ -325,7 +386,7 @@ export function shapeDiff(a, b) {
     else if (x.key !== null) typeDiff(x.key, y.key, `${name} key`);
     typeDiff(x.value, y.value, `${name} value`);
   }
-  for (const [p, k, label] of CONSTANTS) {
+  for (const [p, k, label] of (bothVoucher ? [...CONSTANTS, ...VOUCHER_CONSTANTS] : CONSTANTS)) {
     const name = `${label} constant`;
     const x = a[p].constants[k];
     const y = b[p].constants[k];
@@ -342,7 +403,7 @@ export function shapeDiff(a, b) {
   fieldsDiff(a.system.events.record, b.system.events.record, "System.Events record");
   fieldsDiff(a.system.last_runtime_upgrade.fields, b.system.last_runtime_upgrade.fields, "System.LastRuntimeUpgrade fields");
   const lines = [...out];
-  for (const [, name] of PALLETS) if (!lines.some((l) => l.startsWith(`${name} `) || l.startsWith(`${name}.`))) lines.push(`${name}: no difference in what the shapes state`);
+  for (const [, name] of pallets) if (!lines.some((l) => l.startsWith(`${name} `) || l.startsWith(`${name}.`))) lines.push(`${name}: no difference in what the shapes state`);
   return [`specs: ${a.spec_name} ${a.spec_version} to ${b.spec_name} ${b.spec_version}`, ...lines.sort()];
 }
 

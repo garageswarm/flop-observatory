@@ -104,9 +104,10 @@ export const STATED_TABLE: readonly StatedPallet[] = Object.freeze([
   stated("Aleph", "aleph", [["LastFinalized", "last_finalized"]]),
 ]);
 
-// The market state entry extends only the reviewed devnet 1014038 shape. Earlier pinned files stay reproducible.
-export const MARKET_STATE = Object.freeze({pallet: "ModelRegistry", entry: "MarketStates", key: "market_states"});
+// Runtime-scoped extensions to STATED_TABLE and STATED_CONSTANT_TABLE. Earlier pinned files stay reproducible.
 export const statesMarketPrice = (name: unknown, version: unknown): boolean => name === "tzkv-runtime" && version === 1014038;
+export const statesTestnetVoucher = (name: unknown, version: unknown): boolean =>
+  name === "flop-testnet" && Number.isSafeInteger(version) && (version as number) >= 1014042 && (version as number) <= 0xffffffff;
 
 /** The pallet and entry name of each line of a table, in its order, the list and each pair frozen. */
 export function statedEntriesOf(table: readonly StatedPallet[]): readonly (readonly [pallet: string, entry: string])[] {
@@ -227,6 +228,140 @@ export function statedConstantsOf(table: readonly StatedConstantPallet[]): reado
 
 /** The constants the shape states, by pallet and constant name: the only constants the door gives a value of. Derived from STATED_CONSTANT_TABLE. */
 export const STATED_CONSTANTS: readonly (readonly [pallet: string, constant: string])[] = statedConstantsOf(STATED_CONSTANT_TABLE);
+
+/** One runtime-scoped extension of stated storage entries and constants, gated by runtimeMatches. */
+export interface ScopedTable {
+  readonly id: string;
+  readonly runtimeMatches: (specName: unknown, specVersion: unknown) => boolean;
+  readonly entries: readonly StatedPallet[];
+  readonly constants: readonly StatedConstantPallet[];
+}
+
+/**
+ * Declarative registry of runtime-scoped stated tables (still emitting decoder-shape@5):
+ * - devnet tzkv-runtime 1014038 states ModelRegistry.MarketStates;
+ * - flop-testnet >= 1014042 states the voucher subsystem, timestamp, and pause storage entries and constants.
+ */
+export const SCOPED_TABLES: readonly ScopedTable[] = Object.freeze([
+  Object.freeze({
+    id: "devnet-1014038-market-state",
+    runtimeMatches: statesMarketPrice,
+    entries: Object.freeze([stated("ModelRegistry", "model_registry", [["MarketStates", "market_states"]])]),
+    constants: Object.freeze([]),
+  }),
+  Object.freeze({
+    id: "testnet-1014042-voucher",
+    runtimeMatches: statesTestnetVoucher,
+    entries: Object.freeze([
+      stated("Assets", "assets", [
+        ["Asset", "asset"],
+        ["Account", "account"],
+        ["Metadata", "metadata"],
+      ]),
+      stated("Holder", "holder", [["BalancesOnHold", "balances_on_hold"]]),
+      stated("Ledger", "ledger", [["Instruments", "instruments"]]),
+      stated("Campaign", "campaign", [
+        ["Campaign", "campaign"],
+        ["ObservedTime", "observed_time"],
+      ]),
+      stated("RetainedBootstrap", "retained_bootstrap", [
+        ["Configuration", "configuration"],
+        ["BootstrappedAt", "bootstrapped_at"],
+      ]),
+      stated("RetainedMint", "retained_mint", [["Cutoff", "cutoff"]]),
+      stated("Timestamp", "timestamp", [["Now", "now"]]),
+      stated("EmergencyPause", "emergency_pause", [
+        ["GlobalPause", "global_pause"],
+        ["PausedPallets", "paused_pallets"],
+      ]),
+    ]),
+    constants: Object.freeze([statedConstants("Ledger", "ledger", [["MaxInstruments", "max_instruments"]])]),
+  }),
+]);
+
+/** Merges base STATED_TABLE and STATED_CONSTANT_TABLE with every matching SCOPED_TABLES rule in order. */
+export function tablesFor(
+  specName: unknown,
+  specVersion: unknown,
+): { readonly entries: readonly StatedPallet[]; readonly constants: readonly StatedConstantPallet[] } {
+  const entries: { pallet: string; section: string; entries: StatedEntry[] }[] = STATED_TABLE.map((p) => ({
+    pallet: p.pallet,
+    section: p.section,
+    entries: [...p.entries],
+  }));
+  const constants: { pallet: string; section: string; constants: StatedConstant[] }[] = STATED_CONSTANT_TABLE.map((c) => ({
+    pallet: c.pallet,
+    section: c.section,
+    constants: [...c.constants],
+  }));
+  for (const scoped of SCOPED_TABLES) {
+    if (!scoped.runtimeMatches(specName, specVersion)) continue;
+    for (const sp of scoped.entries) {
+      const existing = entries.find((x) => x.pallet === sp.pallet);
+      if (existing !== undefined) {
+        if (existing.section !== sp.section) {
+          throw new ScaleError(`scoped table ${scoped.id} puts pallet ${sp.pallet} in section ${sp.section}, not ${existing.section}`);
+        }
+        existing.entries.push(...sp.entries);
+      } else {
+        entries.push({ pallet: sp.pallet, section: sp.section, entries: [...sp.entries] });
+      }
+    }
+    for (const sc of scoped.constants) {
+      const existing = constants.find((x) => x.pallet === sc.pallet);
+      if (existing !== undefined) {
+        if (existing.section !== sc.section) {
+          throw new ScaleError(`scoped table ${scoped.id} puts constant pallet ${sc.pallet} in section ${sc.section}, not ${existing.section}`);
+        }
+        existing.constants.push(...sc.constants);
+      } else {
+        constants.push({ pallet: sc.pallet, section: sc.section, constants: [...sc.constants] });
+      }
+    }
+  }
+  return {
+    entries: entries.map((p) => ({ pallet: p.pallet, section: p.section, entries: p.entries })),
+    constants: constants.map((c) => ({ pallet: c.pallet, section: c.section, constants: c.constants })),
+  };
+}
+
+for (const scoped of SCOPED_TABLES) {
+  const mergedEntries = STATED_TABLE.map((p) => ({ pallet: p.pallet, section: p.section, entries: [...p.entries] }));
+  for (const sp of scoped.entries) {
+    const existing = mergedEntries.find((x) => x.pallet === sp.pallet);
+    if (existing !== undefined) existing.entries.push(...sp.entries);
+    else mergedEntries.push({ pallet: sp.pallet, section: sp.section, entries: [...sp.entries] });
+  }
+  checkTables(mergedEntries, [...STATED_CONSTANT_TABLE, ...scoped.constants]);
+}
+
+/** Whether any runtime-scoped rule in SCOPED_TABLES declares this storage entry. */
+export function isScopedEntry(pallet: string, entry: string): boolean {
+  return SCOPED_TABLES.some((s) => s.entries.some((p) => p.pallet === pallet && p.entries.some((e) => e.entry === entry)));
+}
+
+/** Whether the reviewed shape for `(specName, specVersion)` states this storage entry. */
+export function isStatedEntryFor(specName: string, specVersion: number, pallet: string, entry: string): boolean {
+  if (STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) return true;
+  return SCOPED_TABLES.some(
+    (s) => s.runtimeMatches(specName, specVersion) && s.entries.some((p) => p.pallet === pallet && p.entries.some((e) => e.entry === entry)),
+  );
+}
+
+/** Whether any runtime-scoped rule in SCOPED_TABLES declares this runtime constant. */
+export function isScopedConstant(pallet: string, constant: string): boolean {
+  return SCOPED_TABLES.some((s) => s.constants.some((p) => p.pallet === pallet && p.constants.some((c) => c.constant === constant)));
+}
+
+/** Whether the reviewed shape for `(specName, specVersion)` states this runtime constant. */
+export function isStatedConstantFor(specName: string, specVersion: number, pallet: string, constant: string): boolean {
+  if (STATED_CONSTANTS.some(([p, c]) => p === pallet && c === constant)) return true;
+  return SCOPED_TABLES.some(
+    (s) =>
+      s.runtimeMatches(specName, specVersion) &&
+      s.constants.some((p) => p.pallet === pallet && p.constants.some((c) => c.constant === constant)),
+  );
+}
 
 /**
  * The one form, in a runtime's shape, of a stated entry or constant that runtime's metadata does
@@ -408,7 +543,7 @@ export const REVIEWED: readonly ReviewedShape[] = Object.freeze([
     "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
     "metadataBytes": 501008,
     "metadataSha256": "ad65bef0eccea8e848ef69ae5ab99700e13156788728cb4a2a784c9044294cd0",
-    "shapeSha256": "37fd9b502f34919979c643d3bbc6afbf333e349079adfb42d8e01b6c68ad76e0",
+    "shapeSha256": "422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb",
     "shapeFile": "shapes/flop-testnet-1014042.json"
   }),
   // Recorded switch carrier at 745004: version 1, upgrade 2, metadata 3, events 4 (tape sequence).
@@ -418,7 +553,7 @@ export const REVIEWED: readonly ReviewedShape[] = Object.freeze([
     "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
     "metadataBytes": 503668,
     "metadataSha256": "a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33",
-    "shapeSha256": "b439800909e090ffa5be4c3a10e1558b40687d9f3a13a8e21c6f015347838340",
+    "shapeSha256": "7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453",
     "shapeFile": "shapes/flop-testnet-1014047.json"
   }),
 ]);
@@ -654,15 +789,12 @@ export function deriveShape(md: Metadata, n: Namer = namer(md)): ShapeValue {
   if (v === null || typeof v !== "object" || Array.isArray(v)) throw new ScaleError("the System.Version constant did not decode as a record");
   // Each stated pallet and every stated entry of it, found by name, in the table's order; an entry
   // the metadata does not hold is null, written ABSENT.
-  const pallets = STATED_TABLE.map((t) => ({ t, p: palletOf(t.pallet) }));
-  const stated = pallets.map(({ t }) => {
-    const entries = t.pallet === MARKET_STATE.pallet && statesMarketPrice(v.spec_name, v.spec_version)
-      ? [...t.entries, MARKET_STATE] : t.entries;
-    return entries.map(e => ({key: e.key, entry: statedEntryIn(md, t.pallet, e.entry)}));
-  });
+  const activeTables = tablesFor(v.spec_name, v.spec_version);
+  const pallets = activeTables.entries.map((t) => ({ t, p: palletOf(t.pallet) }));
+  const stated = pallets.map(({ t }) => t.entries.map((e) => ({ key: e.key, entry: statedEntryIn(md, t.pallet, e.entry) })));
   const keyOf = (e: StorageEntry): number[] => (e.key === null ? [] : [e.key]);
   // Each stated constant, found by name in its pallet, null when the metadata does not hold it.
-  const constants = STATED_CONSTANT_TABLE.map((t) => ({ section: t.section, constants: t.constants.map((c) => ({ key: c.key, constant: statedConstantIn(md, t.pallet, c.constant) })) }));
+  const constants = activeTables.constants.map((t) => ({ section: t.section, constants: t.constants.map((c) => ({ key: c.key, constant: statedConstantIn(md, t.pallet, c.constant) })) }));
   /** The storage prefix every key of the pallet starts from, written into the shape and paid for. */
   const prefixOf = (p: { storage: { prefix: string } | null }): string => {
     const prefix = p.storage?.prefix ?? "";
@@ -922,6 +1054,20 @@ function upgradeOf(md: Metadata, bytes: Uint8Array): { [name: string]: Decoded }
  * line into its own answer with reviewedCopy. Nothing outside src/scale calls it (the source scan
  * lets a src module outside src/scale import only block.ts), and the line it holds is frozen.
  */
+/** Derived shapes of frozen metadata objects pinned by pinLine. Refusals are never kept. */
+const DERIVED_MAX = 16;
+const DERIVED = new Map<Metadata, { shape: ShapeValue; text: string }>();
+
+function rememberDerived(md: Metadata, shape: ShapeValue, text: string): void {
+  if (!Object.isFrozen(md)) return;
+  DERIVED.delete(md);
+  DERIVED.set(md, { shape, text });
+  if (DERIVED.size > DERIVED_MAX) {
+    const oldest = DERIVED.keys().next().value;
+    if (oldest !== undefined) DERIVED.delete(oldest);
+  }
+}
+
 export function pinLine(input: PinInput): Pin {
   let i: PinInput;
   try {
@@ -943,15 +1089,17 @@ export function pinLine(input: PinInput): Pin {
   }
   try {
     const md = parseMetadata(i.metadata);
-    const shape = deriveShape(md);
+    const cached = DERIVED.get(md);
+    const shape = cached === undefined ? deriveShape(md) : cached.shape;
     const identity = metadataIdentityRefusal(reviewed, shape);
     if (identity !== null) return refuse(identity);
-    const derived = shapeText(shape);
+    const derived = cached === undefined ? shapeText(shape) : cached.text;
     if (derived !== i.shapeText) return refuse(`the shape derived from the metadata differs from ${reviewed.shapeFile}`);
     const u = upgradeOf(md, i.lastRuntimeUpgrade);
     if (u.spec_name !== reviewed.specName || u.spec_version !== reviewed.specVersion) {
       return refuse(`the block's LastRuntimeUpgrade names spec ${JSON.stringify(u.spec_name)} ${String(u.spec_version)}, not ${JSON.stringify(reviewed.specName)} ${reviewed.specVersion}`);
     }
+    if (cached === undefined) rememberDerived(md, shape, derived);
     return { pinned: true, metadata: md, reviewed };
   } catch (e) {
     if (e instanceof ScaleError) return refuse(e.message);
@@ -1021,30 +1169,91 @@ function layoutsOf(md: Metadata) {
   };
 }
 
+function metadataSpec(md: Metadata): { specName: Decoded | undefined; specVersion: Decoded | undefined; versionType: number } {
+  const system = statedPallet(md, "System");
+  const version = system.constants.find((c) => c.name === "Version");
+  if (version === undefined) throw new ScaleError("the System pallet has no Version constant");
+  const v = decodeValue(md, version.type, version.value);
+  if (v === null || typeof v !== "object" || Array.isArray(v)) throw new ScaleError("the System.Version constant did not decode as a record");
+  return { specName: v.spec_name, specVersion: v.spec_version, versionType: version.type };
+}
+
 /** Offline review of adjacent rows. Any returned difference needs explicit review before admission. */
 export function transitionDifferences(before: Metadata, after: Metadata): string[] {
   const changes: string[] = [];
   const oldLayout = layoutsOf(before), newLayout = layoutsOf(after);
-  for (const group of STATED_TABLE) {
+  const oldSpec = metadataSpec(before), newSpec = metadataSpec(after);
+  if (oldLayout(oldSpec.versionType) !== newLayout(newSpec.versionType)) changes.push("System.Version type");
+  const activeEntries: { pallet: string; section: string; entries: StatedEntry[] }[] = STATED_TABLE.map((p) => ({
+    pallet: p.pallet,
+    section: p.section,
+    entries: [...p.entries],
+  }));
+  const activeConstants: { pallet: string; section: string; constants: StatedConstant[] }[] = STATED_CONSTANT_TABLE.map((c) => ({
+    pallet: c.pallet,
+    section: c.section,
+    constants: [...c.constants],
+  }));
+  for (const scoped of SCOPED_TABLES) {
+    const oldHas = scoped.runtimeMatches(oldSpec.specName, oldSpec.specVersion);
+    const newHas = scoped.runtimeMatches(newSpec.specName, newSpec.specVersion);
+    if (!oldHas && !newHas) continue;
+    if (oldHas !== newHas) {
+      const activeMd = newHas ? after : before;
+      const dir = newHas ? "newly stated" : "no longer stated";
+      for (const sp of scoped.entries) {
+        const p = statedPallet(activeMd, sp.pallet);
+        if (p.storage === null) throw new ScaleError(`pallet ${sp.pallet} has no storage`);
+        for (const { entry } of sp.entries) changes.push(`${sp.pallet}.${entry} ${dir}`);
+      }
+      for (const sc of scoped.constants) {
+        statedPallet(activeMd, sc.pallet);
+        for (const { constant } of sc.constants) changes.push(`${sc.pallet}.${constant} ${dir}`);
+      }
+      continue;
+    }
+    for (const sp of scoped.entries) {
+      const existing = activeEntries.find((x) => x.pallet === sp.pallet);
+      if (existing !== undefined) existing.entries.push(...sp.entries);
+      else activeEntries.push({ pallet: sp.pallet, section: sp.section, entries: [...sp.entries] });
+    }
+    for (const sc of scoped.constants) {
+      const existing = activeConstants.find((x) => x.pallet === sc.pallet);
+      if (existing !== undefined) existing.constants.push(...sc.constants);
+      else activeConstants.push({ pallet: sc.pallet, section: sc.section, constants: [...sc.constants] });
+    }
+  }
+  for (const group of activeEntries) {
     const a = statedPallet(before,group.pallet), b = statedPallet(after,group.pallet);
+    if (a.storage === null || b.storage === null) throw new ScaleError(`pallet ${group.pallet} has no storage`);
     if (a.index !== b.index) changes.push(group.pallet+" index");
+    if (a.storage.prefix !== b.storage.prefix) changes.push(group.pallet+" storage prefix");
     for (const {entry} of group.entries) {
-      const old = a.storage?.entries.find(e => e.name === entry);
-      const next = b.storage?.entries.find(e => e.name === entry);
+      const old = a.storage.entries.find(e => e.name === entry);
+      const next = b.storage.entries.find(e => e.name === entry);
       const label = group.pallet+"."+entry;
       if (!old || !next) {
         if (old !== next) changes.push(label+" presence");
         continue;
       }
+      if (old.modifier !== next.modifier) changes.push(label+" modifier");
+      if (JSON.stringify(old.hashers) !== JSON.stringify(next.hashers)) changes.push(label+" hashers");
+      if (toHex(old.fallback) !== toHex(next.fallback)) changes.push(label+" fallback");
       if (oldLayout(old.key) !== newLayout(next.key)) changes.push(label+" key");
       if (oldLayout(old.value) !== newLayout(next.value)) changes.push(label+" value");
     }
   }
-  for (const group of STATED_CONSTANT_TABLE) {
+  for (const group of activeConstants) {
     const a = statedPallet(before,group.pallet), b = statedPallet(after,group.pallet);
     for (const {constant} of group.constants) {
       const old = a.constants.find(c=>c.name===constant), next = b.constants.find(c=>c.name===constant);
-      if (oldLayout(old?.type ?? null) !== newLayout(next?.type ?? null)) changes.push(group.pallet+"."+constant+" type");
+      const label = group.pallet+"."+constant;
+      if (!old || !next) {
+        if (old !== next) changes.push(label+" presence");
+        continue;
+      }
+      if (oldLayout(old.type) !== newLayout(next.type)) changes.push(label+" type");
+      if (toHex(old.value) !== toHex(next.value)) changes.push(label+" value");
     }
   }
   const events = (m: Metadata) => variants(m,statedPallet(m,"ComputeChannel").event,"ComputeChannel events");

@@ -68,7 +68,6 @@ const UNKNOWN_VALUES = [
   "cooperative",
   "grossSettlementRaw",
   "scoring",
-  "voucher",
   "issuances",
   "expectedMinerRaw",
   "matchesExpected",
@@ -189,6 +188,32 @@ it("an undefined value prints the same UNKNOWN line, with its reason, as a null 
   expect(rUndef).toBe(rNull);
   expect(rUndef).not.toContain("undefined");
   expect(count(rNull)).toBeGreaterThan(count(renderPayment(p)));
+
+  const vNull = renderPayment({ ...p, voucher: null as never });
+  const vUndef = renderPayment({ ...p, voucher: undefined as never });
+  expect(vUndef).toBe(vNull);
+  expect(vUndef).not.toContain("undefined");
+  expect(line(vNull, "Voucher evidence ")).toMatch(/^Voucher evidence UNKNOWN \(/);
+
+  const vCampNull = renderPayment({ ...p, voucher: { ...p.voucher, hasVoucherStorageReads: true, campaign: { ...p.voucher.campaign, state: null } } });
+  const vCampUndef = renderPayment({ ...p, voucher: { ...p.voucher, hasVoucherStorageReads: true, campaign: { ...p.voucher.campaign, state: undefined as never } } });
+  expect(vCampUndef).toBe(vCampNull);
+  expect(line(vCampNull, "Voucher campaign ")).toMatch(/^Voucher campaign UNKNOWN \(/);
+
+  const vPauseNull = renderPayment({ ...p, voucher: { ...p.voucher, hasVoucherStorageReads: true, pauseState: { ...p.voucher.pauseState, anyPaused: null } } });
+  const vPauseUndef = renderPayment({ ...p, voucher: { ...p.voucher, hasVoucherStorageReads: true, pauseState: { ...p.voucher.pauseState, anyPaused: undefined as never } } });
+  expect(vPauseUndef).toBe(vPauseNull);
+  expect(line(vPauseNull, "Voucher pause ")).toMatch(/^Voucher pause UNKNOWN \(/);
+
+  const vBuyerNull = renderPayment({ ...p, voucher: { ...p.voucher, hasVoucherStorageReads: true, buyerIssuance: null as never } });
+  const vBuyerUndef = renderPayment({ ...p, voucher: { ...p.voucher, hasVoucherStorageReads: true, buyerIssuance: undefined as never } });
+  expect(vBuyerUndef).toBe(vBuyerNull);
+  expect(line(vBuyerNull, "Voucher buyer issuance ")).toMatch(/^Voucher buyer issuance UNKNOWN \(/);
+
+  const vMinerNull = renderPayment({ ...p, voucher: { ...p.voucher, hasVoucherStorageReads: true, minerIssuance: null as never } });
+  const vMinerUndef = renderPayment({ ...p, voucher: { ...p.voucher, hasVoucherStorageReads: true, minerIssuance: undefined as never } });
+  expect(vMinerUndef).toBe(vMinerNull);
+  expect(line(vMinerNull, "Voucher miner issuance ")).toMatch(/^Voucher miner issuance UNKNOWN \(/);
 
   expect(line(renderPayment({ ...p, atOrUnderFinalizedHead: undefined as never, ancestryDetail: null }), "Ancestry to reported finalized head "))
     .toBe("Ancestry to reported finalized head UNKNOWN (missing recorded ancestry)");

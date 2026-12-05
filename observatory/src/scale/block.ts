@@ -12,21 +12,26 @@ import {
   REVIEWED,
   type ReviewedShape,
   STATED_CONSTANTS,
-  MARKET_STATE,
   STATED_ENTRIES,
-  statesMarketPrice,
   bytesLength,
   copyBytes,
   copyPinInput,
   inputObject,
+  isScopedConstant,
+  isScopedEntry,
+  isStatedConstantFor,
+  isStatedEntryFor,
   lineFor,
   pinLine,
   readField,
   reviewedCopy,
   statedConstantIn,
   statedEntryIn,
+  statesTestnetVoucher,
 } from "./shape.js";
 import { storageKey } from "./storage-key.js";
+
+export { isStatedConstantFor, isStatedEntryFor, statesTestnetVoucher };
 
 /**
  * The spec a whole LastRuntimeUpgrade record names. A refusal carries it when the bytes are a whole
@@ -165,12 +170,12 @@ export function decodeStorageValue(input: StorageRead): StorageValue {
 function door(input: StorageRead): StorageValue {
   const i = inputObject(input) as StorageRead;
   const [pallet, entry] = namesOf(i, () => i.entry, "entry");
-  const market = pallet === MARKET_STATE.pallet && entry === MARKET_STATE.entry;
-  if (!market && !STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) throw new InputRefusal(`${JSON.stringify(pallet)}.${JSON.stringify(entry)} is not a storage entry the reviewed shape states`);
+  const scoped = isScopedEntry(pallet, entry);
+  if (!scoped && !STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) throw new InputRefusal(`${JSON.stringify(pallet)}.${JSON.stringify(entry)} is not a storage entry the reviewed shape states`);
   const pin = pinLine(copyPinInput(i));
   if (!pin.pinned) throw new InputRefusal(pin.refused);
-  if (market && !statesMarketPrice(pin.reviewed.specName, pin.reviewed.specVersion))
-    throw new InputRefusal("ModelRegistry.MarketStates is outside this runtime’s reviewed shape");
+  if (!isStatedEntryFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, entry))
+    throw new InputRefusal(`${pallet}.${entry} is outside this runtime’s reviewed shape`);
   const md = pin.metadata;
   const name = `${pallet}.${entry}`;
   const decoded = (stored: boolean, value: Decoded): StorageValue => ({ decoded: true, reviewed: reviewedCopy(pin.reviewed), stored, value });
@@ -225,14 +230,14 @@ export function storageKeyOf(input: StorageKeyInput): DerivedStorageKey {
   try {
     const i = inputObject(input) as StorageKeyInput;
     const [pallet, entry] = namesOf(i, () => i.entry, "entry");
-    const market = pallet === MARKET_STATE.pallet && entry === MARKET_STATE.entry;
-    if (!market && !STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) {
+    const scoped = isScopedEntry(pallet, entry);
+    if (!scoped && !STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) {
       throw new InputRefusal(`${JSON.stringify(pallet)}.${JSON.stringify(entry)} is not a storage entry the reviewed shape states`);
     }
     const pin = pinLine(copyPinInput(i));
     if (!pin.pinned) throw new InputRefusal(pin.refused);
-    if (market && !statesMarketPrice(pin.reviewed.specName, pin.reviewed.specVersion)) {
-      throw new InputRefusal("ModelRegistry.MarketStates is outside this runtime’s reviewed shape");
+    if (!isStatedEntryFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, entry)) {
+      throw new InputRefusal(`${pallet}.${entry} is outside this runtime’s reviewed shape`);
     }
     const md = pin.metadata;
     const name = `${pallet}.${entry}`;
@@ -289,10 +294,14 @@ export function decodeConstantValue(input: ConstantRead): ConstantValue {
 function constantDoor(input: ConstantRead): ConstantValue {
   const i = inputObject(input) as ConstantRead;
   const [pallet, constant] = namesOf(i, () => i.constant, "constant");
-  if (!STATED_CONSTANTS.some(([p, c]) => p === pallet && c === constant)) throw new InputRefusal(`${JSON.stringify(pallet)}.${JSON.stringify(constant)} is not a constant the reviewed shape states`);
+  const scoped = isScopedConstant(pallet, constant);
+  if (!scoped && !STATED_CONSTANTS.some(([p, c]) => p === pallet && c === constant)) throw new InputRefusal(`${JSON.stringify(pallet)}.${JSON.stringify(constant)} is not a constant the reviewed shape states`);
   const pin = pinLine(copyPinInput(i));
   if (!pin.pinned) throw new InputRefusal(pin.refused);
   const name = `${pallet}.${constant}`;
+  if (!isStatedConstantFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, constant)) {
+    throw new InputRefusal(`${name} is outside this runtime’s reviewed shape`);
+  }
   const c = statedConstantIn(pin.metadata, pallet, constant);
   if (c === null) throw absent(pin.reviewed, "constant", name);
   try {

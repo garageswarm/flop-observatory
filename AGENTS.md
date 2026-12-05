@@ -25,12 +25,11 @@ In `observatory/`, with Node.js 22.18 or later and npm:
 
 ```sh
 npm ci
-npm run build
 npm test
 npm run check
 ```
 
-`npm ci` needs the npm registry or a filled npm cache. Everything after it runs offline. `npm run check` runs the type check, the build and the tests, in that order. Run it before you call a change done.
+`npm ci` needs the npm registry or a filled npm cache. Everything after it runs offline. `npm test` builds `dist/` first and then runs the offline tests (`npm run test:only` runs the tests without rebuilding, after `npm run build`). `npm run check` runs the type check and `npm test` (building once). Run it before you call a change done.
 
 Do not run a command that calls a node: `record-payment`, `node dist/live-bin.js` or `node dist/record-bin.js`. After the install, the offline check is `npm run check`.
 

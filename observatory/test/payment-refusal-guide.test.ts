@@ -681,10 +681,17 @@ function extractSourceCatalog(): {
     const nameConsts = new Map([...blockConsts, ["what", "entry"]]);
     notDecodedTemplates.push(`not decoded: ${collapseSlot(evalExpr(expr, nameConsts))}`);
   }
+  const pageHasConcreteMarketStates = readPage().includes(
+    "ModelRegistry.MarketStates is outside this runtime’s reviewed shape",
+  );
+  const normalizeScopedRefusal = (tpl: string): string =>
+    tpl === "<slot>.<slot> is outside this runtime’s reviewed shape" && pageHasConcreteMarketStates
+      ? "ModelRegistry.MarketStates is outside this runtime’s reviewed shape"
+      : tpl;
   const doorBody = extractBody(blockSrc, /\bfunction door\([^)]*\)[^{]*\{/);
   for (const expr of collectCallArgs(doorBody, /\bthrow\s+new\s+InputRefusal\s*\(/g)) {
     if (expr === "pin.refused") continue;
-    notDecodedTemplates.push(`not decoded: ${collapseSlot(evalExpr(expr, blockConsts))}`);
+    notDecodedTemplates.push(`not decoded: ${normalizeScopedRefusal(collapseSlot(evalExpr(expr, blockConsts)))}`);
   }
   for (const t of pinShapeTemplates) notDecodedTemplates.push(`not decoded: ${t}`);
   const doorConsts = new Map([...blockConsts, ["name", `${SLOT}.${SLOT}`]]);
@@ -708,7 +715,7 @@ function extractSourceCatalog(): {
   const skOfBody = extractBody(blockSrc, /\bexport function storageKeyOf\([^)]*\)[^{]*\{/);
   for (const expr of collectCallArgs(skOfBody, /\bthrow\s+new\s+InputRefusal\s*\(/g)) {
     if (expr === "pin.refused") continue;
-    storageKeyTemplates.push(`not derived: ${collapseSlot(evalExpr(expr, blockConsts))}`);
+    storageKeyTemplates.push(`not derived: ${normalizeScopedRefusal(collapseSlot(evalExpr(expr, blockConsts)))}`);
   }
   for (const t of pinShapeTemplates) storageKeyTemplates.push(`not derived: ${t}`);
   const skFailMatch = /refused:\s*(`[^`]+`)/.exec(skOfBody);
@@ -863,6 +870,9 @@ function extractSourceCatalog(): {
       expr === "blockRes.reason" ||
       expr === "metaRes.reason" ||
       expr === "chanRes.reason" ||
+      expr === "voucherStateRes.reason" ||
+      expr === "voucherInstRes.reason" ||
+      expr === "err" ||
       expr === "err instanceof Error ? err.message : String(err)"
     ) {
       continue;
@@ -918,7 +928,7 @@ function extractSourceCatalog(): {
     "Cooperative settlement",
     "Gross settlement (raw)",
     "Scoring evidence",
-    "Voucher evidence",
+    "renderVoucherLines(",
     "Issuances UNKNOWN (",
     "Issuance asset ",
     "Transaction fee payer ",
@@ -947,8 +957,12 @@ function extractSourceCatalog(): {
     "Measured compute (GN) UNKNOWN (<slot>)",
     "Cooperative settlement UNKNOWN (<slot>)",
     "Gross settlement (raw) UNKNOWN (<slot>)",
-    "Scoring evidence UNKNOWN (No recorded scoring or voucher activation block establishes applicability.)",
-    "Voucher evidence UNKNOWN (No recorded scoring or voucher activation block establishes applicability.)",
+    "Scoring evidence UNKNOWN (No buyer scoring pallet or activation block exists in runtime state.)",
+    "Voucher evidence UNKNOWN (<slot>)",
+    "Voucher campaign UNKNOWN (<slot>)",
+    "Voucher pause UNKNOWN (<slot>)",
+    "Voucher buyer issuance UNKNOWN (<slot>)",
+    "Voucher miner issuance UNKNOWN (<slot>)",
     "Issuances UNKNOWN (<slot>)",
     "Issuance asset <slot> beneficiary <slot> (UNKNOWN (<slot>)) units (raw) <slot> [<slot>] (<slot>)",
     "Transaction fee payer UNKNOWN (event <slot> has no TransactionPayment.TransactionFeePaid.who)",

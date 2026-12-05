@@ -198,9 +198,13 @@ function makePaymentDir(calls: readonly SpecCall[]): string {
 describe("flop-testnet 1014042 decoder row, new event variants and recording readers", () => {
   it("derives shapes/flop-testnet-1014042.json from the reference parse and decodes switch metadata, events and constants identically", () => {
     const row = REVIEWED.find((r) => r.specName === "flop-testnet" && r.specVersion === 1014042);
-    expect(row).toEqual(candidateRow);
+    // candidate.json stays untouched as the historical pre-voucher switch shape record.
+    expect(candidateRow.shapeSha256).toBe("37fd9b502f34919979c643d3bbc6afbf333e349079adfb42d8e01b6c68ad76e0");
+    const shape42Sha = sha256(shape42Text);
+    expect(shape42Sha).not.toBe(candidateRow.shapeSha256);
+    expect(row).toEqual({ ...candidateRow, shapeSha256: shape42Sha });
     expect(shapeText(referenceShape(meta42Bytes) as unknown as ShapeValue)).toBe(shape42Text);
-    expect(sha256(shape42Text)).toBe(candidateRow.shapeSha256);
+    expect(sha256(shape42Text)).toBe(row!.shapeSha256);
 
     const eventsTypeId = md42.pallets.find((p) => p.name === "System")!.storage!.entries.find((e) => e.name === "Events")!.value;
     const oursEvents = plain(md42, "ours", eventsTypeId, decodeValue(md42, eventsTypeId, switchEventsBytes));
@@ -250,17 +254,31 @@ describe("flop-testnet 1014042 decoder row, new event variants and recording rea
     expect(committed.trim().split("\n")).toEqual([
       "specs: flop-testnet 1014040 to flop-testnet 1014042",
       "Aleph: no difference in what the shapes state",
+      "Assets.Account: newly stated in the reviewed shape",
+      "Assets.Asset: newly stated in the reviewed shape",
+      "Assets.Metadata: newly stated in the reviewed shape",
+      "Campaign.Campaign: newly stated in the reviewed shape",
+      "Campaign.ObservedTime: newly stated in the reviewed shape",
       "ComputeChannel: no difference in what the shapes state",
+      "EmergencyPause.GlobalPause: newly stated in the reviewed shape",
+      "EmergencyPause.PausedPallets: newly stated in the reviewed shape",
       "FlopSessionKeys: no difference in what the shapes state",
+      "Holder.BalancesOnHold: newly stated in the reviewed shape",
       "HwCalibration: no difference in what the shapes state",
+      "Ledger.Instruments: newly stated in the reviewed shape",
+      "Ledger.MaxInstruments constant: newly stated in the reviewed shape",
       "MinerStaking: no difference in what the shapes state",
       "ModelRegistry: no difference in what the shapes state",
+      "RetainedBootstrap.BootstrappedAt: newly stated in the reviewed shape",
+      "RetainedBootstrap.Configuration: newly stated in the reviewed shape",
+      "RetainedMint.Cutoff: newly stated in the reviewed shape",
       "System.Events value each.event: variant Assets added at index 150 (_: Event)",
       "System.Events value each.event: variant Campaign added at index 153 (_: Event)",
       "System.Events value each.event: variant Holder added at index 151 (_: Event)",
       "System.Events value each.event: variant Ledger added at index 152 (_: Event)",
       "System.Events value each.event: variant RetainedBootstrap added at index 154 (_: Event)",
       "System.Events value each.event: variant RetainedMint added at index 156 (_: Event)",
+      "Timestamp.Now: newly stated in the reviewed shape",
     ]);
   });
 
@@ -727,7 +745,10 @@ describe("flop-testnet 1014042 decoder row, new event variants and recording rea
       matchesExpected: null,
       refundRaw: null,
       scoring: null,
-      voucher: null,
+      voucher: expect.objectContaining({
+        runtimeSupport: true,
+        hasVoucherStorageReads: false,
+      }),
       atOrUnderFinalizedHead: null,
     });
     const payText = renderPayment(payment);

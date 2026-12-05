@@ -10,7 +10,14 @@ import { readyOutFolder, runRecord } from "./record-run.js";
 import { readAnsweredRecording, requestListText, type AnsweredCall, type RequestCall } from "./recording-reader.js";
 import { offRpcList } from "./rpc-address.js";
 import { EXIT, readFlags } from "./run-command.js";
-import { runtimeOfBlock, storageKeyOf } from "./scale/block.js";
+import { scaleUtf8Bytes } from "./payment-voucher.js";
+import {
+  decodeBlockEvents,
+  decodeStorageValue,
+  runtimeOfBlock,
+  statesTestnetVoucher,
+  storageKeyOf,
+} from "./scale/block.js";
 import type { Transport } from "./transport.js";
 import { UPGRADE_KEYS } from "./upgrade-watch.js";
 
@@ -49,10 +56,11 @@ export interface RecordPaymentArgs {
   channel: string | null;
   rpc: string;
   sourceSha: string | null;
+  voucher?: boolean;
 }
 
 export function parseRecordPaymentArgs(argv: readonly string[]): RecordPaymentArgs | string {
-  const got = readFlags(argv, ["--height", "--out", "--channel", "--rpc", "--source-sha"], "record-payment");
+  const got = readFlags(argv, ["--height", "--out", "--channel", "--rpc", "--source-sha", "--voucher"], "record-payment");
   if (typeof got === "string") return got;
   const rawHeight = got.get("--height");
   if (rawHeight === undefined) return "missing --height";
@@ -67,13 +75,32 @@ export function parseRecordPaymentArgs(argv: readonly string[]): RecordPaymentAr
   if (off !== null || rpc !== TESTNET_RPC_URL) {
     return `--rpc ${JSON.stringify(rpc)} is not the testnet rpc address record-payment calls (${TESTNET_RPC_URL})`;
   }
+  const rawVoucher = got.get("--voucher");
+  if (rawVoucher !== undefined && rawVoucher !== "yes" && rawVoucher !== "no") {
+    return "--voucher must be yes or no";
+  }
   return {
     height,
     out,
     channel,
     rpc,
     sourceSha: got.get("--source-sha") ?? null,
+    voucher: rawVoucher === "yes",
   };
+}
+
+export interface VoucherStateKeySpec {
+  pallet: string;
+  entry: string;
+  keyHex: string;
+}
+
+export interface VoucherInstrumentReadSpec {
+  pallet: string;
+  entry: string;
+  keyHex: string;
+  atHash: string;
+  label: string;
 }
 
 export interface PaymentPlanner {
@@ -82,6 +109,8 @@ export interface PaymentPlanner {
   block(blockHash: string): RequestCall[];
   parentMetadata(parentHash: string): RequestCall[];
   channel(storageKeyHex: string, parentHash: string, blockHash: string, channelId: string): RequestCall[];
+  voucherState?(keys: readonly VoucherStateKeySpec[], blockHash: string): RequestCall[];
+  voucherInstruments?(reads: readonly VoucherInstrumentReadSpec[]): RequestCall[];
 }
 
 export const defaultPlanner: PaymentPlanner = {
@@ -132,6 +161,20 @@ export const defaultPlanner: PaymentPlanner = {
       },
     ];
   },
+  voucherState(keys: readonly VoucherStateKeySpec[], blockHash: string): RequestCall[] {
+    return keys.map((k) => ({
+      method: "state_getStorage",
+      params: [k.keyHex, blockHash],
+      why: `Read ${k.pallet}.${k.entry} at block hash for single-block voucher state.`,
+    }));
+  },
+  voucherInstruments(reads: readonly VoucherInstrumentReadSpec[]): RequestCall[] {
+    return reads.map((r) => ({
+      method: "state_getStorage",
+      params: [r.keyHex, r.atHash],
+      why: `Read ${r.pallet}.${r.entry} (${r.label}) for single-block voucher instrument verification.`,
+    }));
+  },
 };
 
 export interface RecordPaymentOptions extends RecordPaymentArgs {
@@ -171,6 +214,164 @@ function extractAnchorHashes(
     return null;
   }
   return { genesis, blockHash, prevHash, finalizedHead };
+}
+
+interface VoucherPinInput {
+  specName: string;
+  specVersion: number;
+  genesisHash: string;
+  metadata: Uint8Array;
+  lastRuntimeUpgrade: Uint8Array;
+  shapeText: string;
+}
+
+function collectDeploymentInstruments(value: unknown, target: Set<string>): void {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+  const obj = value as Record<string, unknown>;
+  let deploymentObj: Record<string, unknown> | null = null;
+  if (obj.variant === "Active" && typeof obj.fields === "object" && obj.fields !== null) {
+    const act = obj.fields as Record<string, unknown>;
+    if (typeof act.deployment === "object" && act.deployment !== null) {
+      deploymentObj = act.deployment as Record<string, unknown>;
+    }
+  } else if (obj.variant === "Closed" && typeof obj.fields === "object" && obj.fields !== null) {
+    const closed = obj.fields as Record<string, unknown>;
+    const act = typeof closed.activation === "object" && closed.activation !== null ? (closed.activation as Record<string, unknown>) : null;
+    if (act && typeof act.deployment === "object" && act.deployment !== null) {
+      deploymentObj = act.deployment as Record<string, unknown>;
+    }
+  } else if (typeof obj.deployment === "object" && obj.deployment !== null) {
+    deploymentObj = obj.deployment as Record<string, unknown>;
+  }
+  const inst = deploymentObj?.instruments;
+  if (!Array.isArray(inst)) return;
+  for (const h of inst) {
+    if (typeof h === "string" && HASH32.test(h)) target.add(h);
+  }
+}
+
+function validOptionalHexAnswers(calls: readonly AnsweredCall[]): boolean {
+  for (const c of calls) {
+    if (c.result !== null && (typeof c.result !== "string" || !HEX_BYTES.test(c.result))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function collectVoucherContext(
+  pin: VoucherPinInput,
+  eventsBytes: Uint8Array,
+  channelId: string | null,
+  parentChannelHex: string | null,
+  parentChannelKeyHex: string | null,
+  voucherStateCalls: readonly AnsweredCall[],
+  campKeyHex: string,
+  cfgKeyHex: string,
+  blockHash: string,
+): { instruments: string[]; accounts: string[] } {
+  const instruments = new Set<string>();
+  const accounts = new Set<string>();
+
+  for (const [keyHex, pallet, entry] of [
+    [campKeyHex, "Campaign", "Campaign"],
+    [cfgKeyHex, "RetainedBootstrap", "Configuration"],
+  ] as const) {
+    const call = voucherStateCalls.find(
+      (c) => c.method === "state_getStorage" && c.params.at(0) === keyHex && c.params.at(1) === blockHash,
+    );
+    if (call && typeof call.result === "string" && HEX_BYTES.test(call.result)) {
+      const dec = decodeStorageValue({
+        specName: pin.specName,
+        specVersion: pin.specVersion,
+        genesisHash: pin.genesisHash,
+        metadata: pin.metadata,
+        lastRuntimeUpgrade: pin.lastRuntimeUpgrade,
+        shapeText: pin.shapeText,
+        pallet,
+        entry,
+        keys: [],
+        key: hex(keyHex),
+        answer: hex(call.result),
+      });
+      if (dec.decoded && dec.stored) {
+        collectDeploymentInstruments(dec.value, instruments);
+      }
+    }
+  }
+
+  if (parentChannelHex !== null && parentChannelKeyHex !== null) {
+    const decChan = decodeStorageValue({
+      specName: pin.specName,
+      specVersion: pin.specVersion,
+      genesisHash: pin.genesisHash,
+      metadata: pin.metadata,
+      lastRuntimeUpgrade: pin.lastRuntimeUpgrade,
+      shapeText: pin.shapeText,
+      pallet: "ComputeChannel",
+      entry: "Channels",
+      keys: channelId ? [hex(channelId)] : [],
+      key: hex(parentChannelKeyHex),
+      answer: hex(parentChannelHex),
+    });
+    if (decChan.decoded && decChan.stored && typeof decChan.value === "object" && decChan.value !== null && !Array.isArray(decChan.value)) {
+      const chRec = decChan.value as Record<string, unknown>;
+      if (typeof chRec.agent === "string" && HASH32.test(chRec.agent)) accounts.add(chRec.agent);
+      if (typeof chRec.miner === "string" && HASH32.test(chRec.miner)) accounts.add(chRec.miner);
+    }
+  }
+
+  const decodedEvents = decodeBlockEvents({
+    specName: pin.specName,
+    specVersion: pin.specVersion,
+    genesisHash: pin.genesisHash,
+    metadata: pin.metadata,
+    lastRuntimeUpgrade: pin.lastRuntimeUpgrade,
+    shapeText: pin.shapeText,
+    events: eventsBytes,
+  });
+  if (decodedEvents.decoded) {
+    let targetExt: number | null = null;
+    if (channelId !== null) {
+      const settled = decodedEvents.events.find(
+        (e) =>
+          e.pallet === "ComputeChannel" &&
+          e.event === "Settled" &&
+          typeof e.fields === "object" &&
+          e.fields !== null &&
+          (e.fields as Record<string, unknown>).channel_id === channelId,
+      );
+      if (settled && typeof settled.phase === "object" && settled.phase !== null) {
+        const ph = settled.phase as Record<string, unknown>;
+        if (ph.variant === "ApplyExtrinsic" && typeof ph.fields === "number" && Number.isSafeInteger(ph.fields)) {
+          targetExt = ph.fields;
+        }
+      }
+    }
+    for (const ev of decodedEvents.events) {
+      const f = typeof ev.fields === "object" && ev.fields !== null ? (ev.fields as Record<string, unknown>) : null;
+      if (!f) continue;
+      if (channelId !== null && ev.pallet === "ComputeChannel" && ev.event === "ChannelOpened" && f.channel_id === channelId) {
+        if (typeof f.agent === "string" && HASH32.test(f.agent)) accounts.add(f.agent);
+        if (typeof f.miner === "string" && HASH32.test(f.miner)) accounts.add(f.miner);
+      }
+      if (targetExt !== null) {
+        const ph = typeof ev.phase === "object" && ev.phase !== null ? (ev.phase as Record<string, unknown>) : null;
+        if (!ph || ph.variant !== "ApplyExtrinsic" || ph.fields !== targetExt) continue;
+      }
+      if (ev.pallet === "Assets" && ev.event === "Issued") {
+        if (typeof f.asset_id === "string" && HASH32.test(f.asset_id)) instruments.add(f.asset_id);
+        if (typeof f.owner === "string" && HASH32.test(f.owner)) accounts.add(f.owner);
+      } else if (ev.pallet === "Ledger" && ev.event === "Issued") {
+        if (typeof f.instrument === "string" && HASH32.test(f.instrument)) instruments.add(f.instrument);
+        if (typeof f.beneficiary === "string" && HASH32.test(f.beneficiary)) accounts.add(f.beneficiary);
+      } else if (ev.pallet === "RetainedMint" && ev.event === "VoucherMintSkipped") {
+        if (typeof f.beneficiary === "string" && HASH32.test(f.beneficiary)) accounts.add(f.beneficiary);
+      }
+    }
+  }
+
+  return { instruments: [...instruments], accounts: [...accounts] };
 }
 
 export interface RecordPaymentResult {
@@ -321,15 +522,26 @@ export async function runRecordPayment(
     }
 
     const runs = ["anchor", "head-header", "block", "parent-metadata"];
+    let parentChannelHex: string | null = null;
+    let parentChannelKeyHex: string | null = null;
+    const shapeText = readUtf8(join(PKG_ROOT, execution.reviewed.shapeFile));
+    const pinInput: VoucherPinInput = {
+      specName: execution.reviewed.specName,
+      specVersion: execution.reviewed.specVersion,
+      genesisHash: genesis,
+      metadata: hex(metaResult),
+      lastRuntimeUpgrade: hex(lruResult),
+      shapeText,
+    };
+
     if (opts.channel !== null) {
-      const shapeText = readUtf8(join(PKG_ROOT, execution.reviewed.shapeFile));
       const derivedKey = storageKeyOf({
-        specName: execution.reviewed.specName,
-        specVersion: execution.reviewed.specVersion,
-        genesisHash: genesis,
-        metadata: hex(metaResult),
-        lastRuntimeUpgrade: hex(lruResult),
-        shapeText,
+        specName: pinInput.specName,
+        specVersion: pinInput.specVersion,
+        genesisHash: pinInput.genesisHash,
+        metadata: pinInput.metadata,
+        lastRuntimeUpgrade: pinInput.lastRuntimeUpgrade,
+        shapeText: pinInput.shapeText,
         pallet: "ComputeChannel",
         entry: "Channels",
         keys: [hex(opts.channel)],
@@ -354,7 +566,132 @@ export async function runRecordPayment(
         cleanup();
         return { code: EXIT.crashed, reason: "channel stage returned invalid storage bytes at block hash", summary: null };
       }
+      parentChannelKeyHex = keyHex;
+      parentChannelHex = typeof chanValue === "string" ? chanValue : null;
       runs.push("channel");
+    }
+
+    if (opts.voucher === true && statesTestnetVoucher(pinInput.specName, pinInput.specVersion)) {
+      const stateSpecs: readonly { pallet: string; entry: string; keys: readonly Uint8Array[] }[] = [
+        { pallet: "Campaign", entry: "Campaign", keys: [] },
+        { pallet: "Campaign", entry: "ObservedTime", keys: [] },
+        { pallet: "Timestamp", entry: "Now", keys: [] },
+        { pallet: "RetainedMint", entry: "Cutoff", keys: [] },
+        { pallet: "RetainedBootstrap", entry: "Configuration", keys: [] },
+        { pallet: "RetainedBootstrap", entry: "BootstrappedAt", keys: [] },
+        { pallet: "EmergencyPause", entry: "GlobalPause", keys: [] },
+        { pallet: "EmergencyPause", entry: "PausedPallets", keys: [scaleUtf8Bytes("RetainedMint")] },
+        { pallet: "EmergencyPause", entry: "PausedPallets", keys: [scaleUtf8Bytes("Ledger")] },
+      ];
+      const stateKeys: VoucherStateKeySpec[] = [];
+      for (const spec of stateSpecs) {
+        const derivedKey = storageKeyOf({
+          specName: pinInput.specName,
+          specVersion: pinInput.specVersion,
+          genesisHash: pinInput.genesisHash,
+          metadata: pinInput.metadata,
+          lastRuntimeUpgrade: pinInput.lastRuntimeUpgrade,
+          shapeText: pinInput.shapeText,
+          pallet: spec.pallet,
+          entry: spec.entry,
+          keys: spec.keys,
+        });
+        if (!derivedKey.derived) {
+          cleanup();
+          return { code: EXIT.crashed, reason: derivedKey.refused, summary: null };
+        }
+        stateKeys.push({ pallet: spec.pallet, entry: spec.entry, keyHex: toHexBytes(derivedKey.key) });
+      }
+      const makeStateCalls = planner.voucherState ?? defaultPlanner.voucherState!;
+      const voucherStateRes = await recordStage("voucher-state", makeStateCalls(stateKeys, blockHash));
+      if (!voucherStateRes.ok) {
+        cleanup();
+        return { code: voucherStateRes.code, reason: voucherStateRes.reason, summary: null };
+      }
+      if (!validOptionalHexAnswers(voucherStateRes.calls)) {
+        cleanup();
+        return { code: EXIT.crashed, reason: "voucher-state stage returned invalid storage bytes", summary: null };
+      }
+      runs.push("voucher-state");
+
+      const ctx = collectVoucherContext(
+        pinInput,
+        hex(eventsResult),
+        opts.channel,
+        parentChannelHex,
+        parentChannelKeyHex,
+        voucherStateRes.calls,
+        stateKeys[0]!.keyHex,
+        stateKeys[4]!.keyHex,
+        blockHash,
+      );
+      const seenInstReads = new Set<string>();
+      const instReads: VoucherInstrumentReadSpec[] = [];
+      const addInstRead = (pallet: string, entry: string, keys: readonly Uint8Array[], atHash: string, label: string): string | null => {
+        if (instReads.length >= 64) return null;
+        const derived = storageKeyOf({
+          specName: pinInput.specName,
+          specVersion: pinInput.specVersion,
+          genesisHash: pinInput.genesisHash,
+          metadata: pinInput.metadata,
+          lastRuntimeUpgrade: pinInput.lastRuntimeUpgrade,
+          shapeText: pinInput.shapeText,
+          pallet,
+          entry,
+          keys,
+        });
+        if (!derived.derived) return derived.refused;
+        const keyHex = toHexBytes(derived.key);
+        const dedupKey = `${keyHex}:${atHash}`;
+        if (!seenInstReads.has(dedupKey)) {
+          seenInstReads.add(dedupKey);
+          instReads.push({ pallet, entry, keyHex, atHash, label });
+        }
+        return null;
+      };
+
+      for (const instHex of ctx.instruments) {
+        const instBytes = hex(instHex);
+        for (const [pallet, entry] of [
+          ["Ledger", "Instruments"],
+          ["Assets", "Asset"],
+          ["Assets", "Metadata"],
+        ] as const) {
+          const err = addInstRead(pallet, entry, [instBytes], blockHash, instHex);
+          if (err !== null) {
+            cleanup();
+            return { code: EXIT.crashed, reason: err, summary: null };
+          }
+        }
+        for (const acctHex of ctx.accounts) {
+          const acctBytes = hex(acctHex);
+          for (const [pallet, entry, atHash, suffix] of [
+            ["Assets", "Account", parentHash, "before"],
+            ["Assets", "Account", blockHash, "after"],
+            ["Holder", "BalancesOnHold", blockHash, "hold"],
+          ] as const) {
+            const err = addInstRead(pallet, entry, [instBytes, acctBytes], atHash, `${instHex}:${suffix}`);
+            if (err !== null) {
+              cleanup();
+              return { code: EXIT.crashed, reason: err, summary: null };
+            }
+          }
+        }
+      }
+
+      if (instReads.length > 0) {
+        const makeInstCalls = planner.voucherInstruments ?? defaultPlanner.voucherInstruments!;
+        const voucherInstRes = await recordStage("voucher-instruments", makeInstCalls(instReads));
+        if (!voucherInstRes.ok) {
+          cleanup();
+          return { code: voucherInstRes.code, reason: voucherInstRes.reason, summary: null };
+        }
+        if (!validOptionalHexAnswers(voucherInstRes.calls)) {
+          cleanup();
+          return { code: EXIT.crashed, reason: "voucher-instruments stage returned invalid storage bytes", summary: null };
+        }
+        runs.push("voucher-instruments");
+      }
     }
 
     return {

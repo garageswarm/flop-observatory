@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { decodeBlockEvents, runtimeOfBlock } from "../src/scale/block.js";
@@ -20,7 +21,11 @@ it("decodes all seventeen recorded events of the switch head in order",()=>{
   const hash=rows[0].request.params[0];
   expect(Number(rows[0].answer.result.number)).toBe(452448);
   for(const row of rows) expect(row.request.params.at(-1)).toBe(hash);
-  expect(runtimeOfBlock(input.lastRuntimeUpgrade,pins.genesisHash)).toMatchObject({found:true,reviewed:pins});
+  // candidate.json keeps the historical pre-voucher switch digest; REVIEWED pins the scoped 1014042 shape file.
+  expect(pins.shapeSha256).toBe("37fd9b502f34919979c643d3bbc6afbf333e349079adfb42d8e01b6c68ad76e0");
+  const shapeSha256=createHash("sha256").update(input.shapeText).digest("hex");
+  expect(shapeSha256).not.toBe(pins.shapeSha256);
+  expect(runtimeOfBlock(input.lastRuntimeUpgrade,pins.genesisHash)).toMatchObject({found:true,reviewed:{...pins,shapeSha256}});
   const variants = JSON.parse(input.shapeText).types["RuntimeEvent#21"].variants as {name:string;index:number}[];
   const oldShape=JSON.parse(readFileSync(new URL("../shapes/flop-testnet-1014040.json",import.meta.url),"utf8"));
   const previous=Object.entries(oldShape.types).find(([name])=>name.startsWith("RuntimeEvent#"))![1] as {variants:{name:string}[]};

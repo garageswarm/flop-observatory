@@ -169,7 +169,7 @@ describe("work that is not bounded by a constant a step", () => {
   });
 
   it("review defect 2, fixed: a type's path is not read on a step that succeeds, only for a refusal", () => {
-    const md = parseMetadata(metadata([{ path: ["P"], def: def.primitive("bool") }, { def: def.array(50, 0) }], []));
+    const md = structuredClone(parseMetadata(metadata([{ path: ["P"], def: def.primitive("bool") }, { def: def.array(50, 0) }], [])));
     const reads = { n: 0 };
     const t = md.types.at(0) as Metadata["types"][number];
     const path = t.path;

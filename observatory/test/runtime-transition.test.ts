@@ -14,7 +14,7 @@ const candidateBytes = readFileSync(new URL(folder+"metadata.scale",root));
 const candidate = parseMetadata(candidateBytes);
 const previous = REVIEWED.find(r=>r.specName===row.specName && r.specVersion===1014040 && r.genesisHash===row.genesisHash)!;
 const sha = (b: Uint8Array|string) => createHash("sha256").update(b).digest("hex");
-function changed() { return parseMetadata(oldBytes); }
+function changed() { return structuredClone(parseMetadata(oldBytes)); }
 
 it("refuses a reviewed nested type whose name stays and field changes", () => {
   const next=changed(), account=next.pallets.find(p=>p.name==="System")!.storage!.entries.find(e=>e.name==="Account")!;
@@ -45,16 +45,33 @@ it("refuses two reviewed rows with one identity even if both pins match", () => 
   expect(new Set(identities).size).toBe(identities.length);
   expect(lineFor(row.specName,row.specVersion,row.genesisHash,[row,{...row}])).toMatch(/duplicate/i);
 });
-it("records the reviewed switch change to System.Events", () => {
+it("records the reviewed switch change to System.Events while keeping candidate.json as historical switch evidence", () => {
   expect(candidateBytes.length).toBe(row.metadataBytes);
   expect(sha(candidateBytes)).toBe(row.metadataSha256);
-  const shape=deriveShape(candidate), text=shapeText(shape);
+  expect(row.shapeSha256).toBe("37fd9b502f34919979c643d3bbc6afbf333e349079adfb42d8e01b6c68ad76e0");
+  const shape=deriveShape(candidate), text=shapeText(shape), shapeDigest=sha(text);
   expect(text).toBe(readFileSync(new URL(row.shapeFile,root),"utf8"));
-  expect(sha(text)).toBe(row.shapeSha256);
+  expect(shapeDigest).not.toBe(row.shapeSha256);
   expect(metadataIdentityRefusal(row,shape)).toBeNull();
   expect(transitionDifferences(before,before)).toEqual([]);
-  expect(transitionDifferences(before,candidate)).toEqual(["System.Events value"]);
-  expect(lineFor(row.specName,row.specVersion,row.genesisHash)).toEqual(row);
+  expect(transitionDifferences(before,candidate)).toEqual([
+    "Assets.Asset newly stated",
+    "Assets.Account newly stated",
+    "Assets.Metadata newly stated",
+    "Holder.BalancesOnHold newly stated",
+    "Ledger.Instruments newly stated",
+    "Campaign.Campaign newly stated",
+    "Campaign.ObservedTime newly stated",
+    "RetainedBootstrap.Configuration newly stated",
+    "RetainedBootstrap.BootstrappedAt newly stated",
+    "RetainedMint.Cutoff newly stated",
+    "Timestamp.Now newly stated",
+    "EmergencyPause.GlobalPause newly stated",
+    "EmergencyPause.PausedPallets newly stated",
+    "Ledger.MaxInstruments newly stated",
+    "System.Events value",
+  ]);
+  expect(lineFor(row.specName,row.specVersion,row.genesisHash)).toEqual({...row,shapeSha256:shapeDigest});
 });
 it("records the 1014042 to 1014047 switch change to System.Events while refusing skipped and successor specs", () => {
   const folder47="fixtures/testnet-1014047-candidate/";

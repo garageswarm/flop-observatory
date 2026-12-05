@@ -124,6 +124,7 @@ export function referenceShape(metadata: Uint8Array) {
   const version = BUILDER.buildConstant("System", "Version").dec(versionConstant?.value ?? "0x") as { spec_name: string; spec_version: number };
   if (version.spec_name === "tzkv-runtime" && version.spec_version === 1014038)
     added.find(([section]) => section === "model_registry")![2].push(["market_states", "MarketStates"]);
+  const hasTestnetVoucher = version.spec_name === "flop-testnet" && Number.isSafeInteger(version.spec_version) && version.spec_version >= 1014042 && version.spec_version <= 0xffffffff;
   // The constants decoder-shape@4 states, each pallet's section and each constant's key and name by
   // hand. Each one's type name and value bytes come from the metadata, or { absent: true } when the
   // pallet holds no constant of that name.
@@ -131,6 +132,7 @@ export function referenceShape(metadata: Uint8Array) {
     ["compute_channel", "ComputeChannel", [["unconsented_reservation_tariff", "UnconsentedReservationTariff"], ["base_per_turn", "BasePerTurn"], ["max_settlement_turns", "MaxSettlementTurns"], ["max_unconsented_session_blocks", "MaxUnconsentedSessionBlocks"], ["ack_window", "AckWindow"], ["max_capacity_reservations_per_miner", "MaxCapacityReservationsPerMiner"]]],
     ["flop_session_keys", "FlopSessionKeys", [["circuit_breaker_period", "CircuitBreakerPeriod"], ["circuit_breaker_max_txs", "CircuitBreakerMaxTxs"], ["circuit_breaker_max_spend", "CircuitBreakerMaxSpend"], ["max_session_duration", "MaxSessionDuration"]]],
     ["hw_calibration", "HwCalibration", [["calibration_lease_blocks", "CalibrationLeaseBlocks"]]],
+    ...(hasTestnetVoucher ? ([["ledger", "Ledger", [["max_instruments", "MaxInstruments"]]]] as [string, string, [string, string][]][]) : []),
   ];
   const constantOf = (p: string, c: string) => pallet(p)?.constants.find((x) => x.name === c) ?? null;
   const constantTypes = constants4.flatMap(([, p, cs]) => cs.flatMap(([, c]) => {
@@ -157,7 +159,21 @@ export function referenceShape(metadata: Uint8Array) {
   // The pallet and the entry decoder-shape@5 adds, by hand: the pallet's section with its
   // index and storage prefix, and the entry, or { absent: true } when the pallet holds no entry of
   // that name. A runtime that does not hold the pallet, or holds no storage of it, has no such shape.
-  const added5: [section: string, pallet: string, [key: string, entry: string][]][] = [["aleph", "Aleph", [["last_finalized", "LastFinalized"]]]];
+  const added5: [section: string, pallet: string, [key: string, entry: string][]][] = [
+    ["aleph", "Aleph", [["last_finalized", "LastFinalized"]]],
+    ...(hasTestnetVoucher
+      ? ([
+          ["assets", "Assets", [["asset", "Asset"], ["account", "Account"], ["metadata", "Metadata"]]],
+          ["holder", "Holder", [["balances_on_hold", "BalancesOnHold"]]],
+          ["ledger", "Ledger", [["instruments", "Instruments"]]],
+          ["campaign", "Campaign", [["campaign", "Campaign"], ["observed_time", "ObservedTime"]]],
+          ["retained_bootstrap", "RetainedBootstrap", [["configuration", "Configuration"], ["bootstrapped_at", "BootstrappedAt"]]],
+          ["retained_mint", "RetainedMint", [["cutoff", "Cutoff"]]],
+          ["timestamp", "Timestamp", [["now", "Now"]]],
+          ["emergency_pause", "EmergencyPause", [["global_pause", "GlobalPause"], ["paused_pallets", "PausedPallets"]]],
+        ] as [string, string, [string, string][]][])
+      : []),
+  ];
   const added5Entries = added5.flatMap(([, p, es]) => es.flatMap(([, e]) => {
     const x = maybe(p, e);
     return x === null ? [] : [x];
@@ -171,6 +187,7 @@ export function referenceShape(metadata: Uint8Array) {
         const y = maybe(p, e);
         out[k] = y === null ? { absent: true } : strip(y);
       }
+      Object.assign(out, constantsPart[section] ?? {});
       return [section, out];
     }),
   );

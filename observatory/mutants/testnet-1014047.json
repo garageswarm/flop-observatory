@@ -2,7 +2,7 @@
   {
     "id": "row-1014047-drop",
     "file": "src/scale/shape.ts",
-    "find": "  Object.freeze({\n    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014047,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    \"metadataBytes\": 503668,\n    \"metadataSha256\": \"a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33\",\n    \"shapeSha256\": \"b439800909e090ffa5be4c3a10e1558b40687d9f3a13a8e21c6f015347838340\",\n    \"shapeFile\": \"shapes/flop-testnet-1014047.json\"\n  }),\n",
+    "find": "  Object.freeze({\n    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014047,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    \"metadataBytes\": 503668,\n    \"metadataSha256\": \"a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33\",\n    \"shapeSha256\": \"7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453\",\n    \"shapeFile\": \"shapes/flop-testnet-1014047.json\"\n  }),\n",
     "replace": "",
     "test": "test/runtime-testnet-1014047-reader.test.ts",
     "why": "Dropping the 1014047 row refuses every 1014047 block."
@@ -50,8 +50,8 @@
   {
     "id": "row-1014047-shape-sha",
     "file": "src/scale/shape.ts",
-    "find": "    \"shapeSha256\": \"b439800909e090ff",
-    "replace": "    \"shapeSha256\": \"b439800909e090fe",
+    "find": "    \"shapeSha256\": \"7a42abfc94a6f24a",
+    "replace": "    \"shapeSha256\": \"7a42abfc94a6f24b",
     "test": "test/runtime-testnet-1014047-reader.test.ts",
     "why": "The 1014047 row pins the exact shape file sha256 digest."
   },

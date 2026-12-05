@@ -317,6 +317,11 @@ function renderedLabelsFor(text: string): string[] {
     "Gross settlement (raw)",
     "Scoring evidence",
     "Voucher evidence",
+    "Voucher campaign",
+    "Voucher pause",
+    "Voucher buyer issuance",
+    "Voucher miner issuance",
+    "Voucher independence",
     "Issuance asset",
     "Issuances",
     "validator fee (raw)",
@@ -352,8 +357,8 @@ function validateAllLabelsAndScope(sectionText: string, renderedText: string) {
     }
   }
   if (!sectionText.includes("Fees")) throw new Error("new top section must explain Fees when absent");
-  if (!sectionText.includes("No recorded scoring or voucher activation block establishes applicability.")) {
-    throw new Error("must keep scoring and voucher activation block evidence sentence");
+  if (!sectionText.includes("No buyer scoring pallet or activation block exists in runtime state.")) {
+    throw new Error("must keep scoring pallet missing evidence sentence");
   }
 }
 

@@ -10,6 +10,56 @@
     },
     "storage_prefix": "Aleph"
   },
+  "assets": {
+    "account": {
+      "default": "0x00",
+      "hashers": [
+        "Blake2_128Concat",
+        "Blake2_128Concat"
+      ],
+      "key": "(H256#13, AccountId32#0)",
+      "modifier": "Optional",
+      "value": "AssetAccount<u128, u128, (), AccountId32#0>#795"
+    },
+    "asset": {
+      "default": "0x00",
+      "hashers": [
+        "Blake2_128Concat"
+      ],
+      "key": "H256#13",
+      "modifier": "Optional",
+      "value": "AssetDetails<u128, AccountId32#0, u128>#793"
+    },
+    "index": 150,
+    "metadata": {
+      "default": "0x0000000000000000000000000000000000000000",
+      "hashers": [
+        "Blake2_128Concat"
+      ],
+      "key": "H256#13",
+      "modifier": "Default",
+      "value": "AssetMetadata<u128, BoundedVec<u8>#801>#800"
+    },
+    "storage_prefix": "Assets"
+  },
+  "campaign": {
+    "campaign": {
+      "default": "0x00",
+      "hashers": [],
+      "key": null,
+      "modifier": "Optional",
+      "value": "CampaignState#814"
+    },
+    "index": 153,
+    "observed_time": {
+      "default": "0x00",
+      "hashers": [],
+      "key": null,
+      "modifier": "Optional",
+      "value": "(u32, u64)"
+    },
+    "storage_prefix": "Campaign"
+  },
   "compute_channel": {
     "channel_authored_opened_at": {
       "default": "0x00",
@@ -1523,6 +1573,26 @@
     },
     "storage_prefix": "ComputeChannel"
   },
+  "emergency_pause": {
+    "global_pause": {
+      "default": "0x00",
+      "hashers": [],
+      "key": null,
+      "modifier": "Optional",
+      "value": "PauseInfo#853"
+    },
+    "index": 105,
+    "paused_pallets": {
+      "default": "0x00",
+      "hashers": [
+        "Blake2_128Concat"
+      ],
+      "key": "BoundedVec<u8>#852",
+      "modifier": "Optional",
+      "value": "PauseInfo#853"
+    },
+    "storage_prefix": "EmergencyPause"
+  },
   "flop_session_keys": {
     "circuit_breakers": {
       "default": "0x00",
@@ -1601,6 +1671,20 @@
     },
     "storage_prefix": "FlopSessionKeys"
   },
+  "holder": {
+    "balances_on_hold": {
+      "default": "0x00",
+      "hashers": [
+        "Blake2_128Concat",
+        "Blake2_128Concat"
+      ],
+      "key": "(H256#13, AccountId32#0)",
+      "modifier": "Optional",
+      "value": "u128"
+    },
+    "index": 151,
+    "storage_prefix": "Holder"
+  },
   "hw_calibration": {
     "benchmark_burst_caps": {
       "default": "0x00",
@@ -1637,6 +1721,25 @@
       "value": "u32"
     },
     "storage_prefix": "HwCalibration"
+  },
+  "ledger": {
+    "constants": {
+      "max_instruments": {
+        "type": "u32",
+        "value": "0x03000000"
+      }
+    },
+    "index": 152,
+    "instruments": {
+      "default": "0x00",
+      "hashers": [
+        "Blake2_128Concat"
+      ],
+      "key": "H256#13",
+      "modifier": "Optional",
+      "value": "Descriptor#280"
+    },
+    "storage_prefix": "Ledger"
   },
   "miner_staking": {
     "index": 97,
@@ -1692,6 +1795,35 @@
     },
     "storage_prefix": "ModelRegistry"
   },
+  "retained_bootstrap": {
+    "bootstrapped_at": {
+      "default": "0x00",
+      "hashers": [],
+      "key": null,
+      "modifier": "Optional",
+      "value": "u32"
+    },
+    "configuration": {
+      "default": "0x00",
+      "hashers": [],
+      "key": null,
+      "modifier": "Optional",
+      "value": "FixtureConfiguration#278"
+    },
+    "index": 154,
+    "storage_prefix": "RetainedBootstrap"
+  },
+  "retained_mint": {
+    "cutoff": {
+      "default": "0x00",
+      "hashers": [],
+      "key": null,
+      "modifier": "Optional",
+      "value": "u32"
+    },
+    "index": 156,
+    "storage_prefix": "RetainedMint"
+  },
   "schema": "flop-observatory/decoder-shape@5",
   "spec_name": "flop-testnet",
   "spec_version": 1014042,
@@ -1746,6 +1878,17 @@
     },
     "storage_prefix": "System",
     "version": "RuntimeVersion#469"
+  },
+  "timestamp": {
+    "index": 3,
+    "now": {
+      "default": "0x0000000000000000",
+      "hashers": [],
+      "key": null,
+      "modifier": "Default",
+      "value": "u64"
+    },
+    "storage_prefix": "Timestamp"
   },
   "types": {
     "()": {
@@ -1823,6 +1966,14 @@
         "Data#116"
       ]
     },
+    "(H256#13, AccountId32#0)": {
+      "kind": "tuple",
+      "path": [],
+      "types": [
+        "H256#13",
+        "AccountId32#0"
+      ]
+    },
     "(H256#13, ModelPrecision#246)": {
       "kind": "tuple",
       "path": [],
@@ -1885,6 +2036,14 @@
       "types": [
         "u32",
         "u32"
+      ]
+    },
+    "(u32, u64)": {
+      "kind": "tuple",
+      "path": [],
+      "types": [
+        "u32",
+        "u64"
       ]
     },
     "(u64, u64)": {
@@ -1962,6 +2121,31 @@
       "path": [
         "frame_system",
         "AccountInfo"
+      ]
+    },
+    "AccountStatus#796": {
+      "kind": "variant",
+      "path": [
+        "pallet_assets",
+        "types",
+        "AccountStatus"
+      ],
+      "variants": [
+        {
+          "fields": [],
+          "index": 0,
+          "name": "Liquid"
+        },
+        {
+          "fields": [],
+          "index": 1,
+          "name": "Frozen"
+        },
+        {
+          "fields": [],
+          "index": 2,
+          "name": "Blocked"
+        }
       ]
     },
     "AccountVote<u128>#56": {
@@ -2356,6 +2540,145 @@
           "fields": [],
           "index": 2,
           "name": "DivisionByZero"
+        }
+      ]
+    },
+    "AssetAccount<u128, u128, (), AccountId32#0>#795": {
+      "fields": [
+        {
+          "name": "balance",
+          "type": "u128"
+        },
+        {
+          "name": "status",
+          "type": "AccountStatus#796"
+        },
+        {
+          "name": "reason",
+          "type": "ExistenceReason<u128, AccountId32#0>#797"
+        },
+        {
+          "name": "extra",
+          "type": "()"
+        }
+      ],
+      "kind": "composite",
+      "path": [
+        "pallet_assets",
+        "types",
+        "AssetAccount"
+      ]
+    },
+    "AssetDetails<u128, AccountId32#0, u128>#793": {
+      "fields": [
+        {
+          "name": "owner",
+          "type": "AccountId32#0"
+        },
+        {
+          "name": "issuer",
+          "type": "AccountId32#0"
+        },
+        {
+          "name": "admin",
+          "type": "AccountId32#0"
+        },
+        {
+          "name": "freezer",
+          "type": "AccountId32#0"
+        },
+        {
+          "name": "supply",
+          "type": "u128"
+        },
+        {
+          "name": "deposit",
+          "type": "u128"
+        },
+        {
+          "name": "min_balance",
+          "type": "u128"
+        },
+        {
+          "name": "is_sufficient",
+          "type": "bool"
+        },
+        {
+          "name": "accounts",
+          "type": "u32"
+        },
+        {
+          "name": "sufficients",
+          "type": "u32"
+        },
+        {
+          "name": "approvals",
+          "type": "u32"
+        },
+        {
+          "name": "status",
+          "type": "AssetStatus#794"
+        }
+      ],
+      "kind": "composite",
+      "path": [
+        "pallet_assets",
+        "types",
+        "AssetDetails"
+      ]
+    },
+    "AssetMetadata<u128, BoundedVec<u8>#801>#800": {
+      "fields": [
+        {
+          "name": "deposit",
+          "type": "u128"
+        },
+        {
+          "name": "name",
+          "type": "BoundedVec<u8>#801"
+        },
+        {
+          "name": "symbol",
+          "type": "BoundedVec<u8>#801"
+        },
+        {
+          "name": "decimals",
+          "type": "u8"
+        },
+        {
+          "name": "is_frozen",
+          "type": "bool"
+        }
+      ],
+      "kind": "composite",
+      "path": [
+        "pallet_assets",
+        "types",
+        "AssetMetadata"
+      ]
+    },
+    "AssetStatus#794": {
+      "kind": "variant",
+      "path": [
+        "pallet_assets",
+        "types",
+        "AssetStatus"
+      ],
+      "variants": [
+        {
+          "fields": [],
+          "index": 0,
+          "name": "Live"
+        },
+        {
+          "fields": [],
+          "index": 1,
+          "name": "Frozen"
+        },
+        {
+          "fields": [],
+          "index": 2,
+          "name": "Destroying"
         }
       ]
     },
@@ -3304,6 +3627,48 @@
       ]
     },
     "BoundedVec<u8>#396": {
+      "fields": [
+        {
+          "name": null,
+          "type": "Vec<u8>"
+        }
+      ],
+      "kind": "composite",
+      "path": [
+        "bounded_collections",
+        "bounded_vec",
+        "BoundedVec"
+      ]
+    },
+    "BoundedVec<u8>#801": {
+      "fields": [
+        {
+          "name": null,
+          "type": "Vec<u8>"
+        }
+      ],
+      "kind": "composite",
+      "path": [
+        "bounded_collections",
+        "bounded_vec",
+        "BoundedVec"
+      ]
+    },
+    "BoundedVec<u8>#852": {
+      "fields": [
+        {
+          "name": null,
+          "type": "Vec<u8>"
+        }
+      ],
+      "kind": "composite",
+      "path": [
+        "bounded_collections",
+        "bounded_vec",
+        "BoundedVec"
+      ]
+    },
+    "BoundedVec<u8>#854": {
       "fields": [
         {
           "name": null,
@@ -10561,6 +10926,44 @@
         }
       ]
     },
+    "CampaignState#814": {
+      "kind": "variant",
+      "path": [
+        "pallet_voucher_campaign",
+        "CampaignState"
+      ],
+      "variants": [
+        {
+          "fields": [],
+          "index": 0,
+          "name": "NeverEnabled"
+        },
+        {
+          "fields": [
+            {
+              "name": null,
+              "type": "Activation#433"
+            }
+          ],
+          "index": 1,
+          "name": "Active"
+        },
+        {
+          "fields": [
+            {
+              "name": "activation",
+              "type": "Activation#433"
+            },
+            {
+              "name": "reason",
+              "type": "CloseReason#815"
+            }
+          ],
+          "index": 2,
+          "name": "Closed"
+        }
+      ]
+    },
     "CannotAggregateCause#393": {
       "kind": "variant",
       "path": [
@@ -10877,6 +11280,25 @@
         "pallet_session_keys",
         "pallet",
         "CircuitBreakerState"
+      ]
+    },
+    "CloseReason#815": {
+      "kind": "variant",
+      "path": [
+        "pallet_voucher_campaign",
+        "CloseReason"
+      ],
+      "variants": [
+        {
+          "fields": [],
+          "index": 0,
+          "name": "Stopped"
+        },
+        {
+          "fields": [],
+          "index": 1,
+          "name": "Expired"
+        }
       ]
     },
     "Combinator#179": {
@@ -21722,6 +22144,55 @@
         "ExactPaymentAuthorization"
       ]
     },
+    "ExistenceReason<u128, AccountId32#0>#797": {
+      "kind": "variant",
+      "path": [
+        "pallet_assets",
+        "types",
+        "ExistenceReason"
+      ],
+      "variants": [
+        {
+          "fields": [],
+          "index": 0,
+          "name": "Consumer"
+        },
+        {
+          "fields": [],
+          "index": 1,
+          "name": "Sufficient"
+        },
+        {
+          "fields": [
+            {
+              "name": null,
+              "type": "u128"
+            }
+          ],
+          "index": 2,
+          "name": "DepositHeld"
+        },
+        {
+          "fields": [],
+          "index": 3,
+          "name": "DepositRefunded"
+        },
+        {
+          "fields": [
+            {
+              "name": null,
+              "type": "AccountId32#0"
+            },
+            {
+              "name": null,
+              "type": "u128"
+            }
+          ],
+          "index": 4,
+          "name": "DepositFrom"
+        }
+      ]
+    },
     "ExtraFlags#7": {
       "fields": [
         {
@@ -23566,6 +24037,28 @@
           "index": 17,
           "name": "Origins"
         }
+      ]
+    },
+    "PauseInfo#853": {
+      "fields": [
+        {
+          "name": "reason",
+          "type": "BoundedVec<u8>#854"
+        },
+        {
+          "name": "activated_at",
+          "type": "u32"
+        },
+        {
+          "name": "expires_at",
+          "type": "u32"
+        }
+      ],
+      "kind": "composite",
+      "path": [
+        "pallet_emergency_pause",
+        "pallet",
+        "PauseInfo"
       ]
     },
     "Pays#25": {

@@ -10,6 +10,7 @@ const OBS_ROOT = new URL("../", import.meta.url).pathname;
 const PAGE_PATH = join(OBS_ROOT, "PAYMENT-JSON.md");
 const SHAPE_PATH = join(OBS_ROOT, "shapes", "flop-testnet-1014042.json");
 const CHECKER_SRC_PATH = join(OBS_ROOT, "src", "payment-check.ts");
+const VOUCHER_SRC_PATH = join(OBS_ROOT, "src", "payment-voucher.ts");
 const RECEIPT_SRC_PATH = join(OBS_ROOT, "src", "payment-receipt.ts");
 const NO_CHANNEL_FIXTURE = "fixtures/payment-318078";
 const NO_CHANNEL_ID = "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179";
@@ -427,16 +428,20 @@ function validateEvidenceHonesty(pageText: string): void {
   if (!/consensus finality (?:was )?not checked/i.test(`${ancestryDetailRow.meaning} ${ancestryDetailRow.evidence}`)) {
     throw new Error("ancestryDetail must state consensus finality was not checked");
   }
-  for (const key of ["scoring", "voucher"]) {
-    const row = byField.get(key);
-    if (!row) throw new Error(`missing ${key}`);
-    if (row.type !== "`null`") throw new Error(`${key} type must stay null`);
-    if (!/no recorded scoring or voucher activation block establishes applicability/i.test(row.whenUnknown)) {
-      throw new Error(`${key} must keep the activation block reason`);
-    }
-    if (/(?:^|\b)(?:was|is|gives|shows)\s+(?:a\s+)?measured\b/i.test(row.meaning) && !/never a measured/i.test(row.meaning)) {
-      throw new Error(`${key} must not claim measured value`);
-    }
+  const scoringRow = byField.get("scoring");
+  if (!scoringRow) throw new Error("missing scoring");
+  if (scoringRow.type !== "`null`") throw new Error("scoring type must stay null");
+  if (!/no buyer scoring pallet or activation block exists in runtime state/i.test(scoringRow.whenUnknown)) {
+    throw new Error("scoring must keep the missing scoring pallet reason");
+  }
+  if (/(?:^|\b)(?:was|is|gives|shows)\s+(?:a\s+)?measured\b/i.test(scoringRow.meaning) && !/never a measured/i.test(scoringRow.meaning)) {
+    throw new Error("scoring must not claim measured value");
+  }
+  const voucherRow = byField.get("voucher");
+  if (!voucherRow) throw new Error("missing voucher");
+  if (voucherRow.type !== "`object`") throw new Error("voucher type must be object");
+  if (/\b(?:mainnet FLOP|tradable|on-chain independence)\b/i.test(`${voucherRow.meaning} ${voucherRow.evidence}`)) {
+    throw new Error("voucher must not claim mainnet FLOP conversion, tradability, or on-chain independence");
   }
   const stillReserved = byField.get("channelAfter.stillReserved");
   if (!stillReserved || stillReserved.type !== "`null`" || !/opening deposit and does not fall on settle/i.test(stillReserved.whenUnknown)) {
@@ -478,22 +483,30 @@ function sourceEnums(): Map<string, Set<string>> {
     compute_channel: { channel_states: { name: string }[] };
   };
   const checkerSrc = readFileSync(CHECKER_SRC_PATH, "utf8");
+  const voucherSrc = readFileSync(VOUCHER_SRC_PATH, "utf8");
   const receiptSrc = readFileSync(RECEIPT_SRC_PATH, "utf8");
 
-  const partyLine = /export type PartyRole = ([^;]+);/.exec(checkerSrc)![1]!;
-  const partyRoles = new Set([...partyLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
+  const unionValues = (src: string, typeName: string) => {
+    const re = new RegExp(`export type ${typeName}\\s*=\\s*([\\s\\S]+?);`);
+    const body = re.exec(src)![1]!;
+    return new Set([...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
+  };
 
+  const partyRoles = unionValues(checkerSrc, "PartyRole");
   const palletsLine = /pallets:\s*readonly\s*\(([^)]+)\)\[\]/.exec(checkerSrc)![1]!;
   const pallets = new Set([...palletsLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
-
-  const receiptStatusLine = /export type ReceiptClaimStatus = ([^;]+);/.exec(receiptSrc)![1]!;
-  const receiptStatuses = new Set([...receiptStatusLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
-
-  const retentionLine = /export type TranscriptRetention = ([^;]+);/.exec(checkerSrc)![1]!;
-  const retentionClasses = new Set([...retentionLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
-
-  const deliveryLine = /export type DeliveryLinkStatus = ([^;]+);/.exec(checkerSrc)![1]!;
-  const deliveryStatuses = new Set([...deliveryLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
+  const receiptStatuses = unionValues(receiptSrc, "ReceiptClaimStatus");
+  const retentionClasses = unionValues(checkerSrc, "TranscriptRetention");
+  const deliveryStatuses = unionValues(checkerSrc, "DeliveryLinkStatus");
+  const campaignStates = unionValues(voucherSrc, "VoucherCampaignState");
+  const closeReasons = unionValues(voucherSrc, "VoucherCloseReason");
+  const environments = unionValues(voucherSrc, "VoucherEnvironment");
+  const issuanceStatuses = unionValues(voucherSrc, "VoucherIssuanceStatus");
+  const earningSources = unionValues(voucherSrc, "VoucherEarningSource");
+  const conversionModes = unionValues(voucherSrc, "VoucherConversionMode");
+  const assetStatuses = unionValues(voucherSrc, "VoucherAssetStatus");
+  const accountStatuses = unionValues(voucherSrc, "VoucherAccountStatus");
+  const independenceStatuses = unionValues(voucherSrc, "VoucherIndependenceStatus");
 
   const channelStates = new Set(shape.compute_channel.channel_states.map((s) => s.name));
   return new Map([
@@ -506,6 +519,20 @@ function sourceEnums(): Map<string, Set<string>> {
     ["transcriptCommitment.retention", retentionClasses],
     ["delivery.status", deliveryStatuses],
     ["receipt.claims[].status", receiptStatuses],
+    ["voucher.campaign.state", campaignStates],
+    ["voucher.campaign.closeReason", closeReasons],
+    ["voucher.campaign.environment", environments],
+    ["voucher.buyerIssuance.status", issuanceStatuses],
+    ["voucher.buyerIssuance.earningSource", earningSources],
+    ["voucher.buyerIssuance.conversionMode", conversionModes],
+    ["voucher.buyerIssuance.assetStatus", assetStatuses],
+    ["voucher.buyerIssuance.accountStatus", accountStatuses],
+    ["voucher.minerIssuance.status", issuanceStatuses],
+    ["voucher.minerIssuance.earningSource", earningSources],
+    ["voucher.minerIssuance.conversionMode", conversionModes],
+    ["voucher.minerIssuance.assetStatus", assetStatuses],
+    ["voucher.minerIssuance.accountStatus", accountStatuses],
+    ["voucher.independence.status", independenceStatuses],
   ]);
 }
 
@@ -571,6 +598,31 @@ function validateEnums(pageText: string, runs: readonly ObservedRun[]): void {
           throw new Error(`receipt claim status ${c.status} missing from enum table`);
         }
       }
+    }
+    const v = out.voucher as {
+      campaign?: Record<string, unknown>;
+      buyerIssuance?: Record<string, unknown>;
+      minerIssuance?: Record<string, unknown>;
+      independence?: Record<string, unknown>;
+    };
+    if (v?.campaign) {
+      for (const k of ["state", "closeReason", "environment"] as const) {
+        if (typeof v.campaign[k] === "string" && !documented.get(`voucher.campaign.${k}`)?.has(v.campaign[k] as string)) {
+          throw new Error(`voucher.campaign.${k} ${String(v.campaign[k])} missing from enum table`);
+        }
+      }
+    }
+    for (const roleKey of ["buyerIssuance", "minerIssuance"] as const) {
+      const roleObj = v?.[roleKey];
+      if (!roleObj) continue;
+      for (const k of ["status", "earningSource", "conversionMode", "assetStatus", "accountStatus"] as const) {
+        if (typeof roleObj[k] === "string" && !documented.get(`voucher.${roleKey}.${k}`)?.has(roleObj[k] as string)) {
+          throw new Error(`voucher.${roleKey}.${k} ${String(roleObj[k])} missing from enum table`);
+        }
+      }
+    }
+    if (typeof v?.independence?.status === "string" && !documented.get("voucher.independence.status")?.has(v.independence.status)) {
+      throw new Error(`voucher.independence.status ${v.independence.status} missing from enum table`);
     }
   }
 }
@@ -877,8 +929,8 @@ it("keeps both default receipt formats byte identical when the fee comparison is
   const channel = "0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba";
   const plain = checkPayment(dir, channel);
   const digest = (s: string) => createHash("sha256").update(s + "\n").digest("hex");
-  expect(digest(JSON.stringify(plain, null, 2))).toBe("fb7405bd48dd11210fda82f31afa9b2a8020b863d2d42cf06c3949c9c79c2ceb");
-  expect(digest(renderPayment(plain))).toBe("80b3046043e90696f959ae0ccf44a63e46af78b10859e668fb16b8d1468bdcc8");
+  expect(digest(JSON.stringify(plain, null, 2))).toBe("2a00f1dcf88381f512fa77b8ddb4be8373237d739809d582e2eed6e16977d7d6");
+  expect(digest(renderPayment(plain))).toBe("662e2b7f41b9071898651dc5272e745dbdfd4c6c058ffe5a762c1d42f16d8a3a");
   const { feeSplit, ...rest } = checkPayment(dir, channel, undefined, undefined, "testnet-1014042");
   expect(rest).toEqual(plain);
   expect(feeSplit?.verdict).toBe("SAME");

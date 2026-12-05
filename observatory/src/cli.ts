@@ -46,7 +46,7 @@ const COMMANDS = new Map<string, { one: readonly string[]; many: readonly string
   ["channel-cost", { one: ["--recordings", "--channel", "--format", "--network"], many: [] }],
   ["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }],
   ["fee-level", { one: ["--recording"], many: [] }],
-  ["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha"], many: [] }],
+  ["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha", "--voucher"], many: [] }],
   ["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network"], many: [] }],
   ["status", { one: ["--fixtures", "--now"], many: [] }],
   ["escrow", { one: ["--fixtures", "--now"], many: ["--id"] }],
