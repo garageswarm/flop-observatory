@@ -11,6 +11,17 @@ const obsRoot = fileURLToPath(new URL("../", import.meta.url));
 const pageText = readFileSync(join(obsRoot, "PAYMENT-REFUSALS.md"), "utf8");
 const cliAbs = join(obsRoot, "dist/cli.js");
 
+function runCli(args, expectedStatus) {
+  const child = spawnSync(process.execPath, [cliAbs, ...args], { cwd: obsRoot });
+  const stderrPrefix = child.stderr?.subarray(0, 2000).toString("utf8") ?? "";
+  assert.equal(
+    child.status,
+    expectedStatus,
+    `CLI child exit code: ${child.status}; signal: ${child.signal}; stderr (first 2000 bytes):\n${stderrPrefix}`,
+  );
+  return { stdout: child.stdout.toString("utf8"), stderr: child.stderr.toString("utf8") };
+}
+
 function tableTemplates(heading) {
   const marker = `\n## ${heading}\n`;
   const idx = pageText.indexOf(marker);
@@ -123,12 +134,7 @@ test("dist/cli.js writes refusals to stderr with exact exit codes and UNKNOWN li
     const run = readdirSync(join(recCopy, "runs")).sort()[0];
     const tapePath = join(recCopy, "runs", run, "tape.jsonl");
     writeFileSync(tapePath, readFileSync(tapePath, "utf8") + "\n", "utf8");
-    const sumsFail = spawnSync(
-      process.execPath,
-      [cliAbs, "check-payment", "--recording", recCopy, "--channel", "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179"],
-      { cwd: obsRoot, encoding: "utf8" },
-    );
-    assert.equal(sumsFail.status, 2);
+    const sumsFail = runCli(["check-payment", "--recording", recCopy, "--channel", "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179"], 2);
     assert.equal(sumsFail.stdout, "");
     const sumsMsg = sumsFail.stderr.trim().replace(/^flop-observatory:\s*/, "");
     assert.equal(sumsMsg, "tape.jsonl differs from SHA256SUMS");
@@ -142,22 +148,12 @@ test("dist/cli.js writes refusals to stderr with exact exit codes and UNKNOWN li
     rmSync(sumsDir, { recursive: true, force: true });
   }
 
-  const badAmount = spawnSync(
-    process.execPath,
-    [cliAbs, "check-payment", "--recording", "fixtures/payment-318078", "--channel", "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179", "--amount", "bad"],
-    { cwd: obsRoot, encoding: "utf8" },
-  );
-  assert.equal(badAmount.status, 2);
+  const badAmount = runCli(["check-payment", "--recording", "fixtures/payment-318078", "--channel", "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179", "--amount", "bad"], 2);
   assert.equal(badAmount.stdout, "");
   assert.match(badAmount.stderr, /expected an exact FLOP amount/);
   assert.ok(checkRows.some((r) => r[0] === "`expected an exact FLOP amount`" && r[1] === "`stderr`" && r[2] === "`2`"));
 
-  const okUnknown = spawnSync(
-    process.execPath,
-    [cliAbs, "check-payment", "--recording", "fixtures/payment-318078", "--channel", "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179", "--format", "text"],
-    { cwd: obsRoot, encoding: "utf8" },
-  );
-  assert.equal(okUnknown.status, 0);
+  const okUnknown = runCli(["check-payment", "--recording", "fixtures/payment-318078", "--channel", "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179", "--format", "text"], 0);
   assert.equal(okUnknown.stderr, "");
   assert.match(okUnknown.stdout, /^Expected miner payout \(raw\) UNKNOWN \(no --amount given\)$/m);
   assert.ok(unknownRows.some((r) => r[0] === "`Expected miner payout (raw) UNKNOWN (no --amount given)`" && r[1] === "`stdout`" && r[2] === "`0`"));
@@ -165,20 +161,11 @@ test("dist/cli.js writes refusals to stderr with exact exit codes and UNKNOWN li
   const workDir = mkdtempSync(join(tmpdir(), "cli-refusals-"));
   try {
     writeFileSync(join(workDir, "existing.txt"), "data", "utf8");
-    const nonEmptyOut = spawnSync(process.execPath, [cliAbs, "record-payment", "--height", "456258", "--out", workDir], {
-      cwd: obsRoot,
-      encoding: "utf8",
-    });
-    assert.equal(nonEmptyOut.status, 2);
+    const nonEmptyOut = runCli(["record-payment", "--height", "456258", "--out", workDir], 2);
     assert.equal(nonEmptyOut.stdout, "");
     assert.match(nonEmptyOut.stderr, /is not empty; a record run writes only into a new one/);
 
-    const badHeight = spawnSync(
-      process.execPath,
-      [cliAbs, "record-payment", "--height", "0", "--out", join(workDir, "unused")],
-      { cwd: obsRoot, encoding: "utf8" },
-    );
-    assert.equal(badHeight.status, 2);
+    const badHeight = runCli(["record-payment", "--height", "0", "--out", join(workDir, "unused")], 2);
     assert.equal(badHeight.stdout, "");
     assert.match(badHeight.stderr, /--height must be an integer between 1 and 4294967295/);
     assert.ok(recordRows.some((r) => r[0] === "`--height must be an integer between 1 and 4294967295`" && r[1] === "`stderr`" && r[2] === "`2`"));

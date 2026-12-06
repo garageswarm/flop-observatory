@@ -2,9 +2,29 @@
 
 Check a payment on the FLOP test network (testnet) from a saved copy of one block, on your own machine. Or inspect saved status, escrow and event data from the FLOP development network (devnet).
 
-If you have no job of your own, do not invent a height or a channel. Run this saved example as written, in the `observatory` directory, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache.
+## Contents
+
+- [Check your own job](#check-your-own-job)
+- [Try a payment check](#try-a-payment-check)
+- [Commands](#commands)
+- [Live network status](#live-network-status)
+- [Recordings](#recordings)
+- [Decoder](#decoder)
+- [Published readings](#published-readings)
+- [Rules](#rules)
+- [Layout](#layout)
+- [Offline recording reader](#offline-recording-reader)
+- [Channel cost](#channel-cost)
+- [Miner board](#miner-board)
+- [Payment check](#payment-check)
+- [Public static page builder (testnet default)](#public-static-page-builder-testnet-default)
+- [Runtime 1014047](#runtime-1014047)
+- [Voucher evidence on FLOP testnet (Release 6)](#voucher-evidence-on-flop-testnet-release-6)
+
+If you have no job of your own, do not invent a height or a channel. Run this saved example as written, from the repository root, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache. If you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`.
 
 ```sh
+cd observatory
 npm ci
 npm run build
 node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
@@ -14,7 +34,9 @@ node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel 
 
 ## Check your own job
 
-Start in the `observatory` directory with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. Run these four commands in order, replacing `--height`, `--channel`, `--amount`, and `--out` with your own block height (the block where your channel was settled), 32-byte channel ID (`0x` plus 64 lower case hex digits), expected miner payout in FLOP, the network's token (optional; omit `--amount` to check the recording without comparing against a caller amount), and a new output folder. `record-payment` makes read-only RPC calls to the testnet node at `wss://testnet.flop.network`, the only address it calls, and writes the recorded bundle to `job-456258` (it holds no key, signs nothing, and spends nothing). `check-payment` reads that local folder and writes nothing.
+You need Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. Run these commands in order, replacing `--height`, `--channel`, `--amount`, and `--out` with your own block height (the block where your channel was settled), 32-byte channel ID (`0x` plus 64 lower case hex digits), expected miner payout in FLOP, the network's token (optional; omit `--amount` to check the recording without comparing against a caller amount), and a new output folder. `record-payment` makes read-only RPC calls to the testnet node at `wss://testnet.flop.network`, the only address it calls, and writes the recorded bundle to `job-456258` (it holds no key, signs nothing, and spends nothing). `check-payment` reads that local folder and writes nothing.
+
+Run this block inside `observatory` (from the repository root, first run `cd observatory`); add `--voucher yes` to `record-payment` to include voucher storage reads for voucher evidence.
 
 ```sh
 npm ci
@@ -22,6 +44,7 @@ npm run build
 node dist/cli.js record-payment --height 456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --out job-456258
 node dist/cli.js check-payment --recording job-456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
 ```
+
 
 The sample values are one real job on the test network, shown so you can see their shape: block 456258, its channel ID, and 2.975 FLOP, the miner payout that job settled. `job-456258` is only a folder name, and any new folder works. The same job's recording ships in this package's fixtures folder, as `payment-456258-with-channel`. This package does not look up a height or a channel ID for you. They come from your own record of the job.
 
@@ -662,7 +685,7 @@ are pure: no file, network, clock or random access, which the source scan holds 
 | `src/scale/block.ts` | the one way real chain data is decoded, only once the block's shape is pinned: which reviewed runtime reads a block (`runtimeOfBlock`), a block's events (`decodeBlockEvents`), the value of a storage entry the shape states (`decodeStorageValue`), and the value of a constant the shape states (`decodeConstantValue`) |
 
 What this package exports to another package (`package.json` `exports`, held by
-`test/package-exports.test.ts`): exactly two entries. `flop-observatory/scale/block` is the door,
+`test/package-exports.test.ts`): exactly four entries: `flop-observatory/channel-cost`, `flop-observatory/recording`, `flop-observatory/scale/block` and `flop-observatory/shapes/*.json`. `flop-observatory/scale/block` is the decoder door,
 `src/scale/block.ts` as built to `dist/scale/` with its declarations (`tsconfig.json` emits them).
 `flop-observatory/shapes/*.json` are the reviewed shape files. Nothing else of the package can be
 imported by name. imd-flop reaches the decoder this way (`file:../observatory`, its
@@ -1131,11 +1154,11 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `test/setup.ts` | the runtime block on every network and process path, its one exemption (`runShell`, for `test/publish-shell.test.ts` only, a file that is gone, so no file uses it), the leftover attempt check, and the attempts journal |
 | `test/global-setup.ts`, `scripts/attempts-check.mjs` | the journal check once every test file has ended, and again after the run |
 | `scripts/tracked.mjs` | the copy of exactly the tracked files that the mutation runner and the canary work in |
-| `scripts/check.sh` | the check |
+| `package.json` scripts | `npm run check` typechecks, builds, and runs the tests; the former `scripts/check.sh` is not shipped |
 | `scripts/mutate.mjs`, `scripts/mutate-why.mjs`, `scripts/mutate-canary.mjs` | the mutation runner, the lines it writes to stderr when its result is not a pass, and its self-test |
 | `test/helpers/interleaved-fastest.ts` | the timing ratio of the wall clock tests: the fastest of 15 interleaved samples of each case, never decided early, its clock an argument (`test/interleaved-fastest.test.ts`) |
 | `tsconfig.json`, `tsconfig.check.json` | the build (`src` only, with declarations) and the typecheck (`src` and `test`) |
-| `package.json` `exports`, `test/package-exports.test.ts` | what another package may import: `recording`, `scale/block` and the shape files ([Decoder](#decoder)) |
+| `package.json` `exports`, `test/package-exports.test.ts` | what another package may import: `channel-cost`, `recording`, `scale/block` and the shape files ([Decoder](#decoder)) |
 | `scripts/canary.mjs` | the harness canary |
 | `scripts/check-lib.sh`, `scripts/check-canary.mjs` | the step runner, signal handling and finalize of the check, and the canary that cuts it on a driver of its own |
 | `scripts/compare-recount.mjs` | TypeScript census against the Python recount, per fixture |
@@ -1277,7 +1300,7 @@ node dist/cli.js check-payment --recording fixtures/payment-318078 --channel 0xf
 files and nothing else. It makes no network call, holds no key, signs nothing and writes nothing.
 The default output is JSON. Use `--format text` for a receipt with the evidence for each field. On the receipt every UNKNOWN is followed by its reason in brackets.
 
-The saved example `fixtures/payment-396572` contains a settlement but lacks the metadata read at its parent. The command refuses that recording. Supply a recording that includes `state_getMetadata` at the exact parent hash. `--amount` is optional. Without it every value is read the same, and the expected payout, `matchesExpected` and their receipt lines are UNKNOWN with the reason "no --amount given". When given, `--amount` is a plain decimal in FLOP, up to 18
+The separate refusal fixture `fixtures/payment-396572` (not either passing quickstart recording) contains a settlement but lacks the metadata read at its parent. The command refuses that recording. Supply a recording that includes `state_getMetadata` at the exact parent hash. `--amount` is optional. Without it every value is read the same, and the expected payout, `matchesExpected` and their receipt lines are UNKNOWN with the reason "no --amount given". When given, `--amount` is a plain decimal in FLOP, up to 18
 decimal places. A sign, an exponent, more places than 18, or a value of 2^128 raw units or more is
 refused. `--channel` is `0x` and 64 lower case hex digits.
 
@@ -1321,7 +1344,7 @@ Limits. Read them before you rely on a result:
   (RULES.md section 8). Anyone who can replace the recording can replace its sums too.
 - It is no consensus proof. Nothing here checks a signature, a validator set or a header hash, and
   `atOrUnderFinalizedHead` is not finality.
-- A matching reported head hash supports the comparison. A different head below the payment height excludes it. A direct child naming the payment block as parent supports ancestry. With a different reported head and a missing or null header, ancestry is unknown. The shipped payment fixture also lacks parent metadata and refuses. The
+- A matching reported head hash supports the comparison. A different head below the payment height excludes it. A direct child naming the payment block as parent supports ancestry. With a different reported head and a missing or null header, ancestry is unknown. The separate refusal fixture `fixtures/payment-396572` lacks parent metadata and is refused. The
   heads of the two companion recordings `fixtures/payment-396572-head-a` and
   `fixtures/payment-396572-head-c` are joined to it by `test/payment-boundaries.test.ts`, not by the
   command.
@@ -1395,7 +1418,7 @@ On FLOP testnet, the state after block 745003 reported 1014042. Its child, block
 
 ### Settlement amounts in FLOP
 
-Each row covers one job. Independent decodes using the parent metadata agree on the amounts at blocks 755675, 755677 and 755683, pending replay by `check-payment` with an admitted 1014047 row. The miner pays the settlement transaction fee separately from escrow.
+Each row covers one job. Independent decodes using the parent metadata agree on the amounts at blocks 755675, 755677 and 755683, and the shipped recordings are covered by `check-payment` tests using the admitted 1014047 row. The miner pays the settlement transaction fee separately from escrow.
 
 | Block | Executing runtime | Gross from escrow | Miner | Validator fee | Audit earmark | Burn | Settlement transaction fee |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -1427,3 +1450,13 @@ For a recording with voucher reads, the receipt shows campaign eligibility and p
 ### Tests on a clean checkout
 
 In `observatory/`, `npm test` now builds `dist/` before running the tests. `npm run check` typechecks and builds once. With a current build, `npm run test:only` runs the tests directly. Credit for reporting the clean-checkout failure goes to flop-observatory pull request #1.
+
+## Getting started with FLOP Observatory (Release 7)
+
+From the repository root, the quickstart now includes the command to enter `observatory`, install its dependencies and build the checker. The saved payment example can be run as written, without finding a block or channel of your own.
+
+The root README’s quickstart for your own job includes `--voucher yes` on `record-payment`. The recording then includes voucher storage reads, so `check-payment` can report voucher evidence alongside the FLOP settlement. Anything the recorded block does not prove remains `UNKNOWN`, with its reason.
+
+Inside observatory, after the build, run `node dist/cli.js --help`, or put `--help` straight after a command name.
+
+The longer README now has a contents list, with links to the payment checker, channel cost, miner board and other views.

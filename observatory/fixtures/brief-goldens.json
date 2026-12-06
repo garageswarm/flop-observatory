@@ -1,0 +1,11 @@
+{
+  "schema": "observatory-brief-goldens@1",
+  "receipt_text_sha256": {
+    "payment-456258-with-channel": "b65c042da8a0b72ae6da05da226be9ee15cc08cbbe8915d91870098014772528",
+    "payment-318078": "54ae34b452644f14af7a7196eba89133e984c67568f906261574ddf155d3ab90",
+    "channel-cost-testnet-1014040-window": "bfb5ec7dba64ad5922bb812d459a1d497691a67a0c417b84a3fe322bbd5f384b"
+  },
+  "snapshot_hash": {
+    "status-healthy": "57ce26ddf7e08c07a1691440e0743c97cc93196345cf7224f8c159e757071521"
+  }
+}

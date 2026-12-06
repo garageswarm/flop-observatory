@@ -164,8 +164,37 @@ async function savedUpgrade(dir: string, trust: UpgradeReading["trust"], head: R
   return { hash: head.finalized.hash, number: head.finalized.number, observedAt: head.observed_at ?? now, trust, lastRuntimeUpgrade: answer("System.LastRuntimeUpgrade"), authorizedUpgrade: answer("System.AuthorizedUpgrade") };
 }
 
+function helpPage([command, firstOption]: readonly string[]): string | undefined {
+  if (command === "--help" || command === "-h") {
+    return [
+      "Usage: flop-observatory <command> [options]",
+      "",
+      "Commands:",
+      ...Array.from(COMMANDS.keys(), name => `  ${name}`),
+      "",
+      "Run flop-observatory <command> --help to see its options.",
+    ].join("\n");
+  }
+  if (command === undefined || (firstOption !== "--help" && firstOption !== "-h")) return;
+  const options = COMMANDS.get(command);
+  if (options === undefined) return;
+  return [
+    `Usage: flop-observatory ${command} [options]`,
+    "",
+    "Options (use a space before the value):",
+    ...options.one.map(flag => `  ${flag} <value>`),
+    ...options.many.map(flag => `  ${flag} <value> (repeatable)`),
+  ].join("\n");
+}
+
 async function main(): Promise<void> {
-  const a = parse(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const help = helpPage(argv);
+  if (help !== undefined) {
+    process.stdout.write(help + "\n");
+    return;
+  }
+  const a = parse(argv);
   const cmd = a.cmd;
 
   if (cmd === "channel-cost") {

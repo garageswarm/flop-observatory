@@ -10,15 +10,16 @@ It also holds read only views of saved data from the FLOP development network (i
 
 You need Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it.
 
-On this repository's page, the Code button shows the address to clone with git, and offers Download ZIP. Use either one to get the repository on disk. Then go into its `observatory` folder.
+On this repository's page, the Code button shows the address to clone with git, and offers Download ZIP. Use either one to get the repository on disk.
 
-Every command below runs inside that `observatory` folder.
+Start each quickstart from the repository root; if you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`.
 
 ## Try it on a saved example
 
 If you have no job of your own, do not invent a height or a channel. Run this saved example as written. It checks the recording of one real job on the test network, block 456258, which ships in this repository, and the answer names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache.
 
 ```sh
+cd observatory
 npm ci
 npm run build
 node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
@@ -28,14 +29,17 @@ A second saved example is block 318078: `node dist/cli.js check-payment --record
 
 ## Check your own job
 
-If you have a job of your own, run these four commands in order:
+If you have a job of your own, run these commands in order:
 
 ```sh
+cd observatory
 npm ci
 npm run build
-node dist/cli.js record-payment --height 456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --out job-456258
+node dist/cli.js record-payment --height 456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --out job-456258 --voucher yes
 node dist/cli.js check-payment --recording job-456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
 ```
+
+The `--voucher yes` flag includes voucher storage reads for voucher evidence.
 
 Put in your own values:
 
@@ -51,6 +55,8 @@ This repository does not look up a height or a channel ID for you. They come fro
 The answer names where its figures come from. Anything the recorded block does not prove stays `UNKNOWN`, with its reason. It is never shown as 0.
 
 ## Read more
+
+From `observatory/`, run `npm test` to build and test, or `npm run check` to typecheck, build and test. See [observatory/CREDITS.md](observatory/CREDITS.md) for contributor credits.
 
 [observatory/README.md](observatory/README.md) explains each line of the answer, and the package's other commands.
 

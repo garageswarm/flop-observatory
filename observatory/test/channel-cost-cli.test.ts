@@ -129,3 +129,51 @@ test('channel-cost takes --network testnet, the same as without it, and refuses 
  assert.equal(plain.out,render(view(readBlocks(root),present))+'\n');assert.equal(named.out,plain.out);
  assert.equal(other.exits[0],2);assert.match(other.err.split('\n')[0]!,/channel-cost requires a testnet recording/);
 });
+
+const cliSource = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+const commandRows = [...cliSource.matchAll(/\["([\w-]+)", \{ one: \[([^\]]*)\], many: \[([^\]]*)\] \}\]/g)];
+const optionNames = (list: string) => list.match(/--[\w-]+/g) ?? [];
+
+test('root help lists every command and returns before parsing trailing arguments', async () => {
+  assert.equal(commandRows.length, 10);
+  for (const alias of ['--help', '-h']) {
+    const result = await cli(alias, '--extra');
+    assert.deepEqual(result.exits, []);
+    assert.equal(result.err, '');
+    assert.match(result.out, /Usage: flop-observatory <command>/);
+    const names = [...result.out.matchAll(/^  ([\w-]+)$/gm)].map(match => match[1]);
+    assert.deepEqual(names.sort(), commandRows.map(row => row[1]).sort());
+  }
+});
+
+test('both help aliases show only the selected command options and mark repeatable values', async () => {
+  for (const [, name, one, many] of commandRows) {
+    assert.ok(name && one !== undefined && many !== undefined);
+    for (const alias of ['--help', '-h']) {
+      const result = await cli(name, alias, '--extra');
+      assert.deepEqual(result.exits, [], name);
+      assert.equal(result.err, '', name);
+      assert.ok(result.out.startsWith('Usage: flop-observatory ' + name + ' '), name);
+      const options = [...result.out.matchAll(/^  (--[\w-]+) <value>(.*)$/gm)];
+      assert.deepEqual(options.map(row => row[1]), [...optionNames(one), ...optionNames(many)], name);
+      assert.deepEqual(options.filter(row => row[2]!.includes('repeatable')).map(row => row[1]), optionNames(many), name);
+    }
+  }
+});
+
+test('help outside its leading positions preserves normal flag parsing and refusals', async () => {
+  const cases: [string[], string][] = [
+    [['unknown-command', '--help'], 'usage: flop-observatory'],
+    [['check-payment', '--recording', '-h'], 'missing --channel'],
+    [['check-payment', '--recording', 'x', '--help'], '--help is not a flag check-payment reads'],
+    [['check-payment', '--recording', '--help'], '--recording needs a value'],
+    [['check-payment', '--format=json'], "give a flag's value as the next argument, not after ="],
+    [['check-payment', '--=value'], "give a flag's value as the next argument, not after ="],
+  ];
+  for (const [args, reason] of cases) {
+    const result = await cli(...args);
+    assert.equal(result.exits[0], 2, args.join(' '));
+    assert.equal(result.out, '');
+    assert.ok(result.err.split('\n')[0]!.includes(reason), result.err);
+  }
+});
