@@ -287,3 +287,23 @@ test('self-check refuses a changed second digest without printing a partial succ
     vi.doUnmock('../src/files.js');
   }
 });
+
+test('payment help identifies the two locators and where a buyer gets missing values', async () => {
+  for (const alias of ['--help', '-h']) {
+    for (const name of ['record-payment', 'check-payment']) {
+      const result = await cli(name, alias);
+      assert.deepEqual([result.exits, result.err], [[], '']);
+      assert.match(result.out, /^[\x20-\x7e\n]+$/);
+      const line = (flag: string) => result.out.split('\n').find(s => s.startsWith('  ' + flag + ' <value>')) ?? '';
+      assert.match(line('--channel'), /0x.*64 lowercase hex digits.*flopSettlement\.channelId/);
+      assert.ok(line('--channel').includes(name === 'record-payment' ? '(optional,' : '(required,'));
+      assert.match(line('--channel'), /ask the service that ran the job/i);
+      if (name === 'record-payment') {
+        assert.match(line('--height'), /required.*decimal.*settlement block.*justweight-receipt\/1.*flopSettlement\.settledBlock.*null.*ask/i);
+      } else {
+        assert.match(line('--recording'), /local folder.*record-payment --out/);
+        assert.match(line('--receipt'), /compare.*claims.*height or channel/i);
+      }
+    }
+  }
+});

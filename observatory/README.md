@@ -1457,15 +1457,10 @@ For a recording with voucher reads, the receipt shows campaign eligibility and p
 
 In `observatory/`, `npm test` now builds `dist/` before running the tests. `npm run check` typechecks and builds once. With a current build, `npm run test:only` runs the tests directly. Credit for reporting the clean-checkout failure goes to flop-observatory pull request #1.
 
-## Reading amounts and finding commands (Release 8)
+## Finding the details for your own payment (Release 9)
 
-Use `--format human` instead of `--format text` with `check-payment` to see native FLOP amounts as decimals beside their exact raw integers.
-In the saved example at block 456258, the miner amount is shown as `2975000000000000000 (2.975 FLOP)`.
-The default JSON and `--format text` answers are unchanged. Voucher amounts remain in their instrument’s raw units.
+Inside `observatory/`, after building, run `node dist/cli.js record-payment --help` or `node dist/cli.js check-payment --help` to see where to find the information for your job.
 
-Both READMEs show how to run `node dist/cli.js --help` from `observatory/` after the build; there is no need to put a command on your PATH.
+If your payment tool supplied a `justweight-receipt/1` file, the help identifies `flopSettlement.settledBlock` as the block number for `--height` and `flopSettlement.channelId` as the channel ID for `--channel`. If either value is missing or the settlement block is null, ask the service that ran the job.
 
-Command help now marks required and optional flags and lists allowed values, including `text`, `json` and `human` for `check-payment --format`. Root help groups the command summaries by Testnet and Devnet, and the help pages show the runnable `node dist/cli.js` form.
-If you run `node dist/cli.js` without a command, it points you to `--help`.
-
-After building, run `node dist/cli.js self-check` inside `observatory/` to check the two shipped payment examples offline. It prints `PASS` when both saved examples match.
+For `check-payment`, the help also identifies the local recording folder created by `record-payment --out`. Giving a receipt with `--receipt` compares its claims with the recorded block; it does not look up a block height or channel ID.

@@ -61,6 +61,9 @@ function command<const F extends string>(
 const FORMATS = ["text", "json"] as const;
 const PAYMENT_FORMATS = [...FORMATS, "human"] as const;
 const TESTNET = "testnet";
+const PAYMENT_CHANNEL_OPTION = ["--channel", {
+  note: "Job's channel ID: 0x plus 64 lowercase hex digits. In justweight-receipt/1, use flopSettlement.channelId. If missing, ask the service that ran the job.",
+}] as const;
 const NETWORK_OPTION = ["--network", { choices: [TESTNET], note: "default: testnet" }] as const;
 
 function isFormat<F extends string>(value: string, formats: readonly F[]): value is F {
@@ -81,7 +84,10 @@ const COMMANDS = new Map<string, Command>([
   command(["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }], {
     group: "Testnet", summary: "Check a channel payment against a saved block.",
     required: ["--recording", "--channel"],
-    details: [["--format", { choices: PAYMENT_FORMATS, note: "default: json" }], NETWORK_OPTION,
+    details: [PAYMENT_CHANNEL_OPTION,
+      ["--recording", { note: "local folder created by record-payment --out for this job" }],
+      ["--receipt", { note: "compare receipt claims with the recorded block. This does not look up a height or channel ID" }],
+      ["--format", { choices: PAYMENT_FORMATS, note: "default: json" }], NETWORK_OPTION,
       ["--fee-split", { choices: [FEE_BASELINE] }]],
   }),
   command(["fee-level", { one: ["--recording"], many: [] }], {
@@ -91,7 +97,9 @@ const COMMANDS = new Map<string, Command>([
   command(["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha", "--voucher"], many: [] }], {
     group: "Testnet", summary: "Read a testnet node and save one block's payment evidence.",
     required: ["--height", "--out"],
-    details: [["--voucher", { choices: VOUCHER_CHOICES, note: "default: no" }], ["--rpc", { choices: [TESTNET_RPC_URL] }]],
+    details: [PAYMENT_CHANNEL_OPTION,
+      ["--height", { note: "Decimal testnet settlement block number. In justweight-receipt/1, use flopSettlement.settledBlock. If null or missing, ask the service that ran the job." }],
+      ["--voucher", { choices: VOUCHER_CHOICES, note: "default: no" }], ["--rpc", { choices: [TESTNET_RPC_URL] }]],
   }),
   command(["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network"], many: [] }], {
     group: "Testnet", summary: "Summarize miner activity across a recorded block window.",
