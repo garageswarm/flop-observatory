@@ -21,7 +21,7 @@ Check a payment on the FLOP test network (testnet) from a saved copy of one bloc
 - [Runtime 1014047](#runtime-1014047)
 - [Voucher evidence on FLOP testnet (Release 6)](#voucher-evidence-on-flop-testnet-release-6)
 
-If you have no job of your own, do not invent a height or a channel. Run this saved example as written, from the repository root, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache. If you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`.
+If you have no job of your own, do not invent a height or a channel. Run this saved example as written, from the repository root, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache. If you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`. After building, run `node dist/cli.js --help` from `observatory/` to list commands, or `node dist/cli.js check-payment --help` for a command's options; the build does not put `flop-observatory` on your PATH.
 
 ```sh
 cd observatory
@@ -30,7 +30,11 @@ npm run build
 node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
 ```
 
+Use `--format human` instead of `--format text` to show native FLOP amounts as decimals beside their exact raw integers.
+
 [Try a payment check](#try-a-payment-check) runs a second saved example, block 318078, whose answer shows what an unknown looks like: `null` in its JSON, and `UNKNOWN` with its reason when you add `--format text`.
+
+From `observatory/`, run `npm ci && npm run build` once, then `node dist/cli.js self-check`. The self-check runs offline and prints `PASS` when the receipts for blocks 456258 and 318078 match the expected text.
 
 ## Check your own job
 
@@ -1277,7 +1281,7 @@ Each row names its recording and span and counts:
   joined to the open of the same channel. A close whose open is not in the window has no miner, and is counted in the
   board's facts as UNKNOWN;
 - distinct payers, and channels whose payer is the miner;
-- the smallest and largest escrow, in raw units. Raw units per FLOP: UNKNOWN.
+- the smallest and largest escrow, in raw units. One native FLOP is 10¹⁸ raw units; the miner board still labels the conversion `Raw units per FLOP: UNKNOWN` in its output and does not convert the recorded amounts.
 
 Accounts, by the owner's rule: a miner's account shows on its row, as it is public on chain. A payer's account is
 never kept or printed; payers are counts only. `--ours` names a file of the operator's own accounts, one per line:
@@ -1298,11 +1302,13 @@ node dist/cli.js check-payment --recording fixtures/payment-318078 --channel 0xf
 
 `check-payment` asks one question of one saved recording: does the block hold a settlement for this channel and a matching escrow transfer for the expected miner payout? It reads the recording's
 files and nothing else. It makes no network call, holds no key, signs nothing and writes nothing.
-The default output is JSON. Use `--format text` for a receipt with the evidence for each field. On the receipt every UNKNOWN is followed by its reason in brackets.
+The default output is JSON. Use `--format text` for a receipt with the evidence for each field. On the receipt every UNKNOWN is followed by its reason in parentheses.
 
 The separate refusal fixture `fixtures/payment-396572` (not either passing quickstart recording) contains a settlement but lacks the metadata read at its parent. The command refuses that recording. Supply a recording that includes `state_getMetadata` at the exact parent hash. `--amount` is optional. Without it every value is read the same, and the expected payout, `matchesExpected` and their receipt lines are UNKNOWN with the reason "no --amount given". When given, `--amount` is a plain decimal in FLOP, up to 18
 decimal places. A sign, an exponent, more places than 18, or a value of 2^128 raw units or more is
 refused. `--channel` is `0x` and 64 lower case hex digits.
+
+To see FLOP beside each exact native amount, run `node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format human`. The miner payout reads `2975000000000000000 (2.975 FLOP)`. Missing amounts keep their evidence and UNKNOWN reason.
 
 What it does, in order:
 
@@ -1451,12 +1457,15 @@ For a recording with voucher reads, the receipt shows campaign eligibility and p
 
 In `observatory/`, `npm test` now builds `dist/` before running the tests. `npm run check` typechecks and builds once. With a current build, `npm run test:only` runs the tests directly. Credit for reporting the clean-checkout failure goes to flop-observatory pull request #1.
 
-## Getting started with FLOP Observatory (Release 7)
+## Reading amounts and finding commands (Release 8)
 
-From the repository root, the quickstart now includes the command to enter `observatory`, install its dependencies and build the checker. The saved payment example can be run as written, without finding a block or channel of your own.
+Use `--format human` instead of `--format text` with `check-payment` to see native FLOP amounts as decimals beside their exact raw integers.
+In the saved example at block 456258, the miner amount is shown as `2975000000000000000 (2.975 FLOP)`.
+The default JSON and `--format text` answers are unchanged. Voucher amounts remain in their instrument’s raw units.
 
-The root README’s quickstart for your own job includes `--voucher yes` on `record-payment`. The recording then includes voucher storage reads, so `check-payment` can report voucher evidence alongside the FLOP settlement. Anything the recorded block does not prove remains `UNKNOWN`, with its reason.
+Both READMEs show how to run `node dist/cli.js --help` from `observatory/` after the build; there is no need to put a command on your PATH.
 
-Inside observatory, after the build, run `node dist/cli.js --help`, or put `--help` straight after a command name.
+Command help now marks required and optional flags and lists allowed values, including `text`, `json` and `human` for `check-payment --format`. Root help groups the command summaries by Testnet and Devnet, and the help pages show the runnable `node dist/cli.js` form.
+If you run `node dist/cli.js` without a command, it points you to `--help`.
 
-The longer README now has a contents list, with links to the payment checker, channel cost, miner board and other views.
+After building, run `node dist/cli.js self-check` inside `observatory/` to check the two shipped payment examples offline. It prints `PASS` when both saved examples match.

@@ -2,12 +2,14 @@
 
 Reference for every refusal printed to `stderr` and every `UNKNOWN` line printed to `stdout` by `node dist/cli.js check-payment` and `node dist/cli.js record-payment`.
 
-- **Exit `0` (`stdout`)**: the command ran and wrote its JSON or `--format text` answer; any missing or unproved value stays `UNKNOWN` (`null`, an empty `[]` for `fees`, or omitted where `PAYMENT-JSON.md` says so in JSON), never `0`, never `safe`, and never `final`.
+- **Exit `0` (`stdout`)**: the command ran and wrote its JSON, text or human-readable answer; any missing or unproved value stays `UNKNOWN` (`null`, an empty `[]` for `fees`, or omitted where `PAYMENT-JSON.md` says so in JSON), never `0`, never `safe`, and never `final`.
 - **Exit `2` (`stderr`)**: `check-payment` usage, recording, decode, finality-header, or `--receipt` refusal; or `record-payment` usage, flag, or output-folder refusal (stops before opening a socket).
 - **Exit `1` (`stderr`)**: `record-payment` stage failure, validation mismatch, request-list read failure, or uncaught dependency error.
 - **Exit `4` (`stderr`)**: `record-payment` read-only guard or transport refusal before sending disallowed RPC calls.
 - **Exit `3`**: defined in the shared exit code table (`EXIT.reset`), not assigned on `check-payment` or `record-payment`.
 - **Keys and network**: `check-payment` runs strictly offline on saved files, holds no key, signs nothing, and spends nothing. `record-payment` calls only the read-only testnet RPC endpoint (`wss://testnet.flop.network`), holds no key, signs nothing, and spends nothing.
+
+Running `node dist/cli.js` without arguments prints `Run node dist/cli.js --help to list commands.` to stderr and exits 2.
 
 ## check-payment refusals
 
@@ -15,7 +17,7 @@ All `check-payment` refusals print `flop-observatory: <message>` to `stderr` and
 
 | Message template | Stream | Exit | Category | Meaning | What to do next |
 |---|---|---|---|---|---|
-| `usage: flop-observatory <status\|escrow\|census\|drift\|snapshot\|channel-cost\|check-payment\|fee-level\|record-payment\|miner-board> ...` | `stderr` | `2` | `usage` | Unknown or missing subcommand name passed to the CLI binary. | Pass a valid subcommand such as `check-payment` or `record-payment`. |
+| `usage: flop-observatory <status\|escrow\|census\|drift\|snapshot\|channel-cost\|check-payment\|fee-level\|record-payment\|miner-board\|self-check> ...` | `stderr` | `2` | `usage` | Unknown subcommand name passed to the CLI binary. | Pass a valid subcommand such as `check-payment` or `record-payment`. |
 | `<arg> is no flag's value; every argument is --name followed by its value` | `stderr` | `2` | `flag` | Bare positional argument passed instead of `--name value`. | Pass every option as `--flag value` (for example `--channel 0x...`). |
 | `<arg>: give a flag's value as the next argument, not after =` | `stderr` | `2` | `flag` | Flag used `=` syntax (`--channel=...`) instead of space-separated value. | Separate the flag name and its value with a space instead of `=`. |
 | `<flag> is not a flag <command> reads` | `stderr` | `2` | `flag` | Unrecognized flag name for `check-payment` (such as `--now` or a typo). | Remove or fix the unsupported flag; valid flags are `--recording`, `--channel`, `--amount`, `--format`, `--network`, `--receipt`, and `--fee-split`. |
@@ -25,7 +27,7 @@ All `check-payment` refusals print `flop-observatory: <message>` to `stderr` and
 | `missing --channel` | `stderr` | `2` | `usage` | Required `--channel` flag was omitted. | Add `--channel 0x...` with the 32-byte channel ID. |
 | `check-payment requires a testnet recording` | `stderr` | `2` | `usage` | `--network` was passed with a value other than `testnet`. | Omit `--network` or pass `--network testnet` when checking testnet recordings. |
 | `unknown fee split baseline` | `stderr` | `2` | `flag` | The requested settlement comparison baseline is unknown. | Pass `--fee-split testnet-1014042`. |
-| `expected text or json output` | `stderr` | `2` | `flag` | `--format` received a value other than `text` or `json`. | Pass `--format json` (default) or `--format text`. |
+| `expected text, json or human output` | `stderr` | `2` | `flag` | `--format` received a value outside `text`, `json` and `human`. | Use `--format json` (default), `--format text` or `--format human`. |
 | `expected a 32-byte channel ID` | `stderr` | `2` | `usage` | `--channel` is not `0x` followed by 64 lowercase hex digits. | Pass the exact 32-byte channel ID (`0x` plus 64 lowercase hex digits). |
 | `expected an exact FLOP amount` | `stderr` | `2` | `usage` | `--amount` is negative, uses exponent notation, has leading zeros, has over 18 decimals, or is non-numeric. | Pass a plain non-negative decimal FLOP string with at most 18 fractional digits, or omit `--amount`. |
 | `amount exceeds u128` | `stderr` | `2` | `usage` | `--amount` converted to raw units exceeds unsigned 128-bit range (`2^128 - 1`). | Pass a valid FLOP amount whose value in raw `10^-18` units fits within `u128`. |

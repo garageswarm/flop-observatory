@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { TESTNET_GENESIS } from "../src/network-profile.js";
+import { NATIVE_TOKEN_DECIMALS } from "../src/units.js";
 import { REVIEWED } from "../src/scale/shape.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { NEXT_FEE_MULTIPLIER_KEY } from "../src/channel-cost/recordings.js";
@@ -125,4 +128,18 @@ it("refuses ambiguous fees, ambiguous outcomes, mixed indices and a payer mismat
     expect(observed.issues.length).toBeGreaterThan(0);
   }
   expect(feeRows([fee, outcome], [{ ...outer, signer: child }]).issues[0]).toContain("mismatch");
+});
+
+it("uses the FLOP decimals advertised in the recorded testnet anchor", () => {
+  const tape = new URL("../fixtures/testnet-1014039-run1/runs/anchor/tape.jsonl", import.meta.url);
+  const calls = readFileSync(tape, "utf8").trimEnd().split("\n").slice(1).map(line => JSON.parse(line));
+  const results = (method: string) => calls.filter(row => row.request.method === method);
+  expect(results("chain_getBlockHash")).toMatchObject([{
+    request: { kind: "rpc", params: [0] }, answer: { result: TESTNET_GENESIS },
+  }]);
+  const properties = results("system_properties");
+  expect(properties).toMatchObject([{
+    request: { kind: "rpc", params: [] }, answer: { result: { tokenSymbol: "FLOP" } },
+  }]);
+  expect(NATIVE_TOKEN_DECIMALS).toBe(properties[0].answer.result.tokenDecimals);
 });

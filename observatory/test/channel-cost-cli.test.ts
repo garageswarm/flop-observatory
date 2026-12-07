@@ -135,14 +135,37 @@ const commandRows = [...cliSource.matchAll(/\["([\w-]+)", \{ one: \[([^\]]*)\], 
 const optionNames = (list: string) => list.match(/--[\w-]+/g) ?? [];
 
 test('root help lists every command and returns before parsing trailing arguments', async () => {
-  assert.equal(commandRows.length, 10);
+  assert.equal(commandRows.length, 11);
   for (const alias of ['--help', '-h']) {
     const result = await cli(alias, '--extra');
     assert.deepEqual(result.exits, []);
     assert.equal(result.err, '');
-    assert.match(result.out, /Usage: flop-observatory <command>/);
-    const names = [...result.out.matchAll(/^  ([\w-]+)$/gm)].map(match => match[1]);
+    const sections = result.out.trimEnd().split('\n\n');
+    assert.equal(sections.length, 4);
+    assert.equal(sections[0], 'Usage: node dist/cli.js <command> [options]');
+    assert.equal(sections[3], 'Run node dist/cli.js check-payment --help to see its options.');
+    assert.match(result.out, /^[\x20-\x7e\n]+$/);
+    const groups = [
+      ['Testnet', ['self-check', 'channel-cost', 'check-payment', 'fee-level', 'record-payment', 'miner-board']],
+      ['Devnet', ['status', 'escrow', 'census', 'drift', 'snapshot']],
+    ] as const;
+    const columns = new Set<number>();
+    const names: string[] = [];
+    for (const [index, [label, commands]] of groups.entries()) {
+      const [heading, ...rows] = sections[index + 1]!.split('\n');
+      assert.equal(heading, label);
+      const seen = rows.map(line => {
+        const match = /^  ([\w-]+) {2,}([A-Z].*\.)$/.exec(line);
+        assert.ok(match, line);
+        columns.add(line.indexOf(match[2]!));
+        return match[1]!;
+      });
+      assert.deepEqual(seen, commands);
+      names.push(...seen);
+    }
+    assert.equal(columns.size, 1);
     assert.deepEqual(names.sort(), commandRows.map(row => row[1]).sort());
+    assert.match(result.out, /snapshot +Write a snapshot from saved readings and optionally append it to a log\./);
   }
 });
 
@@ -153,7 +176,8 @@ test('both help aliases show only the selected command options and mark repeatab
       const result = await cli(name, alias, '--extra');
       assert.deepEqual(result.exits, [], name);
       assert.equal(result.err, '', name);
-      assert.ok(result.out.startsWith('Usage: flop-observatory ' + name + ' '), name);
+      const suffix: string = one.length + many.length > 0 ? ' [options]' : '';
+      assert.equal(result.out.split('\n')[0], 'Usage: node dist/cli.js ' + name + suffix);
       const options = [...result.out.matchAll(/^  (--[\w-]+) <value>(.*)$/gm)];
       assert.deepEqual(options.map(row => row[1]), [...optionNames(one), ...optionNames(many)], name);
       assert.deepEqual(options.filter(row => row[2]!.includes('repeatable')).map(row => row[1]), optionNames(many), name);
@@ -173,7 +197,93 @@ test('help outside its leading positions preserves normal flag parsing and refus
   for (const [args, reason] of cases) {
     const result = await cli(...args);
     assert.equal(result.exits[0], 2, args.join(' '));
+    assert.ok(result.err.startsWith('flop-observatory: '));
     assert.equal(result.out, '');
     assert.ok(result.err.split('\n')[0]!.includes(reason), result.err);
+  }
+});
+
+test('command help distinguishes every required flag from its optional flags', async () => {
+  const required: Record<string, string[]> = {
+    'self-check': [], 'channel-cost': ['--recordings', '--channel'], 'check-payment': ['--recording', '--channel'],
+    'fee-level': ['--recording'], 'record-payment': ['--height', '--out'], 'miner-board': ['--recordings', '--ours'],
+    status: ['--fixtures'], escrow: ['--fixtures'], census: ['--fixtures'], drift: ['--fixtures'], snapshot: ['--status', '--out'],
+  };
+  for (const [, name, one, many] of commandRows) {
+    assert.ok(name && one !== undefined && many !== undefined);
+    for (const alias of ['--help', '-h']) {
+      const result = await cli(name, alias);
+      assert.deepEqual([result.err, result.exits], ['', []]);
+      const lines = result.out.split('\n');
+      const flags: string[] = [...optionNames(one), ...optionNames(many)];
+      for (const flag of flags) {
+        const line: string | undefined = lines.find(s => s.startsWith('  ' + flag + ' <value>'));
+        assert.ok(line);
+        assert.equal(/\brequired\b/.test(line), required[name]!.includes(flag), name + ': ' + line);
+        assert.equal(/\boptional\b/.test(line), !required[name]!.includes(flag), name + ': ' + line);
+      }
+    }
+  }
+});
+
+test('help lists the choices belonging to each command and the miner-board exclusion', async () => {
+  const cases: [string, Record<string, string>][] = [
+    ['channel-cost', {'--format': 'text | json', '--network': 'testnet'}],
+    ['check-payment', {'--format': 'text | json | human', '--network': 'testnet', '--fee-split': 'testnet-1014042'}],
+    ['record-payment', {'--voucher': 'yes | no', '--rpc': 'wss://testnet.flop.network'}],
+    ['miner-board', {'--format': 'text | json', '--network': 'testnet',
+      '--fact-sources': 'settledMinerUnknown | timedOutMinerUnknown | askedNoOutcomeDeadlinePassed'}],
+  ];
+  for (const [name, choices] of cases) {
+    const result = await cli(name, '--help');
+    for (const [flag, values] of Object.entries(choices)) {
+      const line = result.out.split('\n').find(s => s.startsWith('  ' + flag + ' <value>'));
+      assert.ok(line, name + ' ' + flag);
+      assert.equal(/choices: ([^,)]+)/.exec(line)?.[1], values, line);
+    }
+    if (name === 'miner-board') assert.match(result.out, /give --sources or --fact-sources, not both/i);
+  }
+});
+
+test('an empty invocation prints only the help hint to stderr and exits 2', async () => {
+  assert.deepEqual(await cli(), {out: '', err: 'Run node dist/cli.js --help to list commands.\n', exits: [2]});
+});
+
+test('self-check verifies both shipped receipts and writes one success line', async () => {
+  const result = await cli('self-check');
+  assert.deepEqual(result, {
+    out: 'PASS: 2 offline payment examples matched (blocks 456258 and 318078).\n',
+    err: '', exits: [],
+  });
+});
+
+test('self-check help explains that it takes no options', async () => {
+  for (const alias of ['--help', '-h']) {
+    const result = await cli('self-check', alias);
+    assert.deepEqual(result, {
+      out: 'Usage: node dist/cli.js self-check\n\nOptions: none.\n',
+      err: '', exits: [],
+    });
+  }
+});
+
+test('self-check refuses a changed second digest without printing a partial success', async () => {
+  vi.doMock('../src/files.js', async importOriginal => {
+    const files = await importOriginal<typeof import('../src/files.js')>();
+    return { ...files, readRegularFile(path: string) {
+      const bytes = files.readRegularFile(path);
+      if (!path.endsWith('/brief-goldens.json')) return bytes;
+      const golden = JSON.parse(bytes.toString('utf8'));
+      golden.receipt_text_sha256['payment-318078'] = '0'.repeat(64);
+      return Buffer.from(JSON.stringify(golden));
+    } };
+  });
+  try {
+    const result = await cli('self-check');
+    assert.deepEqual(result.exits, [2]);
+    assert.equal(result.out, '');
+    assert.match(result.err, /payment-318078.*digest mismatch/);
+  } finally {
+    vi.doUnmock('../src/files.js');
   }
 });

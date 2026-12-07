@@ -1,4 +1,6 @@
 // Offline evidence from one payment bundle. Monetary quantities stay in integer base units.
+import { units } from "./units.js";
+export { units } from "./units.js";
 import { feedText } from "./feed.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,11 +37,6 @@ function raw(value: unknown) {
     throw Error("expected an unsigned u128 amount");
   }
   return BigInt(value);
-}
-export function units(value: bigint) {
-  const digits = value.toString().padStart(19, "0");
-  const fraction = digits.slice(-18).replace(/0+$/, "");
-  return digits.slice(0, -18) + (fraction ? "." + fraction : "");
 }
 function ref(call: AnsweredCall) {
   return call.attemptName + " seq " + call.seq;

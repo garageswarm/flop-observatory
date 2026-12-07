@@ -9,6 +9,7 @@
 //                             [--upgrade <dir>] --out <dir> [--log <file>] [--now <iso>] [--source-sha <sha>]
 //
 // JSON goes to stdout. Errors go to stderr with exit 2 for bad usage or input.
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,27 +33,95 @@ import type { RpcHead, Snapshot } from "./types.js";
 import type { UpgradeReading } from "./upgrade-watch.js";
 
 import { checkPayment, renderPayment } from "./payment-check.js";
-import { factSourcesFor, minerBoard, readOurs, renderBoard, renderSources, sourcesFor } from "./miner-board.js";
+import { FACTS, factSourcesFor, minerBoard, readOurs, renderBoard, renderSources, sourcesFor } from "./miner-board.js";
 import { realTransport } from "./net-root.js";
+import { FEE_BASELINE } from "./fee-split.js";
 import { feeLevel, renderFeeLevel } from "./fee-level.js";
-import { parseRecordPaymentArgs, runRecordPayment } from "./record-payment.js";
+import { parseRecordPaymentArgs, runRecordPayment, TESTNET_RPC_URL, VOUCHER_CHOICES } from "./record-payment.js";
 import { RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS } from "./record-run.js";
 import { EXIT } from "./run-command.js";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** The flags each command reads. A flag in many may be given more than once, any other once. */
-const COMMANDS = new Map<string, { one: readonly string[]; many: readonly string[] }>([
-  ["channel-cost", { one: ["--recordings", "--channel", "--format", "--network"], many: [] }],
-  ["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }],
-  ["fee-level", { one: ["--recording"], many: [] }],
-  ["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha", "--voucher"], many: [] }],
-  ["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network"], many: [] }],
-  ["status", { one: ["--fixtures", "--now"], many: [] }],
-  ["escrow", { one: ["--fixtures", "--now"], many: ["--id"] }],
-  ["census", { one: ["--fixtures", "--genesis", "--from", "--to", "--now"], many: [] }],
-  ["drift", { one: ["--fixtures", "--spec", "--now"], many: [] }],
-  ["snapshot", { one: ["--status", "--escrows", "--census", "--drift", "--upgrade", "--out", "--log", "--now", "--source-sha"], many: [] }],
+const CLI_INVOCATION = "node dist/cli.js";
+const HELP_GROUPS = ["Testnet", "Devnet"] as const;
+
+type Description = { group: typeof HELP_GROUPS[number]; summary: string };
+type FlagLists<F extends string> = { one: readonly F[]; many: readonly F[] };
+type OptionDetail = { choices?: readonly string[]; note?: string };
+type Command = Description & FlagLists<string> & { required: readonly string[]; details: ReadonlyMap<string, OptionDetail> };
+
+function command<const F extends string>(
+  [name, flags]: [string, FlagLists<F>],
+  help: Description & { required: readonly NoInfer<F>[]; details?: ReadonlyArray<readonly [NoInfer<F>, OptionDetail]> },
+): [string, Command] {
+  return [name, { ...flags, ...help, details: new Map(help.details) }];
+}
+
+const FORMATS = ["text", "json"] as const;
+const PAYMENT_FORMATS = [...FORMATS, "human"] as const;
+const TESTNET = "testnet";
+const NETWORK_OPTION = ["--network", { choices: [TESTNET], note: "default: testnet" }] as const;
+
+function isFormat<F extends string>(value: string, formats: readonly F[]): value is F {
+  return formats.some(format => format === value);
+}
+
+/** The parser reads one/many; help annotates those same flags. */
+const COMMANDS = new Map<string, Command>([
+  command(["self-check", { one: [], many: [] }], {
+    group: "Testnet", summary: "Check the two shipped payment receipts offline.",
+    required: [],
+  }),
+  command(["channel-cost", { one: ["--recordings", "--channel", "--format", "--network"], many: [] }], {
+    group: "Testnet", summary: "Show what one compute channel cost from saved recordings.",
+    required: ["--recordings", "--channel"],
+    details: [["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION],
+  }),
+  command(["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }], {
+    group: "Testnet", summary: "Check a channel payment against a saved block.",
+    required: ["--recording", "--channel"],
+    details: [["--format", { choices: PAYMENT_FORMATS, note: "default: json" }], NETWORK_OPTION,
+      ["--fee-split", { choices: [FEE_BASELINE] }]],
+  }),
+  command(["fee-level", { one: ["--recording"], many: [] }], {
+    group: "Testnet", summary: "Show observed fees and the recorded fee multiplier when available.",
+    required: ["--recording"],
+  }),
+  command(["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha", "--voucher"], many: [] }], {
+    group: "Testnet", summary: "Read a testnet node and save one block's payment evidence.",
+    required: ["--height", "--out"],
+    details: [["--voucher", { choices: VOUCHER_CHOICES, note: "default: no" }], ["--rpc", { choices: [TESTNET_RPC_URL] }]],
+  }),
+  command(["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network"], many: [] }], {
+    group: "Testnet", summary: "Summarize miner activity across a recorded block window.",
+    required: ["--recordings", "--ours"],
+    details: [["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION,
+      ["--sources", { note: "miner account; give --sources or --fact-sources, not both" }],
+      ["--fact-sources", { choices: FACTS }]],
+  }),
+  command(["status", { one: ["--fixtures", "--now"], many: [] }], {
+    group: "Devnet", summary: "Show network health from saved readings.",
+    required: ["--fixtures"],
+  }),
+  command(["escrow", { one: ["--fixtures", "--now"], many: ["--id"] }], {
+    group: "Devnet", summary: "Reconstruct escrow states from recorded finalized events.",
+    required: ["--fixtures"],
+    details: [["--id", { note: "defaults to the fixture's escrow IDs" }]],
+  }),
+  command(["census", { one: ["--fixtures", "--genesis", "--from", "--to", "--now"], many: [] }], {
+    group: "Devnet", summary: "Count escrow and channel events over a saved block range.",
+    required: ["--fixtures"],
+    details: [["--from", { note: "defaults to the fixture's range" }], ["--to", { note: "defaults to the fixture's range" }]],
+  }),
+  command(["drift", { one: ["--fixtures", "--spec", "--now"], many: [] }], {
+    group: "Devnet", summary: "Compare recorded runtime constants with protocol parameters.",
+    required: ["--fixtures"],
+  }),
+  command(["snapshot", { one: ["--status", "--escrows", "--census", "--drift", "--upgrade", "--out", "--log", "--now", "--source-sha"], many: [] }], {
+    group: "Devnet", summary: "Write a snapshot from saved readings and optionally append it to a log.",
+    required: ["--status", "--out"],
+  }),
 ]);
 
 type Args = { cmd: string; flags: Map<string, string[]> };
@@ -69,7 +138,7 @@ function parse(argv: readonly string[]): Args {
   const rest = [...argv];
   const cmd = rest.shift();
   const known = cmd === undefined ? undefined : COMMANDS.get(cmd);
-  if (cmd === undefined || known === undefined) fail("usage: flop-observatory <status|escrow|census|drift|snapshot|channel-cost|check-payment|fee-level|record-payment|miner-board> ...");
+  if (cmd === undefined || known === undefined) fail("usage: flop-observatory <status|escrow|census|drift|snapshot|channel-cost|check-payment|fee-level|record-payment|miner-board|self-check> ...");
   const refuse = (why: string): never => fail(cmd === "census" ? `census refused (request): ${why}` : why);
   const flags = new Map<string, string[]>();
   while (rest.length > 0) {
@@ -166,29 +235,43 @@ async function savedUpgrade(dir: string, trust: UpgradeReading["trust"], head: R
 
 function helpPage([command, firstOption]: readonly string[]): string | undefined {
   if (command === "--help" || command === "-h") {
-    return [
-      "Usage: flop-observatory <command> [options]",
-      "",
-      "Commands:",
-      ...Array.from(COMMANDS.keys(), name => `  ${name}`),
-      "",
-      "Run flop-observatory <command> --help to see its options.",
-    ].join("\n");
+    const width = Math.max(...Array.from(COMMANDS.keys(), name => name.length));
+    const lines = [`Usage: ${CLI_INVOCATION} <command> [options]`];
+    for (const group of HELP_GROUPS) {
+      lines.push("", group);
+      for (const [name, entry] of COMMANDS) {
+        if (entry.group === group) lines.push(`  ${name.padEnd(width)}  ${entry.summary}`);
+      }
+    }
+    lines.push("", `Run ${CLI_INVOCATION} check-payment --help to see its options.`);
+    return lines.join("\n");
   }
   if (command === undefined || (firstOption !== "--help" && firstOption !== "-h")) return;
   const options = COMMANDS.get(command);
   if (options === undefined) return;
+  const lines = [...options.one, ...options.many].map(flag => {
+    const labels = [options.required.includes(flag) ? "required" : "optional"];
+    if (options.many.includes(flag)) labels.push("repeatable");
+    const detail = options.details.get(flag);
+    if (detail?.choices) labels.push("choices: " + detail.choices.join(" | "));
+    if (detail?.note) labels.push(detail.note);
+    return `  ${flag} <value> (${labels.join(", ")})`;
+  });
   return [
-    `Usage: flop-observatory ${command} [options]`,
+    `Usage: ${CLI_INVOCATION} ${command}${lines.length > 0 ? " [options]" : ""}`,
     "",
-    "Options (use a space before the value):",
-    ...options.one.map(flag => `  ${flag} <value>`),
-    ...options.many.map(flag => `  ${flag} <value> (repeatable)`),
+    lines.length === 0 ? "Options: none." : "Options (use a space before the value):",
+    ...lines,
   ].join("\n");
 }
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
+  if (argv.length === 0) {
+    process.stderr.write(`Run ${CLI_INVOCATION} --help to list commands.\n`);
+    process.exit(2);
+    return;
+  }
   const help = helpPage(argv);
   if (help !== undefined) {
     process.stdout.write(help + "\n");
@@ -197,19 +280,61 @@ async function main(): Promise<void> {
   const a = parse(argv);
   const cmd = a.cmd;
 
+  if (cmd === "self-check") {
+    const golden = "fixtures/brief-goldens.json";
+    let bytes: Buffer;
+    try {
+      bytes = readRegularFile(join(PKG, golden));
+    } catch (error) {
+      return fail(`${golden}: ${(error as Error).message}`);
+    }
+    const parsed = strictJson(bytes);
+    if ("problem" in parsed) return fail(`${golden}: ${parsed.problem}`);
+    const doc = parsed.value;
+    if (doc === null || typeof doc !== "object" || own(doc, "schema") !== "observatory-brief-goldens@1") {
+      return fail(`${golden}: expected schema observatory-brief-goldens@1`);
+    }
+    const digests = own(doc, "receipt_text_sha256");
+    if (digests === null || typeof digests !== "object" || Array.isArray(digests)) {
+      return fail(`${golden}: expected a receipt_text_sha256 object`);
+    }
+    const examples = [
+      { fixture: "payment-456258-with-channel", channel: "0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba", amount: "2.975" },
+      { fixture: "payment-318078", channel: "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179", amount: "0.085" },
+    ];
+    for (const { fixture, channel, amount } of examples) {
+      const expected = own(digests, fixture);
+      if (typeof expected !== "string" || !/^[0-9a-f]{64}$/.test(expected)) {
+        return fail(`${golden}: expected a 64-character lowercase SHA-256 digest for ${fixture}`);
+      }
+      let receipt: string;
+      try {
+        const payment = checkPayment(join(PKG, "fixtures", fixture), channel, amount);
+        receipt = renderPayment(payment, "text") + "\n";
+      } catch (error) {
+        return fail(`${fixture}: ${(error as Error).message}`);
+      }
+      if (createHash("sha256").update(receipt).digest("hex") !== expected) {
+        return fail(`${fixture}: receipt digest mismatch against ${golden}`);
+      }
+    }
+    process.stdout.write("PASS: 2 offline payment examples matched (blocks 456258 and 318078).\n");
+    return;
+  }
+
   if (cmd === "channel-cost") {
-    if ((a.flags.get("--network")?.at(0) ?? "testnet") !== "testnet") fail("channel-cost requires a testnet recording");
+    if ((a.flags.get("--network")?.at(0) ?? TESTNET) !== TESTNET) fail("channel-cost requires a testnet recording");
     const format = a.flags.get("--format")?.at(0) ?? "text";
-    if (format !== "text" && format !== "json") fail("expected text or json output");
+    if (!isFormat(format, FORMATS)) fail("expected text or json output");
     const result = view(readBlocks(need(a, "--recordings")), need(a, "--channel"));
     if (format === "json") print(result);
     else process.stdout.write(render(result) + "\n");
     return;
   }
   if (cmd === "miner-board") {
-    if ((a.flags.get("--network")?.at(0) ?? "testnet") !== "testnet") fail("miner-board reads testnet recordings only");
+    if ((a.flags.get("--network")?.at(0) ?? TESTNET) !== TESTNET) fail("miner-board reads testnet recordings only");
     const format = a.flags.get("--format")?.at(0) ?? "text";
-    if (format !== "text" && format !== "json") fail("expected text or json output");
+    if (!isFormat(format, FORMATS)) fail("expected text or json output");
     const asked = a.flags.get("--sources")?.at(0), fact = a.flags.get("--fact-sources")?.at(0);
     if (asked !== undefined && fact !== undefined) fail("give --sources or --fact-sources, not both");
     const dir = need(a, "--recordings"), ours = readOurs(need(a, "--ours"));
@@ -229,13 +354,13 @@ async function main(): Promise<void> {
     return;
   }
   if (cmd === "check-payment") {
-    const network=a.flags.get("--network")?.at(0)??"testnet";
-    if(network!=="testnet")fail("check-payment requires a testnet recording");
+    const network=a.flags.get("--network")?.at(0)??TESTNET;
+    if(network!==TESTNET)fail("check-payment requires a testnet recording");
     const format=a.flags.get("--format")?.at(0)??"json";
-    if(format!=="text" && format!=="json")fail("expected text or json output");
+    if(!isFormat(format, PAYMENT_FORMATS))fail("expected text, json or human output");
     const payment=checkPayment(need(a,"--recording"),need(a,"--channel"),a.flags.get("--amount")?.at(0),one(a,"--receipt"),one(a,"--fee-split"));
     if(format==="json")print(payment);
-    else process.stdout.write(renderPayment(payment)+"\n");
+    else process.stdout.write(renderPayment(payment, format)+"\n");
     return;
   }
   if (cmd === "record-payment") {

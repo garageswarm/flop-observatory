@@ -4,6 +4,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRegularFile } from "./files.js";
+import { NATIVE_TOKEN_DECIMALS, units } from "./units.js";
 import { parseZoned } from "./strict.js";
 import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
 import { readAnsweredRecording, type AnsweredCall, type RecordRun } from "./recording-reader.js";
@@ -335,11 +336,13 @@ function raw(value: unknown) {
   if (typeof value !== "string" || !/^(0|[1-9]\d*)$/.test(value)) throw Error("invalid event amount");
   return value;
 }
+const exactFlopAmount = new RegExp(`^(0|[1-9][0-9]{0,38})([.][0-9]{1,${NATIVE_TOKEN_DECIMALS}})?$`);
+
 function expectedRaw(amount: string | undefined) {
   if (amount === undefined) return null;
-  if (!/^(0|[1-9]\d{0,38})(\.\d{1,18})?$/.test(amount)) throw Error("expected an exact FLOP amount");
+  if (!exactFlopAmount.test(amount)) throw Error("expected an exact FLOP amount");
   const [whole, fraction = ""] = amount.split(".");
-  const expected = BigInt(whole! + fraction.padEnd(18,"0"));
+  const expected = BigInt(whole! + fraction.padEnd(NATIVE_TOKEN_DECIMALS, "0"));
   if (expected >= 1n << 128n) throw Error("amount exceeds u128");
   return expected;
 }
@@ -689,14 +692,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
             openingDepositRaw: rec.escrow,
             stillReserved: null,
             stillReservedReason: openingDepositReason,
-            summary:
-              "record present; state " +
-              stateName +
-              "; opening deposit " +
-              rec.escrow +
-              " raw; remaining reserved UNKNOWN (" +
-              openingDepositReason +
-              ")",
+            summary: presentChannelSummary(stateName, rec.escrow + " raw", openingDepositReason),
             evidence: "ComputeChannel.Channels seq " + m.call.seq + " at " + hash + ", state and escrow",
           };
           const parsedRef = parseTranscriptRef(rec.transcript_ref);
@@ -827,27 +823,35 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     evidence:"Recorded events. A status of not seen covers only the single recorded block. Validator and audit fee events have no payer field. Missing fees and null values are unknown. Ancestry uses recorded hashes. Consensus finality was not checked."};
 }
 
-export function renderPayment(p:ReturnType<typeof checkPayment>):string {
+function presentChannelSummary(state: ChannelStateVariant, deposit: string, reason: string): string {
+  return `record present; state ${state}; opening deposit ${deposit}; remaining reserved UNKNOWN (${reason})`;
+}
+
+export function renderPayment(p: ReturnType<typeof checkPayment>, format: "text" | "human" = "text"): string {
+  function amount(raw: string, label = ""): string {
+    return raw + label + (format === "human" ? " (" + units(BigInt(raw)) + " FLOP)" : "");
+  }
   const rows=[
     "Channel "+p.channel, "Recorded block "+p.height+" "+p.hash+" (chain_getHeader.number and System.Events block hash)",
     "Runtime "+p.runtime.specName+" "+p.runtime.specVersion+" ("+p.fieldEvidence.runtime+")"
   ];
   rows.push("Escrow account "+(p.escrowAccount??"UNKNOWN (PalletId unavailable)")+" (ComputeChannel.PalletId in "+p.metadataSource+")",
-    "Reported miner amount "+(p.reportedMinerRaw==null ? "UNKNOWN (no ComputeChannel.Settled event for this channel in the recorded block)" : p.reportedMinerRaw+" (ComputeChannel.Settled.miner_paid)"),
-    "Reported refund amount "+(p.reportedRefundRaw??"UNKNOWN")+" ("+p.fieldEvidence.reportedRefundRaw+")",
+    "Reported miner amount "+(p.reportedMinerRaw==null ? "UNKNOWN (no ComputeChannel.Settled event for this channel in the recorded block)" : amount(p.reportedMinerRaw)+" (ComputeChannel.Settled.miner_paid)"),
+    "Reported refund amount "+(p.reportedRefundRaw == null ? "UNKNOWN" : amount(p.reportedRefundRaw))+" ("+p.fieldEvidence.reportedRefundRaw+")",
     "Reported finalized head "+(p.reportedFinalizedHead==null ? "UNKNOWN (no chain_getFinalizedHead answer in the recording)" : p.reportedFinalizedHead+" (chain_getFinalizedHead)"));
-  function detail(label:string, value:unknown, evidence:string) {
-    rows.push(label+" "+(value??"UNKNOWN")+" ("+evidence+")");
+  function detail(label:string, value:unknown, evidence:string, nativeAmount = false) {
+    const shown = nativeAmount && typeof value === "string" ? amount(value) : value;
+    rows.push(label+" "+(shown??"UNKNOWN")+" ("+evidence+")");
   }
   detail("Buyer",p.buyer,p.fieldEvidence.buyer);
   detail("Miner",p.miner,p.fieldEvidence.miner);
-  detail("Escrow (raw)",p.escrowRaw,p.fieldEvidence.escrowRaw);
-  detail("Miner payout (raw)",p.minerPaidRaw,p.fieldEvidence.minerPaidRaw);
-  detail("Refund (raw)",p.refundRaw,p.fieldEvidence.refundRaw);
+  detail("Escrow (raw)",p.escrowRaw,p.fieldEvidence.escrowRaw, true);
+  detail("Miner payout (raw)",p.minerPaidRaw,p.fieldEvidence.minerPaidRaw, true);
+  detail("Refund (raw)",p.refundRaw,p.fieldEvidence.refundRaw, true);
   detail("Measured compute (GN)",p.measuredCompute,p.fieldEvidence.measuredCompute);
   detail("Cooperative settlement",p.cooperative,p.fieldEvidence.cooperative);
   if (Object.hasOwn(p, "grossSettlementRaw")) {
-    detail("Gross settlement (raw)", p.grossSettlementRaw, p.fieldEvidence.grossSettlementRaw ?? "missing evidence");
+    detail("Gross settlement (raw)", p.grossSettlementRaw, p.fieldEvidence.grossSettlementRaw ?? "missing evidence", true);
   }
   detail("Scoring evidence",p.scoring,p.fieldEvidence.scoring);
   rows.push(...renderVoucherLines(p.voucher,p.fieldEvidence.voucher));
@@ -879,7 +883,7 @@ export function renderPayment(p:ReturnType<typeof checkPayment>):string {
   }
   const fields={validator:"ComputeChannel.ValidatorFeeAccrued.amount","audit earmark":"ComputeChannel.AuditFeeEarmarked.amount",transaction:"TransactionPayment.TransactionFeePaid.actual_fee"};
   for(const f of p.fees){
-    rows.push(f.kind+" fee (raw) "+f.raw+" (System.Events seq "+p.sourceSeq+", event "+f.event+", "+(f.kind==="validator"?fields.validator:f.kind==="audit earmark"?fields["audit earmark"]:f.kind==="transaction"?fields.transaction:"UNKNOWN")+")");
+    rows.push(f.kind+" fee (raw) "+amount(f.raw)+" (System.Events seq "+p.sourceSeq+", event "+f.event+", "+(f.kind==="validator"?fields.validator:f.kind==="audit earmark"?fields["audit earmark"]:f.kind==="transaction"?fields.transaction:"UNKNOWN")+")");
     if(f.kind==="transaction"){
       rows.push("Transaction fee payer "+(f.payer==null ? "UNKNOWN (event "+f.event+" has no TransactionPayment.TransactionFeePaid.who)" : f.payer+" (event "+f.event+", TransactionPayment.TransactionFeePaid.who)"));
       if(Object.hasOwn(f,"payerRole")){
@@ -889,9 +893,13 @@ export function renderPayment(p:ReturnType<typeof checkPayment>):string {
   }
   if(!p.fees.length)rows.push("Fees UNKNOWN (no attributable fee recorded)");
   if (Object.hasOwn(p, "channelAfter") && p.channelAfter !== undefined) {
+    const after = p.channelAfter;
+    const summary = format === "human" && after.recordPresent === true && after.state != null && after.openingDepositRaw != null
+      ? presentChannelSummary(after.state, amount(after.openingDepositRaw, " raw"), after.stillReservedReason)
+      : after.summary;
     const afterText =
       p.channelAfter.recordPresent === true
-        ? p.channelAfter.summary + " (" + p.channelAfter.evidence + ")"
+        ? summary + " (" + p.channelAfter.evidence + ")"
         : p.channelAfter.recordPresent === false
           ? "UNKNOWN (record absent at block hash; " + p.channelAfter.evidence + ")"
           : "UNKNOWN (" + p.channelAfter.evidence + ")";
@@ -907,7 +915,7 @@ export function renderPayment(p:ReturnType<typeof checkPayment>):string {
           : "UNKNOWN (" + tr.evidence + ")";
     rows.push("Transcript commitment " + trText);
   }
-  rows.push("Expected miner payout (raw) "+(p.expectedMinerRaw==null ? "UNKNOWN (no --amount given)" : p.expectedMinerRaw+" (caller input)"),
+  rows.push("Expected miner payout (raw) "+(p.expectedMinerRaw==null ? "UNKNOWN (no --amount given)" : amount(p.expectedMinerRaw)+" (caller input)"),
     "Verified miner transfer matches caller amount "+(p.expectedMinerRaw==null ? "UNKNOWN (no --amount given)" : p.matchesExpected??"UNKNOWN (missing verified miner transfer)"),
     "Ancestry to reported finalized head "+(p.atOrUnderFinalizedHead??"UNKNOWN")+(p.ancestryDetail ? " ("+p.ancestryDetail+")" : p.atOrUnderFinalizedHead==null ? " (missing recorded ancestry)" : ""),
     "Output delivery "+p.delivery.status+" ("+p.delivery.reason+" Least evidence: "+p.delivery.leastEvidence+")",

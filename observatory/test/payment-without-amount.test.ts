@@ -117,3 +117,56 @@ it("check-payment with --receipt and no --amount keeps every receipt claim uncha
   expect(parsed.expectedMinerRaw).toBeNull();
   expect(parsed.receipt).toEqual(withAmt.receipt);
 });
+
+const joinedDir = new URL("../fixtures/payment-456258-with-channel", import.meta.url).pathname;
+const joinedId = "0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba";
+const oldDir = new URL("../fixtures/payment-318078", import.meta.url).pathname;
+const oldId = "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179";
+
+it("human receipts annotate native amounts and the opening deposit without changing evidence or other units", async () => {
+  const p = checkPayment(joinedDir, joinedId, "2.975");
+  const run = await cli("check-payment", "--recording", joinedDir, "--channel", joinedId, "--amount", "2.975", "--format", "human");
+  expect([run.exits, run.err]).toEqual([[], ""]);
+  const raw = renderPayment(p) + "\n";
+  expect(run.out.replace(/ \(\d+(?:\.\d+)? FLOP\)/g, "")).toBe(raw);
+  const annotated = run.out.split("\n").filter(line => line.includes(" FLOP)"));
+  expect(annotated.map(line => line.split(" FLOP)")[0])).toEqual([
+    "Reported miner amount 2975000000000000000 (2.975",
+    "Escrow (raw) 3500000000000000000 (3.5",
+    "Miner payout (raw) 2975000000000000000 (2.975",
+    "Gross settlement (raw) 3500000000000000000 (3.5",
+    "validator fee (raw) 490000000000000000 (0.49",
+    "audit earmark fee (raw) 35000000000000000 (0.035",
+    "transaction fee (raw) 22330119995775788 (0.022330119995775788",
+    "Channel after block: record present; state Closed; opening deposit 3500000000000000000 raw (3.5",
+    "Expected miner payout (raw) 2975000000000000000 (2.975",
+  ]);
+});
+
+it("human receipts keep an unverified transfer and an omitted caller amount UNKNOWN", () => {
+  for (const [fixture, id] of [[joinedDir, joinedId], [oldDir, oldId]] as const) {
+    const p = checkPayment(fixture, id);
+    const readable = renderPayment(p, "human");
+    expect(readable).toContain("Expected miner payout (raw) UNKNOWN (no --amount given)");
+    expect(readable.replace(/ \(\d+(?:\.\d+)? FLOP\)/g, "")).toBe(renderPayment(p));
+    if (fixture === oldDir) {
+      expect(readable).toContain("Reported miner amount 85000000000000000 (0.085 FLOP)");
+      expect(readable).toContain("Miner payout (raw) UNKNOWN (Missing ComputeChannel.ChannelOpened.miner");
+    }
+  }
+});
+
+it("human receipts retain the exact raw refund from zero through the largest u128", () => {
+  const base = checkPayment(joinedDir, joinedId);
+  for (const [raw, decimal] of [
+    ["0", "0"], ["1", "0.000000000000000001"],
+    ["340282366920938463463374607431768211455", "340282366920938463463.374607431768211455"],
+  ] as const) {
+    const receipt = renderPayment({ ...base, reportedRefundRaw: raw, refundRaw: raw }, "human");
+    for (const label of ["Reported refund amount", "Refund (raw)"]) {
+      expect(receipt).toContain(label + " " + raw + " (" + decimal + " FLOP) (");
+    }
+    const [whole, fraction = ""] = decimal.split(".");
+    expect(BigInt(whole + fraction.padEnd(18, "0")).toString()).toBe(raw);
+  }
+});

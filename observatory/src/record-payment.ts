@@ -22,6 +22,7 @@ import type { Transport } from "./transport.js";
 import { UPGRADE_KEYS } from "./upgrade-watch.js";
 
 const PKG_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+export const VOUCHER_CHOICES: readonly string[] = Object.freeze(["yes", "no"]);
 export const TESTNET_RPC_URL = "wss://testnet.flop.network";
 
 const HASH32 = /^0x[0-9a-f]{64}$/;
@@ -76,7 +77,7 @@ export function parseRecordPaymentArgs(argv: readonly string[]): RecordPaymentAr
     return `--rpc ${JSON.stringify(rpc)} is not the testnet rpc address record-payment calls (${TESTNET_RPC_URL})`;
   }
   const rawVoucher = got.get("--voucher");
-  if (rawVoucher !== undefined && rawVoucher !== "yes" && rawVoucher !== "no") {
+  if (rawVoucher !== undefined && !VOUCHER_CHOICES.includes(rawVoucher)) {
     return "--voucher must be yes or no";
   }
   return {

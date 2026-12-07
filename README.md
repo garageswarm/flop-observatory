@@ -12,7 +12,9 @@ You need Node.js 22.18 or later and npm. If you do not have them, install Node.j
 
 On this repository's page, the Code button shows the address to clone with git, and offers Download ZIP. Use either one to get the repository on disk.
 
-Start each quickstart from the repository root; if you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`.
+Start each quickstart from the repository root; if you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`. After building, run `node dist/cli.js --help` from `observatory/` to list commands, or `node dist/cli.js check-payment --help` for a command's options; the build does not put `flop-observatory` on your PATH.
+
+From the root of a fresh clone, run `cd observatory && npm ci && npm run build && node dist/cli.js self-check` to check your setup. The self-check runs offline and prints `PASS` when both saved payment receipts match.
 
 ## Try it on a saved example
 
@@ -24,6 +26,8 @@ npm ci
 npm run build
 node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
 ```
+
+Use `--format human` instead of `--format text` to show native FLOP amounts as decimals beside their exact raw integers.
 
 A second saved example is block 318078: `node dist/cli.js check-payment --recording fixtures/payment-318078 --channel 0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179 --amount 0.085 --format text`. Block 318078 prints the buyer, the miner, and the match as `UNKNOWN`, each with a reason. It still prints the reported miner amount and the fees. That is what an unknown looks like.
 
