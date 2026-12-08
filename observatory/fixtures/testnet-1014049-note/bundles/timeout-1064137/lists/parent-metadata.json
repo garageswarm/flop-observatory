@@ -1,0 +1,27 @@
+{
+  "calls": [
+    {
+      "method": "state_getMetadata",
+      "params": [
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read metadata at this exact parent state."
+    },
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Identify the runtime at this exact parent state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x3f1467a096bcd71a5b6a0c8155e208103f2edf3bdf381debe331ab7446addfdc",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read TransactionPayment.NextFeeMultiplier at the parent that prices this block."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

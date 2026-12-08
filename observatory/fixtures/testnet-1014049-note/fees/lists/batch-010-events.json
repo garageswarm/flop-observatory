@@ -1,0 +1,133 @@
+{
+  "calls": [
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x0d37329f9e5498765908d1438f3e86a941ddea43b3ac870cc34436d9b16f07a5"
+      ],
+      "why": "Read System.Events at height 1044125 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xe41f5245322aa4f04c96974d21efd65c655363ce31f6b16a8ef46cf35ae50328"
+      ],
+      "why": "Read System.Events at height 1044124 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x2d02abe7a59cd730228ab66bbc40cb00c12c00b920723c553f775437c6090ace"
+      ],
+      "why": "Read System.Events at height 1044123 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x4d50cb582575c961a22aab8115b346bd9f2470757ca606bf8ce6434dbd1628d6"
+      ],
+      "why": "Read System.Events at height 1044122 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x0b46f38f7c48e28f825e737c6aaccd323d523afd6304bb10c551e6868b932a08"
+      ],
+      "why": "Read System.Events at height 1044121 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x5c0fb4b05f016f7d3359642e5e24cdcd52a09f9aff7a34fc38c985c78d9c8600"
+      ],
+      "why": "Read System.Events at height 1044120 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x638f584d7a513e9f515dde47646a2dc7ad1147e22a1ed2f00142463304e85290"
+      ],
+      "why": "Read System.Events at height 1044119 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x3c228e2fa56fab904c02dc0be7981b5763475da7e938fd06c4264f24a46710bf"
+      ],
+      "why": "Read System.Events at height 1044118 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xd28050d2229dfeade86b3dd8b9008cd8e221b4642c63ee8d9f36b92cb7d4d32d"
+      ],
+      "why": "Read System.Events at height 1044117 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x1cc44032c3605ed1e73cab1374745518889a0ce33642810d249196be322a7f9b"
+      ],
+      "why": "Read System.Events at height 1044116 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xd2b12c6cd63b21a2e07de19c2b94e8bd360d21a63b7e8250edf01320c413f7f0"
+      ],
+      "why": "Read System.Events at height 1044115 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x47f99a8a6f0e0e02676b0f7a4c00030e55ffe0bf364d4e34b07a3626b1c2809c"
+      ],
+      "why": "Read System.Events at height 1044114 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xeddd428b0d4665967c78e77555e10ec69bae31994bdbf79a8433c904f49b1b57"
+      ],
+      "why": "Read System.Events at height 1044113 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xf58b6cc1e07604ebe63f28dd2798d01e2e6693534c3771cba9a2c9c86509e6f8"
+      ],
+      "why": "Read System.Events at height 1044112 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xc6b8a1e0c2c7199f6cff850f45a7e12ebd308dece4e0505602bab8a219e3ae4a"
+      ],
+      "why": "Read System.Events at height 1044111 to classify ComputeChannel events."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0xa89d30f50ebdbb218b1394e652bd30b189e4e16a3d8d99462c4cf815b1a2e42e"
+      ],
+      "why": "Read System.Events at height 1044110 to classify ComputeChannel events."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

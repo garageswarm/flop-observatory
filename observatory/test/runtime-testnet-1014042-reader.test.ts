@@ -257,6 +257,7 @@ describe("flop-testnet 1014042 decoder row, new event variants and recording rea
       "Assets.Account: newly stated in the reviewed shape",
       "Assets.Asset: newly stated in the reviewed shape",
       "Assets.Metadata: newly stated in the reviewed shape",
+      "Balances.ExistentialDeposit constant: newly stated in the reviewed shape",
       "Campaign.Campaign: newly stated in the reviewed shape",
       "Campaign.ObservedTime: newly stated in the reviewed shape",
       "ComputeChannel: no difference in what the shapes state",
@@ -279,6 +280,7 @@ describe("flop-testnet 1014042 decoder row, new event variants and recording rea
       "System.Events value each.event: variant RetainedBootstrap added at index 154 (_: Event)",
       "System.Events value each.event: variant RetainedMint added at index 156 (_: Event)",
       "Timestamp.Now: newly stated in the reviewed shape",
+      "TransactionPayment.NextFeeMultiplier: newly stated in the reviewed shape",
     ]);
   });
 
@@ -779,7 +781,7 @@ describe("flop-testnet 1014042 decoder row, new event variants and recording rea
 
   it("README.md lists 1014042 among the reviewed testnet rows", () => {
     const readme = readPkg("README.md");
-    expect(readme).toContain("This tree includes testnet 1014035, 1014039, 1014040, 1014042 and 1014047.");
+    expect(readme).toContain("This tree includes testnet 1014035, 1014039, 1014040, 1014042, 1014047 and 1014049.");
     expect(readme).not.toContain("The separate 1014042 row is absent here.");
   });
 });

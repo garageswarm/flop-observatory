@@ -1,0 +1,27 @@
+{
+  "calls": [
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x7ce9c54ee0b27649f6cbd9ab188a9467cf6a5a5429d4efa17d1a27f48637d9cb"
+      ],
+      "why": "Read finalized head block header for block number."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0x7ce9c54ee0b27649f6cbd9ab188a9467cf6a5a5429d4efa17d1a27f48637d9cb"
+      ],
+      "why": "Read System.LastRuntimeUpgrade at finalized head."
+    },
+    {
+      "method": "state_getMetadata",
+      "params": [
+        "0x7ce9c54ee0b27649f6cbd9ab188a9467cf6a5a5429d4efa17d1a27f48637d9cb"
+      ],
+      "why": "Read runtime metadata at finalized head to decode events."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

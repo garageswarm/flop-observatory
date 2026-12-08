@@ -132,7 +132,7 @@ export function referenceShape(metadata: Uint8Array) {
     ["compute_channel", "ComputeChannel", [["unconsented_reservation_tariff", "UnconsentedReservationTariff"], ["base_per_turn", "BasePerTurn"], ["max_settlement_turns", "MaxSettlementTurns"], ["max_unconsented_session_blocks", "MaxUnconsentedSessionBlocks"], ["ack_window", "AckWindow"], ["max_capacity_reservations_per_miner", "MaxCapacityReservationsPerMiner"]]],
     ["flop_session_keys", "FlopSessionKeys", [["circuit_breaker_period", "CircuitBreakerPeriod"], ["circuit_breaker_max_txs", "CircuitBreakerMaxTxs"], ["circuit_breaker_max_spend", "CircuitBreakerMaxSpend"], ["max_session_duration", "MaxSessionDuration"]]],
     ["hw_calibration", "HwCalibration", [["calibration_lease_blocks", "CalibrationLeaseBlocks"]]],
-    ...(hasTestnetVoucher ? ([["ledger", "Ledger", [["max_instruments", "MaxInstruments"]]]] as [string, string, [string, string][]][]) : []),
+    ...(hasTestnetVoucher ? ([["balances", "Balances", [["existential_deposit", "ExistentialDeposit"]]], ["ledger", "Ledger", [["max_instruments", "MaxInstruments"]]]] as [string, string, [string, string][]][]) : []),
   ];
   const constantOf = (p: string, c: string) => pallet(p)?.constants.find((x) => x.name === c) ?? null;
   const constantTypes = constants4.flatMap(([, p, cs]) => cs.flatMap(([, c]) => {
@@ -163,6 +163,8 @@ export function referenceShape(metadata: Uint8Array) {
     ["aleph", "Aleph", [["last_finalized", "LastFinalized"]]],
     ...(hasTestnetVoucher
       ? ([
+          ["transaction_payment", "TransactionPayment", [["next_fee_multiplier", "NextFeeMultiplier"]]],
+          ["balances", "Balances", []],
           ["assets", "Assets", [["asset", "Asset"], ["account", "Account"], ["metadata", "Metadata"]]],
           ["holder", "Holder", [["balances_on_hold", "BalancesOnHold"]]],
           ["ledger", "Ledger", [["instruments", "Instruments"]]],

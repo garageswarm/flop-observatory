@@ -128,10 +128,10 @@ node dist/cli.js escrow   --fixtures fixtures/escrows-verification
 node dist/cli.js census   --fixtures fixtures/census-complete
 node dist/cli.js drift    --fixtures fixtures/drift-seeded
 node dist/cli.js snapshot --status fixtures/status-healthy --escrows fixtures/escrows-verification \
-  --census fixtures/census-complete --drift fixtures/drift-seeded [--upgrade fixtures/watch-authorized] \
+  --census fixtures/census-complete --drift fixtures/drift-seeded --upgrade fixtures/watch-authorized \
   --out out --log out/snapshots.jsonl
-node dist/cli.js check-payment --recording <complete-recording> \
-  --channel <channel id> [--amount <FLOP amount>]    # one recorded block, offline ([Payment check](#payment-check))
+node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel \
+  --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975
 node dist/mcp-bin.js out/snapshot.json    # MCP over stdio, read-only tools
 npm run build
 node dist/cli.js channel-cost --network testnet --recordings fixtures/testnet-1014040-window --channel 0x08cddf16b135f98e3fd70ec35e2b377699cb44683fdefd78fb5a64885b151efa
@@ -1228,6 +1228,14 @@ network and holds no key. It signs and sends nothing.
 - The view joins the channel's events to the fee events of the same extrinsic. It prints each
   party's fees, what it received and its net, and what the view cannot see.
 - `--format json` prints the same result as JSON. The default is text.
+- Add `--wallet RAW` to assess a starting balance in raw units against the recorded steps of this
+  channel. Each fee excludes the tip and covers the whole extrinsic that emitted the named event,
+  including wrapper work. The wallet must cover the fee and any escrow locked while leaving the
+  existential deposit available. A refund cannot fund the extrinsic that reports it.
+- Each wallet row gives its block, parent multiplier, dispatch weight, fee evidence and a YES, NO
+  or UNKNOWN. Missing exact-parent evidence or an unreviewed term gives UNKNOWN and a reason.
+  FLOP equivalents use the recording’s own system_properties answer when it identifies the unit.
+  The result applies only to these recorded steps and levels.
 - A local script can import `readBlocks`, `view` and `render` from `./dist/channel-cost/index.js`.
 
 Its limits:
@@ -1319,7 +1327,7 @@ What it does, in order:
 - Needs exactly one `System.Events` read in it, and takes that block's hash, header and height from
   the same recording.
 - Names the runtime that executed the block from `System.LastRuntimeUpgrade` at that hash, through
-  `runtimeOfBlock`. The [reviewed rows](src/scale/shape.ts) list the exact runtime and genesis. This tree includes testnet 1014035, 1014039, 1014040, 1014042 and 1014047. Other rows require their own review.
+  `runtimeOfBlock`. The [reviewed rows](src/scale/shape.ts) list the exact runtime and genesis. This tree includes testnet 1014035, 1014039, 1014040, 1014042, 1014047 and 1014049. Other rows require their own review.
 - Requires metadata recorded at the payment block’s parent hash and decodes the block’s events with it.
 - Accepts the reported head’s direct parent link to the payment block. A different head at or above that height without the link refuses when its header is present.
 - Looks for the `Settled` event of the channel. One is `settled`. None is `not seen`. Two are refused.
@@ -1362,12 +1370,21 @@ Limits. Read them before you rely on a result:
 - Validator and audit fee events have no payer field. A transaction fee identifies its payer.
 
 The flop-testnet 1014042 shape is shapes/flop-testnet-1014042.json, SHA-256
-422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb (422b9e05...8bbb).
+7f91c488b311d26d6f7984b352c17938e56bd17264a1896a3c6e34e28b21a1c5 (7f91c488...a1c5).
 Its 501008 metadata bytes have SHA-256 ad65bef0eccea8e848ef69ae5ab99700e13156788728cb4a2a784c9044294cd0.
 
 The flop-testnet 1014047 shape is shapes/flop-testnet-1014047.json, SHA-256
-7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453 (7a42abfc...6453).
+893c673d88620dd88637143f088ffdf2c277c8adcf49c6d93fd041ad2c8bfd6a (893c673d...fd6a).
 Its 503668 metadata bytes have SHA-256 a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33.
+
+The flop-testnet 1014049 shape is shapes/flop-testnet-1014049.json, SHA-256
+a5bcfbc8a1c647feec17b34463e1054456bd61b288c7cb7554e6be70c2233585 (a5bcfbc8...3585).
+Its 507590 metadata bytes have SHA-256 b3cb09f811e244396085f184a266a31293b4d63c43d798ce5b90efe4b289b128.
+
+On the reviewed 1014042, 1014047 and 1014049 testnet shapes, the constant reader decodes
+`Balances.ExistentialDeposit` from pinned metadata as a 16-byte unsigned integer.
+All three recordings give `10000000000000000` raw units. A missing or unreviewed
+parent runtime leaves the deposit unknown for that step.
 
 ## Public static page builder (testnet default)
 
@@ -1464,3 +1481,19 @@ Inside `observatory/`, after building, run `node dist/cli.js record-payment --he
 If your payment tool supplied a `justweight-receipt/1` file, the help identifies `flopSettlement.settledBlock` as the block number for `--height` and `flopSettlement.channelId` as the channel ID for `--channel`. If either value is missing or the settlement block is null, ask the service that ran the job.
 
 For `check-payment`, the help also identifies the local recording folder created by `record-payment --out`. Giving a receipt with `--receipt` compares its claims with the recorded block; it does not look up a block height or channel ID.
+
+## Replay the runtime 1014049 note
+
+After the quickstart build, run this command from the `observatory` directory. It reads the saved testnet evidence, verifies the checksums, and prints JSON. The replay works offline and needs no wallet.
+
+```sh
+node scripts/replay-1014049-note.mjs
+```
+
+To verify the raw file checksums separately, run `(cd fixtures/testnet-1014049-note && shasum -a 256 -c SHA256SUMS)` from `observatory/`.
+
+Append `switch`, `metadata`, `sample` or `evidence` for the runtime boundary, metadata changes, block coverage or evidence-registration totals. For an individual fee row append `fee opened`, `fee timeout`, `fee settled`, `fee evidence`, `fee upfront` or `fee transfer`. The before and after values identify the block, extrinsic, event and source tape. Read `excludingTip` for the final fee and `upfrontExcludingTip` for the initial withdrawal.
+
+The earlier sample contains three blocks. The later window has one runtime marker at its head and contiguous event reads with no recorded code update. These node answers establish recorded examples. The recorded fee examples alone do not establish consensus or delivery of inference.
+
+Append `multipliers` to replay the five switch and lifecycle bundles. The carrier (1024892) has a header and events only. For 1024893, settlement at 1064136, and opening and timeout at 1064137, the replay prints the reviewed fee-level reader's multiplier at the exact parent and cites the tape sequence. The two bundles at 1064137 observe the same block. These values describe recorded blocks.

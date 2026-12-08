@@ -2,7 +2,7 @@
   {
     "id": "row-1014042-drop",
     "file": "src/scale/shape.ts",
-    "find": "  Object.freeze({\n    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014042,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    \"metadataBytes\": 501008,\n    \"metadataSha256\": \"ad65bef0eccea8e848ef69ae5ab99700e13156788728cb4a2a784c9044294cd0\",\n    \"shapeSha256\": \"422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb\",\n    \"shapeFile\": \"shapes/flop-testnet-1014042.json\"\n  }),\n",
+    "find": "  Object.freeze({\n    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014042,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    \"metadataBytes\": 501008,\n    \"metadataSha256\": \"ad65bef0eccea8e848ef69ae5ab99700e13156788728cb4a2a784c9044294cd0\",\n    \"shapeSha256\": \"7f91c488b311d26d6f7984b352c17938e56bd17264a1896a3c6e34e28b21a1c5\",\n    \"shapeFile\": \"shapes/flop-testnet-1014042.json\"\n  }),\n",
     "replace": "",
     "test": "test/runtime-testnet-1014042-reader.test.ts",
     "why": "Dropping the 1014042 row refuses every 1014042 block."
@@ -50,8 +50,8 @@
   {
     "id": "row-1014042-shape-sha",
     "file": "src/scale/shape.ts",
-    "find": "    \"shapeSha256\": \"422b9e05acabee4e",
-    "replace": "    \"shapeSha256\": \"422b9e05acabee4f",
+    "find": "    \"shapeSha256\": \"7f91c488b311d26d",
+    "replace": "    \"shapeSha256\": \"7f91c488b311d260",
     "test": "test/runtime-testnet-1014042-reader.test.ts",
     "why": "The 1014042 row pins the exact shape file sha256 digest."
   },
@@ -74,8 +74,8 @@
   {
     "id": "readme-1014042-listed",
     "file": "README.md",
-    "find": "This tree includes testnet 1014035, 1014039, 1014040, 1014042 and 1014047.",
-    "replace": "This tree includes testnet 1014035, 1014039, 1014040 and 1014047. The separate 1014042 row is absent here.",
+    "find": "This tree includes testnet 1014035, 1014039, 1014040, 1014042, 1014047 and 1014049.",
+    "replace": "This tree includes testnet 1014035, 1014039, 1014040, 1014047 and 1014049. The separate 1014042 row is absent here.",
     "test": "test/runtime-testnet-1014042-reader.test.ts",
     "why": "The README lists 1014042 among the tree's reviewed testnet rows."
   },

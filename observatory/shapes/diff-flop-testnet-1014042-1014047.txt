@@ -1,6 +1,7 @@
 specs: flop-testnet 1014042 to flop-testnet 1014047
 Aleph: no difference in what the shapes state
 Assets: no difference in what the shapes state
+Balances: no difference in what the shapes state
 Campaign: no difference in what the shapes state
 ComputeChannel: no difference in what the shapes state
 EmergencyPause: no difference in what the shapes state
@@ -16,3 +17,4 @@ System.Events value each.event variant HwCalibration variant BenchmarkCapInvalid
 System.Events value each.event variant HwCalibration: variant HardwareRevalidationAttested added at index 7 (who: AccountId32, fingerprint: H256)
 System.Events value each.event variant HwCalibration: variant RecoveryRenewalRequested added at index 8 (who: AccountId32, requested_at: u32)
 Timestamp: no difference in what the shapes state
+TransactionPayment: no difference in what the shapes state

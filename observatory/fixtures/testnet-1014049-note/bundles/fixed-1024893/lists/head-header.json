@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x8c6d23c2d6e1d226c2d5cfc9575e4c62e67c1e337cc4c4a40a01c96e699fe9fd"
+      ],
+      "why": "Read the header of the finalized head reported by the anchor run."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

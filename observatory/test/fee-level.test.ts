@@ -1,3 +1,5 @@
+import { view, type CostBlock } from "../src/channel-cost/index.js";
+import { boardOf } from "../src/miner-board.js";
 import { readFileSync } from "node:fs";
 import { TESTNET_GENESIS } from "../src/network-profile.js";
 import { NATIVE_TOKEN_DECIMALS } from "../src/units.js";
@@ -47,9 +49,9 @@ it("keeps a recorded null unknown without applying the storage default", () => {
   expect(feeLevel(fixture).multiplier).toContain("UNKNOWN (null");
   expect(decoder).not.toHaveBeenCalled();
 });
-it("holds a well-formed non-null observation behind the actual reviewed storage door", () => {
+it("decodes 16 recorded zero bytes at the exact parent through the reviewed storage door", () => {
   use([...source.calls, read("0x" + "00".repeat(16))]);
-  expect(feeLevel(fixture).multiplier).toMatch(/UNKNOWN.*not a storage entry/);
+  expect(feeLevel(fixture).multiplier).toBe("0 (raw 0, " + meta.attemptName + " seq 2)");
 });
 it.each([0n, 1n, 1000000000000000000n, 123456789012345678910n])("formats an admitted FixedU128 exactly (%s)", value => {
   const buf = Buffer.alloc(16);
@@ -142,4 +144,51 @@ it("uses the FLOP decimals advertised in the recorded testnet anchor", () => {
     request: { kind: "rpc", params: [] }, answer: { result: { tokenSymbol: "FLOP" } },
   }]);
   expect(NATIVE_TOKEN_DECIMALS).toBe(properties[0].answer.result.tokenDecimals);
+});
+
+const channelId = "0x" + "08".repeat(32);
+const opened = { index: 0, phase, pallet: "ComputeChannel", event: "ChannelOpened",
+  fields: { channel_id: channelId, miner: "0x" + "10".repeat(32), agent: signer, escrow: "1", refunded: "1" } };
+const costBlock = (events: CostBlock["events"]): CostBlock => ({
+  height: 417, hash: "block", run: "run", seq: 1, exactParent: true, events,
+});
+
+it.each([
+  ["fee-level", (events: typeof opened[]) => feeRows(events, null, 417)],
+  ["channel-cost", (events: typeof opened[]) => view([costBlock(events)], channelId)],
+  ["miner-board", (events: typeof opened[]) => boardOf([costBlock(events)], "window", new Set())],
+] as const)("%s refuses malformed indices before event selection", (_name, read) => {
+  for (const [index, shown] of [
+    ["0", '"0"'], [-1, "-1"], [0.5, "0.5"], [NaN, "NaN"], [Infinity, "Infinity"],
+    [Number.MAX_SAFE_INTEGER + 1, "9007199254740992"], [null, "null"], [undefined, "<missing>"],
+  ] as const) {
+    for (const [pallet, event] of [
+      ["Balances", "Transfer"], ["ComputeChannel", "ChannelOpened"], ["TransactionPayment", "TransactionFeePaid"],
+    ] as const) {
+      const badPhase = index === undefined ? { variant: "ApplyExtrinsic" } : { variant: "ApplyExtrinsic", fields: index };
+      // Inject a malformed decoder result at the reader boundary.
+      const bad = { ...opened, phase: badPhase, pallet, event } as typeof opened;
+      expect(() => read([opened, bad])).toThrowError(new Error(`block 417: invalid ApplyExtrinsic index ${shown}`));
+    }
+  }
+});
+
+it("checks the recorded call count and preserves interleaved fee group order", () => {
+  const at = (i: number) => ({ variant: "ApplyExtrinsic", fields: i });
+  expect(() => feeRows([{ ...outcome, phase: at(1) }], [outer], 417))
+    .toThrowError(new Error("block 417: invalid ApplyExtrinsic index 1"));
+  const events = [{ ...fee, phase: at(2) }, { ...fee, phase: at(1) },
+    { ...outcome, phase: at(2) }, { ...outcome, phase: at(1) }];
+  expect(feeRows(events, null, 417).rows.map(r => r.index)).toEqual([2, 1]);
+});
+
+it("keeps interleaved miner lifecycle events in tape order across all phases", () => {
+  for (const middle of [{ variant: "ApplyExtrinsic", fields: 1 },
+    { variant: "Initialization", fields: null }, { variant: "Finalization", fields: null }]) {
+    const open = { ...opened, phase: { variant: "ApplyExtrinsic", fields: 4 } };
+    const refund = { ...opened, index: 1, phase: middle, event: "TimedOutRefunded" };
+    const row = boardOf([costBlock([open, refund, { ...open, index: 2 }])], "window", new Set()).rows[0]!;
+    expect([row.opened, row.timedOutRefunded, row.openAtEnd]).toEqual([2, 1, 1]);
+    expect(row.sources.opened.map(s => s.event)).toEqual([0, 2]);
+  }
 });

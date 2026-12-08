@@ -1,0 +1,31 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        0
+      ],
+      "why": "Read the genesis hash, so the recording names its chain."
+    },
+    {
+      "method": "chain_getFinalizedHead",
+      "params": [],
+      "why": "Hold the head reported by this node."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1064137
+      ],
+      "why": "Read the hash this node gives for height 1064137."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1064136
+      ],
+      "why": "Read the hash this node gives for parent height 1064136."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

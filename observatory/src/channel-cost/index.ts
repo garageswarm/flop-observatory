@@ -1,5 +1,7 @@
 // The channel cost view: what one compute channel cost, from saved recordings only. It joins the events of a
 // channel to the fee events of the same extrinsic, and says what it could not see. UNKNOWN is never 0.
+import { groupEventsByExtrinsic } from "../extrinsic-events.js";
+import { assessWallet, observedStep, type WalletStep } from "./wallet.js";
 import type { CostBlock, CostEvent } from "./recordings.js";
 
 export { readBlocks } from "./recordings.js";
@@ -27,11 +29,12 @@ function requiredText(value: unknown): string {
 const canonical = (amount: string): boolean => /^(0|[1-9]\d*)$/.test(amount);
 const notCanonical = "amount is not a canonical integer";
 
-export function view(blocks: readonly CostBlock[], channel: string) {
+export function view(blocks: readonly CostBlock[], channel: string, wallet?: bigint) {
   if (!/^0x[0-9a-f]{64}$/.test(channel)) throw Error("expected a 32-byte channel id");
   const seen = new Set();
   const heights = new Set();
   const transactions = [];
+  const walletSteps: WalletStep[] = [];
   const settlements = [];
   const escrowEvents = [];
   const parties = new Map<string, Party>();
@@ -60,17 +63,12 @@ export function view(blocks: readonly CostBlock[], channel: string) {
     if (seen.has(block.hash) || heights.has(block.height)) throw Error("duplicate block or conflicting height");
     seen.add(block.hash);
     heights.add(block.height);
-    const phases = new Map<number, CostEvent[]>();
+    const phases = groupEventsByExtrinsic(block.events, block.height);
     for (const e of block.events) {
       // The view reads one unit, the decoder's raw base units. An event that names a unit of its own is refused whole.
       if (Object.hasOwn(e.fields, "amount_unit")) {
         throw Error(`block ${block.height}: event ${e.pallet}.${e.event} carries an amount_unit field, and a unit it names is not the unit this view reads (the decoder's raw base units). Refused whole.`);
       }
-      if (e.phase.variant !== "ApplyExtrinsic") continue;
-      const i = e.phase.fields;
-      if (typeof i !== "number") continue;
-      if (!phases.has(i)) phases.set(i, []);
-      phases.get(i)!.push(e);
     }
     for (const [phase, events] of phases) {
       const cc = events.filter((e) => e.pallet === "ComputeChannel");
@@ -107,6 +105,7 @@ export function view(blocks: readonly CostBlock[], channel: string) {
         feeGaps.add("missing TransactionFeePaid in a selected phase");
       }
       const named = cc.filter((e) => e.fields.channel_id === channel);
+      if (wallet !== undefined) walletSteps.push(observedStep(block, phase, events, named, single));
       const location = { height: block.height, hash: block.hash, phase, run: block.run, seq: block.seq };
       transactions.push({ ...location, events: named.map((e) => ({ name: e.event, index: e.index })), fees, signer: null, call: null });
       // A transfer answers at most one named event: once it is taken, the next event that would match it has no
@@ -181,6 +180,7 @@ export function view(blocks: readonly CostBlock[], channel: string) {
   }));
   return {
     channel,
+    ...(wallet === undefined ? {} : { wallet: assessWallet(wallet, walletSteps) }),
     coverage: { blocks: seen.size, exactParent: blocks.filter((b) => b.exactParent).length, headerRehashed: false, genesis: blocks[0]?.genesis ?? null, decoding },
     counts,
     transactions,

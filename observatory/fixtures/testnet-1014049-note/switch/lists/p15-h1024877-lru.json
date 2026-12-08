@@ -1,0 +1,13 @@
+{
+  "calls": [
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8",
+        "0xcda27f37170febc2c800cf77420b335d79bab3c7cf0d80354cc4b26cddc589bb"
+      ],
+      "why": "Read System.LastRuntimeUpgrade at height 1024877 (bisect)."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

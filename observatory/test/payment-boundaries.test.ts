@@ -240,3 +240,31 @@ it('documents the required parent metadata and the direct-child evidence',()=>{
  expect(readme).toContain('A direct child naming the payment block as parent supports ancestry.');
  expect(readme).toContain('A second settlement for the same role needs a separate escrow transfer.');
 });
+
+it("validates every extrinsic index before selecting a channel or a settlement", () => {
+  const height = check().height;
+  const decode = block.decodeBlockEvents;
+  for (const [bad, shown] of [[-1, "-1"], [0.25, "0.25"], [2 ** 53, "9007199254740992"],
+    [NaN, "NaN"], [Infinity, "Infinity"], ["0", '"0"'], [null, "null"], [undefined, "<missing>"]] as const) {
+    for (const id of [channel, "0x" + "00".repeat(32)]) {
+      const spy = vi.spyOn(block, "decodeBlockEvents").mockImplementationOnce(input => {
+        const result = decode(input);
+        if (!result.decoded) throw Error(result.refused);
+        const phase = bad === undefined ? { variant: "ApplyExtrinsic" } : { variant: "ApplyExtrinsic", fields: bad };
+        return { ...result, events: [...result.events, { ...result.events[0]!, pallet: "Other", event: "Observed", phase: phase as BlockEvent["phase"] }] };
+      });
+      try { expect(() => checkPayment(dir, id)).toThrowError(new Error(`block ${height}: invalid ApplyExtrinsic index ${shown}`)); }
+      finally { spy.mockRestore(); }
+    }
+  }
+});
+
+it("gives the documented settlement refusal for a Finalization settlement", () => {
+  const decode = block.decodeBlockEvents;
+  vi.spyOn(block, "decodeBlockEvents").mockImplementationOnce(input => {
+    const result = decode(input);
+    if (!result.decoded) throw Error(result.refused);
+    return { ...result, events: result.events.map(e => e.event === "Settled" ? { ...e, phase: "Finalization" } : e) };
+  });
+  expect(check).toThrowError(new Error("settlement phase unknown"));
+});

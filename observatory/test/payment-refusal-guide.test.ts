@@ -756,6 +756,12 @@ function extractSourceCatalog(): {
 
   // payment-check.ts + payment-receipt.ts throws -> exit 2
   const payConsts = collectConsts(payCheckSrc, baseConstNames, sharedConsts);
+  const indexFile = "src/extrinsic-events.ts";
+  for (const expr of collectCallArgs(readCleanTs(indexFile), /\bthrow\s+(?:new\s+)?Error\s*\(/g)) {
+    const template = collapseSlot(evalExpr(expr, sharedConsts));
+    checkRefusals.push({ command: "check-payment", exit: 2, template, sourceFile: indexFile });
+    recordRefusals.push({ command: "record-payment", exit: 1, template, sourceFile: indexFile });
+  }
   const forwardSeen = new Set<string>();
   for (const expr of collectCallArgs(payCheckSrc, /\bthrow\s+(?:new\s+)?Error\s*\(/g)) {
     if (expr === 'result.refused.join(", ")' || expr === "execution.refused" || expr === "decoded.refused" || expr === "m.decoded.refused") {

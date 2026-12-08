@@ -42,6 +42,16 @@
     },
     "storage_prefix": "Assets"
   },
+  "balances": {
+    "constants": {
+      "existential_deposit": {
+        "type": "u128",
+        "value": "0x0000c16ff28623000000000000000000"
+      }
+    },
+    "index": 4,
+    "storage_prefix": "Balances"
+  },
   "campaign": {
     "campaign": {
       "default": "0x00",
@@ -1889,6 +1899,17 @@
       "value": "u64"
     },
     "storage_prefix": "Timestamp"
+  },
+  "transaction_payment": {
+    "index": 5,
+    "next_fee_multiplier": {
+      "default": "0x000064a7b3b6e00d0000000000000000",
+      "hashers": [],
+      "key": null,
+      "modifier": "Default",
+      "value": "FixedU128#511"
+    },
+    "storage_prefix": "TransactionPayment"
   },
   "types": {
     "()": {
@@ -22465,6 +22486,20 @@
         "pallet_compute_channel",
         "fcu_service",
         "FcuServiceProfile"
+      ]
+    },
+    "FixedU128#511": {
+      "fields": [
+        {
+          "name": null,
+          "type": "u128"
+        }
+      ],
+      "kind": "composite",
+      "path": [
+        "sp_arithmetic",
+        "fixed_point",
+        "FixedU128"
       ]
     },
     "FixtureConfiguration#280": {

@@ -1,3 +1,4 @@
+import { eventsInBlock } from "./extrinsic-events.js";
 import { compareFeeSplit, FEE_BASELINE, renderFeeSplit } from "./fee-split.js";
 // All assertions here describe answers in one recorded RPC exchange.
 import { existsSync, readdirSync } from "node:fs";
@@ -163,14 +164,24 @@ function roleEvidence(
   }
   return "invalid beneficiary account";
 }
-function extrinsicOf(phase: unknown): number | null {
-  if (typeof phase !== "object" || phase === null) return null;
-  const p = record(phase);
-  if (p.variant !== "ApplyExtrinsic" || !Number.isSafeInteger(p.fields) || Number(p.fields) < 0) return null;
-  return Number(p.fields);
+function eventIndices(events: readonly EventItem[], block: number | string) {
+  const indices = new Map<EventItem, number | null>();
+  for (const { event, index } of eventsInBlock(events, block)) indices.set(event, index);
+  return indices;
 }
+
 export function pairIssuances(
   events: readonly EventItem[],
+  sourceSeq: number,
+  parentRecord: { agent: string; miner: string; seq?: number } | null,
+  roleContext?: { parentHash: string; channelCallSeq: number | null },
+): PaymentIssuance[] {
+  return pairIndexedIssuances(events, eventIndices(events, "unknown"), sourceSeq, parentRecord, roleContext);
+}
+
+function pairIndexedIssuances(
+  events: readonly EventItem[],
+  indices: ReadonlyMap<EventItem, number | null>,
   sourceSeq: number,
   parentRecord: { agent: string; miner: string; seq?: number } | null,
   roleContext?: { parentHash: string; channelCallSeq: number | null },
@@ -187,7 +198,7 @@ export function pairIssuances(
     return {
       pallet: e.pallet as "Assets" | "Ledger",
       index: e.index,
-      ext: extrinsicOf(e.phase),
+      ext: indices.get(e) ?? null,
       asset,
       beneficiary,
       unitsRaw: raw(units),
@@ -376,6 +387,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     lastRuntimeUpgrade:marker,shapeText:read(join(root,shapeFile)),events:hex(vector.result)};
   const decoded=decodeBlockEvents(input);
   if (!decoded.decoded) throw Error(decoded.refused);
+  const indices = eventIndices(decoded.events, number);
   const settlements = decoded.events.filter(e => e.pallet === "ComputeChannel" && e.event === "Settled" && record(e.fields).channel_id === channel);
   if (settlements.length > 1) throw Error("ambiguous settlements");
   const settled = settlements[0];
@@ -384,14 +396,9 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
   let settledMixed = false;
   let settledExtrinsic: number | null = null;
   if (settled) {
-    const phase = record(settled.phase);
-    if (phase.variant !== "ApplyExtrinsic" || !Number.isInteger(phase.fields)) throw Error("settlement phase unknown");
-    settledExtrinsic = Number(phase.fields);
-    const group = decoded.events.filter(e => {
-      if (typeof e.phase === "string") return false;
-      const p = record(e.phase);
-      return p.variant === phase.variant && p.fields === phase.fields;
-    });
+    settledExtrinsic = indices.get(settled) ?? null;
+    if (settledExtrinsic === null) throw Error("settlement phase unknown");
+    const group = decoded.events.filter(e => indices.get(e) === settledExtrinsic);
     settledGroup = group;
     const mixed = group.some(e => e.pallet === "ComputeChannel" && record(e.fields).channel_id !== channel);
     settledMixed = mixed;
@@ -448,9 +455,8 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
   if (head !== hash && finalizedHeader != null && ancestry !== true && finalizedHeight! >= number && !endpointFinalized && !headerNotLater)
     throw Error("different finalized head at or above the payment height; this recording cannot establish ancestry");
   const events=decoded.events;
-  const applied=(phase:unknown)=>typeof phase==="object" && phase!==null && record(phase).variant==="ApplyExtrinsic" && Number.isSafeInteger(record(phase).fields) && Number(record(phase).fields)>=0;
   function field(event:string, name:"agent" | "miner" | "escrow" | "refunded" | "aggregate_gn", account=false){
-    const matches=events.filter(e=>e.pallet==="ComputeChannel" && e.event===event && (event!=="ChannelOpened" || applied(e.phase)) && record(e.fields).channel_id===channel);
+    const matches=events.filter(e=>e.pallet==="ComputeChannel" && e.event===event && (event!=="ChannelOpened" || indices.get(e) != null) && record(e.fields).channel_id===channel);
     const path="ComputeChannel."+event+"."+name;
     if(matches.length!==1)return {value:null,evidence:(matches.length?"Ambiguous ":"Missing ")+path+" for this channel in the recorded block."};
     const e=matches[0]!, values=record(e.fields);
@@ -507,7 +513,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
         ? "ComputeChannel.Channels seq " + parentRecord.seq + " at " + parent + ", model_hash"
         : "Missing or invalid ComputeChannel.Channels.model_hash at " + parent + ".";
   const openedEvents = events.filter(
-    (e) => e.pallet === "ComputeChannel" && e.event === "ChannelOpened" && applied(e.phase) && record(e.fields).channel_id === channel,
+    (e) => e.pallet === "ComputeChannel" && e.event === "ChannelOpened" && indices.get(e) != null && record(e.fields).channel_id === channel,
   );
   let buyer = field("ChannelOpened", "agent", true);
   let miner = field("ChannelOpened", "miner", true);
@@ -528,7 +534,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     if (escrow.value !== null && opening) {
       for (const e of events.filter(e => e.pallet === "ComputeChannel" && e.event === "EscrowToppedUp" && record(e.fields).channel_id === channel)) {
         const f = record(e.fields);
-        if (!applied(e.phase) || e.index <= opening.index || typeof f.total !== "string" || typeof f.added !== "string" ||
+        if (indices.get(e) == null || e.index <= opening.index || typeof f.total !== "string" || typeof f.added !== "string" ||
            !/^\d+$/.test(f.total) || !/^\d+$/.test(f.added) || BigInt(escrow.value!) + BigInt(f.added) !== BigInt(f.total)) {
           escrow = { value: null, evidence: "Inconsistent opening and top-up evidence." }; break;
         }
@@ -548,10 +554,9 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
   const escrowAccount=escrowAccountOf(input);
   function matchedTransfer(claim:typeof settled,amount:string|null,to:string|null){
     if(!claim||!amount||!to||!escrowAccount||escrowAccount===to)return null;
-    if(!applied(claim.phase))return null;
-    const phase=record(claim.phase);
-    if(phase.variant!=="ApplyExtrinsic"||!Number.isInteger(phase.fields))return null;
-    const same=events.filter(e=>typeof e.phase==="object" && e.phase!==null && record(e.phase).variant==="ApplyExtrinsic" && record(e.phase).fields===phase.fields);
+    const index = indices.get(claim);
+    if (index == null) return null;
+    const same = events.filter(e => indices.get(e) === index);
     if(same.some(e=>e.pallet==="ComputeChannel" && record(e.fields).channel_id!==channel))return null;
     const found=same.filter(e=>e.pallet==="Balances" && e.event==="Transfer" && record(e.fields).from===escrowAccount && record(e.fields).to===to && record(e.fields).amount===amount);
     return found.length===1?found[0]!:null;
@@ -622,7 +627,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
       if (settledMixed) {
         issuancesEvidence = "Settlement extrinsic is shared with another channel; issuances cannot be attributed to this channel.";
       } else {
-        issuances = pairIssuances(settledGroup, vector.seq, parentRecord, { parentHash: parent, channelCallSeq });
+        issuances = pairIndexedIssuances(settledGroup, indices, vector.seq, parentRecord, { parentHash: parent, channelCallSeq });
         issuancesEvidence =
           issuances.length > 0
             ? "System.Events seq " + vector.seq + ", extrinsic " + settledExtrinsic + ", " + issuances.length + " issuance(s) in the settlement extrinsic"
@@ -733,7 +738,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     issuances ??
     (!settled || settledMixed
       ? null
-      : pairIssuances(settledGroup, vector.seq, parentRecord, { parentHash: parent, channelCallSeq }));
+      : pairIndexedIssuances(settledGroup, indices, vector.seq, parentRecord, { parentHash: parent, channelCallSeq }));
   const voucher = checkPaymentVoucher({
     calls,
     pin,

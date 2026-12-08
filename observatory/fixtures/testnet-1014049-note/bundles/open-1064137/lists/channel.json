@@ -1,0 +1,21 @@
+{
+  "calls": [
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x130ba67ef498736437f36679a246a7547759ccc18de172078306ca5973251a7b4473af76d1fa8b441aa1974f84512b6fcfbc68f5c0c299de730720b879bd16d6c142a15af59913c49b86e0f2492dfbd3",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read ComputeChannel.Channels at parent hash for channel 0xcfbc68f5c0c299de730720b879bd16d6c142a15af59913c49b86e0f2492dfbd3."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x130ba67ef498736437f36679a246a7547759ccc18de172078306ca5973251a7b4473af76d1fa8b441aa1974f84512b6fcfbc68f5c0c299de730720b879bd16d6c142a15af59913c49b86e0f2492dfbd3",
+        "0xac832645c5d9ba03fb18c71f81a7267fa7ce4857071ea3208c74386a6b74842c"
+      ],
+      "why": "Read ComputeChannel.Channels at block hash for channel 0xcfbc68f5c0c299de730720b879bd16d6c142a15af59913c49b86e0f2492dfbd3."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

@@ -1,3 +1,4 @@
+import { eventsInBlock } from "./extrinsic-events.js";
 // One-command testnet payment recorder (offline-testable via injected transport factory).
 // Builds anchor, block, parent-metadata, and optional channel runs through runRecord and its
 // read-only guard, deriving every hash and storage key from earlier recorded answers.
@@ -261,6 +262,7 @@ function validOptionalHexAnswers(calls: readonly AnsweredCall[]): boolean {
 }
 
 function collectVoucherContext(
+  height: number,
   pin: VoucherPinInput,
   eventsBytes: Uint8Array,
   channelId: string | null,
@@ -332,34 +334,27 @@ function collectVoucherContext(
     events: eventsBytes,
   });
   if (decodedEvents.decoded) {
+    const indexed = Array.from(eventsInBlock(decodedEvents.events, height));
     let targetExt: number | null = null;
     if (channelId !== null) {
-      const settled = decodedEvents.events.find(
-        (e) =>
+      const settled = indexed.find(
+        ({ event: e }) =>
           e.pallet === "ComputeChannel" &&
           e.event === "Settled" &&
           typeof e.fields === "object" &&
           e.fields !== null &&
           (e.fields as Record<string, unknown>).channel_id === channelId,
       );
-      if (settled && typeof settled.phase === "object" && settled.phase !== null) {
-        const ph = settled.phase as Record<string, unknown>;
-        if (ph.variant === "ApplyExtrinsic" && typeof ph.fields === "number" && Number.isSafeInteger(ph.fields)) {
-          targetExt = ph.fields;
-        }
-      }
+      targetExt = settled?.index ?? null;
     }
-    for (const ev of decodedEvents.events) {
+    for (const { event: ev, index } of indexed) {
       const f = typeof ev.fields === "object" && ev.fields !== null ? (ev.fields as Record<string, unknown>) : null;
       if (!f) continue;
       if (channelId !== null && ev.pallet === "ComputeChannel" && ev.event === "ChannelOpened" && f.channel_id === channelId) {
         if (typeof f.agent === "string" && HASH32.test(f.agent)) accounts.add(f.agent);
         if (typeof f.miner === "string" && HASH32.test(f.miner)) accounts.add(f.miner);
       }
-      if (targetExt !== null) {
-        const ph = typeof ev.phase === "object" && ev.phase !== null ? (ev.phase as Record<string, unknown>) : null;
-        if (!ph || ph.variant !== "ApplyExtrinsic" || ph.fields !== targetExt) continue;
-      }
+      if (targetExt !== null && index !== targetExt) continue;
       if (ev.pallet === "Assets" && ev.event === "Issued") {
         if (typeof f.asset_id === "string" && HASH32.test(f.asset_id)) instruments.add(f.asset_id);
         if (typeof f.owner === "string" && HASH32.test(f.owner)) accounts.add(f.owner);
@@ -616,6 +611,7 @@ export async function runRecordPayment(
       runs.push("voucher-state");
 
       const ctx = collectVoucherContext(
+        opts.height,
         pinInput,
         hex(eventsResult),
         opts.channel,

@@ -172,7 +172,11 @@ function door(input: StorageRead): StorageValue {
   const [pallet, entry] = namesOf(i, () => i.entry, "entry");
   const scoped = isScopedEntry(pallet, entry);
   if (!scoped && !STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) throw new InputRefusal(`${JSON.stringify(pallet)}.${JSON.stringify(entry)} is not a storage entry the reviewed shape states`);
-  const pin = pinLine(copyPinInput(i));
+  const pinInput = copyPinInput(i);
+  if (pallet === "TransactionPayment" && entry === "NextFeeMultiplier" &&
+      !isStatedEntryFor(pinInput.specName, pinInput.specVersion, pallet, entry))
+    throw new InputRefusal(`${JSON.stringify(pallet)}.${JSON.stringify(entry)} is not a storage entry the reviewed shape states`);
+  const pin = pinLine(pinInput);
   if (!pin.pinned) throw new InputRefusal(pin.refused);
   if (!isStatedEntryFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, entry))
     throw new InputRefusal(`${pallet}.${entry} is outside this runtime’s reviewed shape`);

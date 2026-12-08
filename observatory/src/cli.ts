@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CensusRefused, census, checkRequest } from "./census.js";
+import { renderWallet, walletAmount } from "./channel-cost/wallet.js";
 import { readBlocks, render, view } from "./channel-cost/index.js";
 import { DriftSpecError, drift } from "./drift.js";
 import { escrowStates, isHash32 } from "./escrow.js";
@@ -76,10 +77,10 @@ const COMMANDS = new Map<string, Command>([
     group: "Testnet", summary: "Check the two shipped payment receipts offline.",
     required: [],
   }),
-  command(["channel-cost", { one: ["--recordings", "--channel", "--format", "--network"], many: [] }], {
+  command(["channel-cost", { one: ["--recordings", "--channel", "--format", "--network", "--wallet"], many: [] }], {
     group: "Testnet", summary: "Show what one compute channel cost from saved recordings.",
     required: ["--recordings", "--channel"],
-    details: [["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION],
+    details: [["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION, ["--wallet", { note: "starting balance in raw units at recorded levels" }]],
   }),
   command(["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }], {
     group: "Testnet", summary: "Check a channel payment against a saved block.",
@@ -93,6 +94,7 @@ const COMMANDS = new Map<string, Command>([
   command(["fee-level", { one: ["--recording"], many: [] }], {
     group: "Testnet", summary: "Show observed fees and the recorded fee multiplier when available.",
     required: ["--recording"],
+    details: [["--recording", { note: "recorded multiplier only; fee estimates for capped or refunded calls are UNKNOWN" }]],
   }),
   command(["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha", "--voucher"], many: [] }], {
     group: "Testnet", summary: "Read a testnet node and save one block's payment evidence.",
@@ -334,9 +336,11 @@ async function main(): Promise<void> {
     if ((a.flags.get("--network")?.at(0) ?? TESTNET) !== TESTNET) fail("channel-cost requires a testnet recording");
     const format = a.flags.get("--format")?.at(0) ?? "text";
     if (!isFormat(format, FORMATS)) fail("expected text or json output");
-    const result = view(readBlocks(need(a, "--recordings")), need(a, "--channel"));
+    const rawWallet = a.flags.get("--wallet")?.at(0);
+    const wallet = rawWallet === undefined ? undefined : walletAmount(rawWallet);
+    const result = view(readBlocks(need(a, "--recordings"), wallet !== undefined), need(a, "--channel"), wallet);
     if (format === "json") print(result);
-    else process.stdout.write(render(result) + "\n");
+    else process.stdout.write((result.wallet ? renderWallet(result.channel, result.wallet) : render(result)) + "\n");
     return;
   }
   if (cmd === "miner-board") {

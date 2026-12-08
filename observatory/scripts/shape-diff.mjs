@@ -115,7 +115,18 @@ const LISTS = { "system.events": "record", "system.last_runtime_upgrade": "field
 const hasMarketState = s => s.spec_name === "tzkv-runtime" && s.spec_version === 1014038;
 const marketEntry = ["model_registry", "market_states", "ModelRegistry.MarketStates"];
 const hasTestnetVoucher = s => s.spec_name === "flop-testnet" && Number.isSafeInteger(s.spec_version) && s.spec_version >= 1014042 && s.spec_version <= 0xffffffff;
+// Earlier reviewed files at these same spec versions predate the deposit section.
+const beforeDeposit = new Set([
+  "422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb",
+  "7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453",
+]);
+const hasDeposit = s => hasTestnetVoucher(s) && (Object.hasOwn(s, "balances") ||
+  !beforeDeposit.has(createHash("sha256").update(JSON.stringify(s, null, 2) + "\n").digest("hex")));
+const balancesPallet = ["balances", "Balances"];
+const depositConstant = ["balances", "existential_deposit", "Balances.ExistentialDeposit"];
 const VOUCHER_HANDLED = {
+  transaction_payment: ["index", "next_fee_multiplier", "storage_prefix"],
+  balances: ["constants", "index", "storage_prefix"],
   assets: ["account", "asset", "index", "metadata", "storage_prefix"],
   holder: ["balances_on_hold", "index", "storage_prefix"],
   ledger: ["constants", "index", "instruments", "storage_prefix"],
@@ -125,6 +136,15 @@ const VOUCHER_HANDLED = {
   timestamp: ["index", "now", "storage_prefix"],
   emergency_pause: ["global_pause", "index", "paused_pallets", "storage_prefix"],
 };
+const multiplierPallet = ["transaction_payment", "TransactionPayment"];
+const multiplierEntry = ["transaction_payment", "next_fee_multiplier", "TransactionPayment.NextFeeMultiplier"];
+// The diff can compare the original reviewed files with their re-pins. Other scoped files require the section.
+const oldMultiplierShapes = new Set([
+  "422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb",
+  "7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453",
+]);
+const hasMultiplier = s => hasTestnetVoucher(s) && (Object.hasOwn(s, "transaction_payment") ||
+  !oldMultiplierShapes.has(createHash("sha256").update(JSON.stringify(s, null, 2) + "\n").digest("hex")));
 const VOUCHER_PALLETS = [
   ["assets", "Assets"],
   ["holder", "Holder"],
@@ -235,18 +255,20 @@ export function checkShape(s, name) {
   if ("spec_name" in s && "spec_version" in s && !validSpec)
     refuse("spec_name and spec_version are not a string and a u32 safe integer");
   const voucher = hasTestnetVoucher(s);
-  const topKeys = voucher ? [...HANDLED.top, ...VOUCHER_PALLETS.map(([k]) => k)].sort() : HANDLED.top;
+  const multiplier = hasMultiplier(s);
+  const deposit = hasDeposit(s);
+  const topKeys = [...HANDLED.top, ...(voucher ? VOUCHER_PALLETS.map(([k]) => k) : []), ...(multiplier ? ["transaction_payment"] : []), ...(deposit ? ["balances"] : [])].sort();
   exactly(s, topKeys, "the shape");
   if (!validSpec) refuse("spec_name and spec_version are not a string and a u32 safe integer");
   if (!isRecord(s.types)) refuse("types is not an object");
-  const pallets = voucher ? [...PALLETS, ...VOUCHER_PALLETS] : PALLETS;
+  const pallets = [...PALLETS, ...(voucher ? VOUCHER_PALLETS : []), ...(multiplier ? [multiplierPallet] : []), ...(deposit ? [balancesPallet] : [])];
   for (const [k, pallet] of pallets) {
     const baseFields = HANDLED[k] ?? VOUCHER_HANDLED[k];
     const fields = k === "model_registry" && hasMarketState(s) ? [...baseFields, "market_states"].sort() : baseFields;
     exactly(s[k], fields, pallet);
     if (!Number.isInteger(s[k].index) || typeof s[k].storage_prefix !== "string") refuse(`${pallet} has no integer index and string storage prefix`);
   }
-  const entries = [...ENTRIES, ...(hasMarketState(s) ? [marketEntry] : []), ...(voucher ? VOUCHER_ENTRIES : [])];
+  const entries = [...ENTRIES, ...(hasMarketState(s) ? [marketEntry] : []), ...(voucher ? VOUCHER_ENTRIES : []), ...(multiplier ? [multiplierEntry] : [])];
   for (const [p, e, label] of entries) {
     const list = LISTS[`${p}.${e}`];
     // An entry with no list beside it may be the absent form, and then holds that and nothing else.
@@ -260,7 +282,7 @@ export function checkShape(s, name) {
     if (typeof x.modifier !== "string" || !Array.isArray(x.hashers) || typeof x.default !== "string" || typeof x.value !== "string" || (x.key !== null && typeof x.key !== "string")) refuse(`${label} is not an entry of the form the diff reads`);
     if (list !== undefined && !isFieldList(x[list])) refuse(`${label} ${list} is not a list of fields`);
   }
-  const constants = voucher ? [...CONSTANTS, ...VOUCHER_CONSTANTS] : CONSTANTS;
+  const constants = [...CONSTANTS, ...(voucher ? VOUCHER_CONSTANTS : []), ...(deposit ? [depositConstant] : [])];
   for (const p of [...new Set(constants.map(([section]) => section))]) {
     const label = pallets.find(([k]) => k === p)?.[1];
     exactly(s[p].constants, constants.filter(([section]) => section === p).map(([, k]) => k).sort(), `${label} constants`);
@@ -353,7 +375,14 @@ export function shapeDiff(a, b) {
     if (JSON.stringify(x) !== JSON.stringify(y)) out.add(`${label}: was ${JSON.stringify(x)}, now ${JSON.stringify(y)}`);
   };
   const bothVoucher = hasTestnetVoucher(a) && hasTestnetVoucher(b);
-  const pallets = bothVoucher ? [...PALLETS, ...VOUCHER_PALLETS] : PALLETS;
+  const bothMultiplier = hasMultiplier(a) && hasMultiplier(b);
+  if (hasMultiplier(a) !== hasMultiplier(b))
+    out.add(`TransactionPayment.NextFeeMultiplier: ${hasMultiplier(b) ? "newly stated" : "no longer stated"} in the reviewed shape`);
+  const oldDeposit = hasDeposit(a), newDeposit = hasDeposit(b);
+  const bothDeposit = oldDeposit && newDeposit;
+  if (oldDeposit !== newDeposit)
+    out.add(`Balances.ExistentialDeposit constant: ${newDeposit ? "newly stated" : "no longer stated"} in the reviewed shape`);
+  const pallets = [...PALLETS, ...(bothVoucher ? VOUCHER_PALLETS : []), ...(bothMultiplier ? [multiplierPallet] : []), ...(bothDeposit ? [balancesPallet] : [])];
   for (const [k, name] of pallets) {
     same(`${name} index`, a[k].index, b[k].index);
     same(`${name} storage prefix`, a[k].storage_prefix, b[k].storage_prefix);
@@ -374,7 +403,7 @@ export function shapeDiff(a, b) {
     for (const [, , name] of VOUCHER_ENTRIES) out.add(`${name}: ${dir} in the reviewed shape`);
     for (const [, , label] of VOUCHER_CONSTANTS) out.add(`${label} constant: ${dir} in the reviewed shape`);
   }
-  const entries = [...ENTRIES, ...(hasMarketState(a) && hasMarketState(b) ? [marketEntry] : []), ...(bothVoucher ? VOUCHER_ENTRIES : [])];
+  const entries = [...ENTRIES, ...(hasMarketState(a) && hasMarketState(b) ? [marketEntry] : []), ...(bothVoucher ? VOUCHER_ENTRIES : []), ...(bothMultiplier ? [multiplierEntry] : [])];
   for (const [p, e, name] of entries) {
     const x = a[p][e];
     const y = b[p][e];
@@ -386,7 +415,8 @@ export function shapeDiff(a, b) {
     else if (x.key !== null) typeDiff(x.key, y.key, `${name} key`);
     typeDiff(x.value, y.value, `${name} value`);
   }
-  for (const [p, k, label] of (bothVoucher ? [...CONSTANTS, ...VOUCHER_CONSTANTS] : CONSTANTS)) {
+  const constants = [...CONSTANTS, ...(bothVoucher ? VOUCHER_CONSTANTS : []), ...(bothDeposit ? [depositConstant] : [])];
+  for (const [p, k, label] of constants) {
     const name = `${label} constant`;
     const x = a[p].constants[k];
     const y = b[p].constants[k];

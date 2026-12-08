@@ -250,6 +250,18 @@ export const SCOPED_TABLES: readonly ScopedTable[] = Object.freeze([
     constants: Object.freeze([]),
   }),
   Object.freeze({
+    id: "testnet-1014042-fee-multiplier",
+    runtimeMatches: statesTestnetVoucher,
+    entries: Object.freeze([stated("TransactionPayment", "transaction_payment", [["NextFeeMultiplier", "next_fee_multiplier"]])]),
+    constants: Object.freeze([]),
+  }),
+  Object.freeze({
+    id: "testnet-1014042-existential-deposit",
+    runtimeMatches: statesTestnetVoucher,
+    entries: Object.freeze([stated("Balances", "balances", [])]),
+    constants: Object.freeze([statedConstants("Balances", "balances", [["ExistentialDeposit", "existential_deposit"]])]),
+  }),
+  Object.freeze({
     id: "testnet-1014042-voucher",
     runtimeMatches: statesTestnetVoucher,
     entries: Object.freeze([
@@ -543,7 +555,7 @@ export const REVIEWED: readonly ReviewedShape[] = Object.freeze([
     "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
     "metadataBytes": 501008,
     "metadataSha256": "ad65bef0eccea8e848ef69ae5ab99700e13156788728cb4a2a784c9044294cd0",
-    "shapeSha256": "422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb",
+    "shapeSha256": "7f91c488b311d26d6f7984b352c17938e56bd17264a1896a3c6e34e28b21a1c5",
     "shapeFile": "shapes/flop-testnet-1014042.json"
   }),
   // Recorded switch carrier at 745004: version 1, upgrade 2, metadata 3, events 4 (tape sequence).
@@ -553,8 +565,18 @@ export const REVIEWED: readonly ReviewedShape[] = Object.freeze([
     "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
     "metadataBytes": 503668,
     "metadataSha256": "a796db3dac165c1096650c2f8f50021196eb46260febe00596123f15dc05ba33",
-    "shapeSha256": "7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453",
+    "shapeSha256": "893c673d88620dd88637143f088ffdf2c277c8adcf49c6d93fd041ad2c8bfd6a",
     "shapeFile": "shapes/flop-testnet-1014047.json"
+  }),
+  // Recorded switch carrier at 1024892 (first 1014049 block 1024893); post-switch head at 1044269.
+  Object.freeze({
+    "specName": "flop-testnet",
+    "specVersion": 1014049,
+    "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+    "metadataBytes": 507590,
+    "metadataSha256": "b3cb09f811e244396085f184a266a31293b4d63c43d798ce5b90efe4b289b128",
+    "shapeSha256": "a5bcfbc8a1c647feec17b34463e1054456bd61b288c7cb7554e6be70c2233585",
+    "shapeFile": "shapes/flop-testnet-1014049.json"
   }),
 ]);
 
@@ -790,8 +812,25 @@ export function deriveShape(md: Metadata, n: Namer = namer(md)): ShapeValue {
   // Each stated pallet and every stated entry of it, found by name, in the table's order; an entry
   // the metadata does not hold is null, written ABSENT.
   const activeTables = tablesFor(v.spec_name, v.spec_version);
+  if (statesTestnetVoucher(v.spec_name, v.spec_version)) {
+    const deposit = statedConstantIn(md, "Balances", "ExistentialDeposit");
+    const def = deposit && md.types.at(deposit.type)?.def;
+    if (def?.kind !== "primitive" || def.primitive !== "u128" || deposit?.value.length !== 16)
+      throw new ScaleError("Balances.ExistentialDeposit must be a 16-byte u128");
+  }
   const pallets = activeTables.entries.map((t) => ({ t, p: palletOf(t.pallet) }));
   const stated = pallets.map(({ t }) => t.entries.map((e) => ({ key: e.key, entry: statedEntryIn(md, t.pallet, e.entry) })));
+  if (statesTestnetVoucher(v.spec_name, v.spec_version)) {
+    const entry = statedEntryIn(md, "TransactionPayment", "NextFeeMultiplier");
+    const type = entry && md.types.at(entry.value);
+    const field = type?.def.kind === "composite" && type.def.fields.length === 1 ? type.def.fields[0] : undefined;
+    const inner = field && md.types.at(field.type)?.def;
+    if (!entry || entry.key !== null || entry.hashers.length !== 0 || entry.modifier !== "Default" ||
+        type?.path.join("::") !== "sp_arithmetic::fixed_point::FixedU128" || field?.name !== null ||
+        inner?.kind !== "primitive" || inner.primitive !== "u128") {
+      throw new ScaleError("TransactionPayment.NextFeeMultiplier must be a plain Default FixedU128 containing one u128");
+    }
+  }
   const keyOf = (e: StorageEntry): number[] => (e.key === null ? [] : [e.key]);
   // Each stated constant, found by name in its pallet, null when the metadata does not hold it.
   const constants = activeTables.constants.map((t) => ({ section: t.section, constants: t.constants.map((c) => ({ key: c.key, constant: statedConstantIn(md, t.pallet, c.constant) })) }));

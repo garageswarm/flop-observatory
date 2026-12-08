@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRegularFile } from "../files.js";
 import { type AnsweredCall, readAnsweredRecording } from "../recording-reader.js";
-import { decodeBlockEvents, escrowAccountOf, runtimeOfBlock } from "../scale/block.js";
+import { decodeBlockEvents, decodeConstantValue, decodeStorageValue, escrowAccountOf, runtimeOfBlock } from "../scale/block.js";
 import { UPGRADE_KEYS } from "../upgrade-watch.js";
 
 /** The parent-state fee multiplier for the next block. */
@@ -23,7 +23,17 @@ export interface CostEvent {
   fields: Record<string, unknown>;
 }
 
+interface Term { raw: string | null; reason: string | null; source: string | null }
+export interface WalletTerms {
+  parent: string;
+  multiplier: Term;
+  deposit: Term;
+  decimals: number | null;
+  unitSource: string | null;
+}
+
 export interface CostBlock {
+  walletTerms?: WalletTerms;
   escrowAccount?: string | null;
   specVersion?: number;
   specName?: string;
@@ -58,8 +68,46 @@ function bytes(hex: unknown) {
 
 const key = (method: string, params: unknown[]) => JSON.stringify([method, params]);
 
+const evidenceRef = (call: AnsweredCall) => call.attemptName + "/tape.jsonl seq " + call.seq;
+
+function term(value: unknown, source: string | null, reason: string | null): Term {
+  if (reason === null && typeof value === "string" && /^(0|[1-9]\d{0,38})$/.test(value) && BigInt(value) < 1n << 128n)
+    return { raw: value, source, reason: null };
+  return { raw: null, source, reason: reason ?? "invalid decoded u128" };
+}
+
+function walletTerms(input: Parameters<typeof decodeBlockEvents>[0], parent: string, metadata: AnsweredCall | undefined,
+    multiplier: AnsweredCall | undefined, properties: AnsweredCall | undefined): WalletTerms {
+  const metaRef = metadata ? evidenceRef(metadata) : null;
+  const prop = properties?.result;
+  const props = prop && typeof prop === "object" && !Array.isArray(prop) ? object(prop) : undefined;
+  const decimals = props?.tokenDecimals;
+  const knownUnits = props?.tokenSymbol === "FLOP" && typeof decimals === "number" &&
+    Number.isSafeInteger(decimals) && decimals >= 0 && decimals <= 255;
+  let deposit = term(null, metaRef, "no exact-parent metadata");
+  if (metadata) {
+    const d = decodeConstantValue({ ...input, pallet: "Balances", constant: "ExistentialDeposit" });
+    deposit = d.decoded ? term(d.value, metaRef, null) : term(null, metaRef, d.refused);
+  }
+  const ref = multiplier ? evidenceRef(multiplier) : null;
+  let level = term(null, ref, "no exact-parent multiplier read");
+  if (multiplier) {
+    if (multiplier.result === null) level = term(null, ref, "null multiplier read");
+    else if (!metadata) level = term(null, ref, "no exact-parent metadata");
+    else if (typeof multiplier.result !== "string" || !/^0x[0-9a-f]{32}$/.test(multiplier.result))
+      level = term(null, ref, "multiplier needs exactly 16 recorded bytes");
+    else {
+      const m = decodeStorageValue({ ...input, pallet: "TransactionPayment", entry: "NextFeeMultiplier",
+        keys: [], key: bytes(NEXT_FEE_MULTIPLIER_KEY), answer: bytes(multiplier.result) });
+      level = !m.decoded ? term(null, ref, m.refused) : term(m.value, ref, m.stored ? null : "no stored multiplier");
+    }
+  }
+  return { parent, multiplier: level, deposit, decimals: knownUnits ? decimals : null,
+    unitSource: knownUnits && properties ? evidenceRef(properties) : null };
+}
+
 /** Every block with a recorded System.Events answer in the recordings under dir, lowest height first. */
-export function readBlocks(dir: string): CostBlock[] {
+export function readBlocks(dir: string, withWallet = false): CostBlock[] {
   const index = new Map<string, AnsweredCall>();
   const vectors: AnsweredCall[] = [];
   const shapeCache = new Map<string, string>();
@@ -113,7 +161,7 @@ export function readBlocks(dir: string): CostBlock[] {
       if (!Number.isSafeInteger(height)) throw Error("invalid recorded header height");
       if (get("chain_getBlockHash", height) !== hash) throw Error("recorded block hash mismatch at " + height);
       const parentHash = text(header.parentHash);
-      if (get("chain_getBlockHash", height - 1) !== parentHash) throw Error("recorded parent hash mismatch at " + height);
+      if (get("chain_getBlockHash", height - 1) !== parentHash) throw Error("recorded parent hash mismatch at " + height + (withWallet ? "; wallet path UNKNOWN" : ""));
       const lastRuntimeUpgrade = bytes(get("state_getStorage", UPGRADE_KEYS.lastRuntimeUpgrade, hash));
       const execution = runtimeOfBlock(lastRuntimeUpgrade, genesisHash);
       if (!execution.found) throw Error(execution.refused);
@@ -143,6 +191,9 @@ export function readBlocks(dir: string): CostBlock[] {
       const decoded = decodeBlockEvents(input);
       if (!decoded.decoded) throw Error(decoded.refused);
       return {
+        ...(withWallet ? { walletTerms: walletTerms(input, parentHash, exact,
+          index.get(key("state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, parentHash])),
+          index.get(key("system_properties", []))) } : {}),
         metadataSource: {run: metadata.attemptName, seq: metadata.seq, at: text(metadata.params[0])},
         genesis: genesisHash, specName: input.specName, specVersion: input.specVersion, escrowAccount: escrowAccountOf(input),
         height,

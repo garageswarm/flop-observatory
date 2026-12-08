@@ -1,0 +1,20 @@
+{
+  "calls": [
+    {
+      "method": "chain_getHeader",
+      "params": [
+        "0x4a72fd90585dbdc37cf2486e45aba06d2f5bb1b44b4357ba7f23616d2440f584"
+      ],
+      "why": "Read header of switch carrier block 1024892."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7",
+        "0x4a72fd90585dbdc37cf2486e45aba06d2f5bb1b44b4357ba7f23616d2440f584"
+      ],
+      "why": "Read System.Events of switch carrier block 1024892."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

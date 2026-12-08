@@ -219,7 +219,7 @@ describe("pre-1014042 shape files and committed diffs stay byte-for-byte identic
 describe("declarative SCOPED_TABLES and shape-diff scoping for flop-testnet >= 1014042", () => {
   it("scopes voucher tables to flop-testnet >= 1014042 and never to earlier testnet or devnet tzkv-runtime", () => {
     expect([STATED_ENTRIES.length, STATED_CONSTANTS.length]).toEqual([25, 11]);
-    expect(SCOPED_TABLES.map((t) => t.id)).toEqual(["devnet-1014038-market-state", "testnet-1014042-voucher"]);
+    expect(SCOPED_TABLES.map((t) => t.id)).toEqual(["devnet-1014038-market-state", "testnet-1014042-fee-multiplier", "testnet-1014042-existential-deposit", "testnet-1014042-voucher"]);
     expect(Object.isFrozen(SCOPED_TABLES)).toBe(true);
     for (const scoped of SCOPED_TABLES) {
       expect(Object.isFrozen(scoped)).toBe(true);
@@ -246,7 +246,7 @@ describe("declarative SCOPED_TABLES and shape-diff scoping for flop-testnet >= 1
     expect([statedEntriesOf(t40.entries).length, statedConstantsOf(t40.constants).length]).toEqual([25, 11]);
 
     const t42 = tablesFor("flop-testnet", 1014042);
-    expect([statedEntriesOf(t42.entries).length, statedConstantsOf(t42.constants).length]).toEqual([38, 12]);
+    expect([statedEntriesOf(t42.entries).length, statedConstantsOf(t42.constants).length]).toEqual([39, 13]);
 
     const t43 = tablesFor("flop-testnet", 1014043);
     expect(statedEntriesOf(t43.entries)).toEqual(statedEntriesOf(t42.entries));
@@ -369,6 +369,8 @@ describe("declarative SCOPED_TABLES and shape-diff scoping for flop-testnet >= 1
     const md41NoCamp = withSpec(parseMetadata(meta42Bytes), "flop-testnet", 1014041);
     md41NoCamp.pallets = md41NoCamp.pallets.filter((p) => p.name !== "Campaign");
     expect(transitionDifferences(md41NoCamp, md42)).toEqual([
+      "TransactionPayment.NextFeeMultiplier newly stated",
+      "Balances.ExistentialDeposit newly stated",
       ...VOUCHER_SCOPED_ENTRIES.map(([pallet, entry]) => `${pallet}.${entry} newly stated`),
       "Ledger.MaxInstruments newly stated",
     ]);
@@ -378,6 +380,8 @@ describe("declarative SCOPED_TABLES and shape-diff scoping for flop-testnet >= 1
     const md41NoCamp = withSpec(parseMetadata(meta42Bytes), "flop-testnet", 1014041);
     md41NoCamp.pallets = md41NoCamp.pallets.filter((p) => p.name !== "Campaign");
     expect(transitionDifferences(md42, md41NoCamp)).toEqual([
+      "TransactionPayment.NextFeeMultiplier no longer stated",
+      "Balances.ExistentialDeposit no longer stated",
       ...VOUCHER_SCOPED_ENTRIES.map(([pallet, entry]) => `${pallet}.${entry} no longer stated`),
       "Ledger.MaxInstruments no longer stated",
     ]);
@@ -387,6 +391,8 @@ describe("declarative SCOPED_TABLES and shape-diff scoping for flop-testnet >= 1
     const dev42NoCamp = withSpec(parseMetadata(meta42Bytes), "tzkv-runtime", 1014042);
     dev42NoCamp.pallets = dev42NoCamp.pallets.filter((p) => p.name !== "Campaign");
     expect(transitionDifferences(md42, dev42NoCamp)).toEqual([
+      "TransactionPayment.NextFeeMultiplier no longer stated",
+      "Balances.ExistentialDeposit no longer stated",
       ...VOUCHER_SCOPED_ENTRIES.map(([pallet, entry]) => `${pallet}.${entry} no longer stated`),
       "Ledger.MaxInstruments no longer stated",
     ]);
@@ -1097,6 +1103,113 @@ describe("flop-testnet 1014047 scoped voucher tables and recorded payment issuan
     shapeText: shape47Text,
   } as const;
 
+  it("admits the multiplier on both reviewed runtimes and refuses earlier testnet and devnet scopes", () => {
+    const entry = { pallet: "TransactionPayment", entry: "NextFeeMultiplier", keys: [],
+      key: hexBytes("0x3f1467a096bcd71a5b6a0c8155e208103f2edf3bdf381debe331ab7446addfdc"),
+      answer: leUnsigned(1234567890123456789n, 16) };
+    for (const pin of [pin42, pin47])
+      expect(decodeStorageValue({ ...pin, ...entry })).toMatchObject({ decoded: true, stored: true, value: "1234567890123456789" });
+    for (const pin of [pin40, { ...pin40, specName: "tzkv-runtime", specVersion: 1014038, genesisHash: DEVNET_GENESIS }])
+      expect(decodeStorageValue({ ...pin, ...entry })).toMatchObject({ decoded: false, refused: expect.stringContaining("not a storage entry") });
+  });
+
+  it("rejects a multiplier stored as u64 or a map during shape derivation", () => {
+    for (const form of ["u64", "map"]) {
+      const md = structuredClone(md42);
+      const e = md.pallets.find(p => p.name === "TransactionPayment")!.storage!.entries.find(x => x.name === "NextFeeMultiplier")!;
+      const u64 = md.types.find(t => t.def.kind === "primitive" && t.def.primitive === "u64")!.id;
+      if (form === "map") { e.key = u64; e.hashers = ["Twox64Concat"]; }
+      else e.value = u64;
+      expect(() => deriveShape(md)).toThrow("TransactionPayment.NextFeeMultiplier must be a plain Default FixedU128");
+    }
+  });
+
+  function historicalVoucherShape(text: string) {
+    const shape = JSON.parse(text);
+    delete shape.types[shape.transaction_payment.next_fee_multiplier.value];
+    delete shape.transaction_payment;
+    delete shape.balances;
+    return shape;
+  }
+
+  it("reads the historical shape and reports every multiplier section change", () => {
+    for (const text of [shape42Text, shape47Text]) {
+      const current = JSON.parse(text);
+      const old = historicalVoucherShape(text);
+      expect(shapeDiff(old, current).filter(line => !line.endsWith("no difference in what the shapes state") && !line.startsWith("specs:")))
+        .toEqual(["Balances.ExistentialDeposit constant: newly stated in the reviewed shape", "TransactionPayment.NextFeeMultiplier: newly stated in the reviewed shape"]);
+      const changed = JSON.parse(text);
+      changed.transaction_payment.index++;
+      changed.transaction_payment.storage_prefix += "Changed";
+      changed.transaction_payment.next_fee_multiplier.value = "u64";
+      const lines = shapeDiff(current, changed);
+      expect(lines.some(line => line.startsWith("TransactionPayment index:"))).toBe(true);
+      expect(lines.some(line => line.startsWith("TransactionPayment storage prefix:"))).toBe(true);
+      expect(lines.some(line => line.startsWith("TransactionPayment.NextFeeMultiplier value:"))).toBe(true);
+    }
+  });
+
+  it("reads the recorded existential deposit only through a reviewed testnet pin", () => {
+    const constant = { pallet: "Balances", constant: "ExistentialDeposit" };
+    for (const pin of [pin42, pin47]) {
+      expect(decodeConstantValue({ ...pin, ...constant })).toMatchObject({
+        decoded: true, value: "10000000000000000",
+      });
+    }
+    const unreviewed = { ...pin47, specVersion: 1014050, lastRuntimeUpgrade: cat(compact(1014050), str("flop-testnet")) };
+    for (const pin of [pin40, unreviewed, { ...pin42, genesisHash: DEVNET_GENESIS }])
+      expect(decodeConstantValue({ ...pin, ...constant })).toMatchObject({ decoded: false });
+  });
+
+  it("refuses a deposit with a different type even when it occupies sixteen bytes", () => {
+    const md = structuredClone(md42);
+    const ed = md.pallets.find(p => p.name === "Balances")!.constants.find(c => c.name === "ExistentialDeposit")!;
+    ed.type = md.types.find(t => t.def.kind === "primitive" && t.def.primitive === "u64")!.id;
+    expect(() => deriveShape(md)).toThrow("Balances.ExistentialDeposit must be a 16-byte u128");
+  });
+
+  it("refuses a missing or truncated existential deposit", () => {
+    const md = structuredClone(md42);
+    const pallet = md.pallets.find(p => p.name === "Balances")!;
+    const ed = pallet.constants.find(c => c.name === "ExistentialDeposit")!;
+    ed.value = ed.value.slice(0, 8);
+    expect(() => deriveShape(md)).toThrow("Balances.ExistentialDeposit must be a 16-byte u128");
+    pallet.constants = pallet.constants.filter(c => c !== ed);
+    expect(() => deriveShape(md)).toThrow("Balances.ExistentialDeposit must be a 16-byte u128");
+  });
+
+  it("accepts only the two historical voucher shape digests without balances", () => {
+    const historical = [
+      [shape42Text, "422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb"],
+      [shape47Text, "7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453"],
+    ] as const;
+    for (const [text, digest] of historical) {
+      const shape = historicalVoucherShape(text);
+      expect(sha256(JSON.stringify(shape, null, 2) + "\n")).toBe(digest);
+      expect(checkShape(shape, "historical")).toBe(shape);
+    }
+
+    // Keep the same voucher runtime and a valid prefix type, but change the digest.
+    const changed = JSON.parse(shape47Text);
+    delete changed.balances;
+    changed.ledger.storage_prefix += "Changed";
+    expect(() => checkShape(changed, "changed")).toThrow(/^changed: the shape lacks balances$/);
+  });
+
+  it("reports a newly stated deposit and changes to its type and its bytes", () => {
+    for (const text of [shape42Text, shape47Text]) {
+      const shape = JSON.parse(text);
+      const historical = historicalVoucherShape(text);
+      expect(shapeDiff(historical, shape)).toContain("Balances.ExistentialDeposit constant: newly stated in the reviewed shape");
+      const changed = JSON.parse(text);
+      changed.balances.constants.existential_deposit.type = "u64";
+      changed.balances.constants.existential_deposit.value = "0x00";
+      const lines = shapeDiff(shape, changed);
+      expect(lines.some(line => line.startsWith("Balances.ExistentialDeposit constant type:"))).toBe(true);
+      expect(lines.some(line => line.startsWith("Balances.ExistentialDeposit constant value bytes:"))).toBe(true);
+    }
+  });
+
   it("states flop-testnet 1014047 identically to 1014042 across all 13 scoped entries, Ledger.MaxInstruments, pallet indices, storage keys, and polkadot-api decode", () => {
     expect(statesTestnetVoucher("flop-testnet", 1014047)).toBe(true);
     const t42 = tablesFor("flop-testnet", 1014042);
@@ -1108,9 +1221,9 @@ describe("flop-testnet 1014047 scoped voucher tables and recorded payment issuan
     }
     expect(isStatedConstantFor("flop-testnet", 1014047, "Ledger", "MaxInstruments")).toBe(true);
 
-    expect(sha256(shape47Text)).toBe("7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453");
+    expect(sha256(shape47Text)).toBe("893c673d88620dd88637143f088ffdf2c277c8adcf49c6d93fd041ad2c8bfd6a");
     expect(row47.shapeSha256).toBe("7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453");
-    expect(REVIEWED.find((r) => r.specName === "flop-testnet" && r.specVersion === 1014047)).toEqual(row47);
+    expect(REVIEWED.find((r) => r.specName === "flop-testnet" && r.specVersion === 1014047)).toEqual({ ...row47, shapeSha256: sha256(shape47Text) });
     expect(shapeText(deriveShape(md47))).toBe(shape47Text);
     expect(shapeText(referenceShape(meta47Bytes) as unknown as ShapeValue)).toBe(shape47Text);
     expect(shapeDiffText(shape42Text, shape47Text)).toBe(readPkg("shapes/diff-flop-testnet-1014042-1014047.txt"));
@@ -1189,7 +1302,7 @@ describe("flop-testnet 1014047 scoped voucher tables and recorded payment issuan
 
     expect(decodeConstantValue({ ...pin47, pallet: "Ledger", constant: "MaxInstruments" })).toEqual({
       decoded: true,
-      reviewed: row47,
+      reviewed: { ...row47, shapeSha256: sha256(shape47Text) },
       value: 3,
     });
 

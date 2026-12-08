@@ -227,14 +227,15 @@ const RECORDED_JOBS = [
 describe("flop-testnet 1014047 decoder row, changed HwCalibration events, and payment readers", () => {
   it("derives shapes/flop-testnet-1014047.json from the reference parse and decodes recorded 1014047 events and constants identically", () => {
     const row = REVIEWED.find((r) => r.specName === "flop-testnet" && r.specVersion === 1014047);
-    expect(row).toEqual(candidateRow);
+    expect(row).toEqual({ ...candidateRow, shapeSha256: sha256(shape47Text) });
     expect(genesisRow.request).toEqual({ kind: "rpc", method: "chain_getBlockHash", params: [0] });
     expect(genesisRow.answer.result).toBe(candidateRow.genesisHash);
     expect(switchRows[3]?.metadataFile).toBe("metadata.scale");
     expect(meta47Bytes.length).toBe(candidateRow.metadataBytes);
     expect(sha256(meta47Bytes)).toBe(candidateRow.metadataSha256);
     expect(shapeText(referenceShape(meta47Bytes) as unknown as ShapeValue)).toBe(shape47Text);
-    expect(sha256(shape47Text)).toBe(candidateRow.shapeSha256);
+    expect(candidateRow.shapeSha256).toBe("7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453");
+    expect(sha256(shape47Text)).toBe("893c673d88620dd88637143f088ffdf2c277c8adcf49c6d93fd041ad2c8bfd6a");
 
     const eventsTypeId = md47.pallets.find((p) => p.name === "System")!.storage!.entries.find((e) => e.name === "Events")!.value;
     for (const job of RECORDED_JOBS) {
@@ -325,6 +326,7 @@ describe("flop-testnet 1014047 decoder row, changed HwCalibration events, and pa
       "specs: flop-testnet 1014042 to flop-testnet 1014047",
       "Aleph: no difference in what the shapes state",
       "Assets: no difference in what the shapes state",
+      "Balances: no difference in what the shapes state",
       "Campaign: no difference in what the shapes state",
       "ComputeChannel: no difference in what the shapes state",
       "EmergencyPause: no difference in what the shapes state",
@@ -340,6 +342,7 @@ describe("flop-testnet 1014047 decoder row, changed HwCalibration events, and pa
       "System.Events value each.event variant HwCalibration: variant HardwareRevalidationAttested added at index 7 (who: AccountId32, fingerprint: H256)",
       "System.Events value each.event variant HwCalibration: variant RecoveryRenewalRequested added at index 8 (who: AccountId32, requested_at: u32)",
       "Timestamp: no difference in what the shapes state",
+      "TransactionPayment: no difference in what the shapes state",
     ]);
   });
 
@@ -663,11 +666,11 @@ describe("flop-testnet 1014047 decoder row, changed HwCalibration events, and pa
 
   it("README.md lists 1014047 among the reviewed testnet rows and prints its shape and metadata digests", () => {
     const readme = readPkg("README.md");
-    expect(readme).toContain("This tree includes testnet 1014035, 1014039, 1014040, 1014042 and 1014047.");
+    expect(readme).toContain("This tree includes testnet 1014035, 1014039, 1014040, 1014042, 1014047 and 1014049.");
     expect(readme).not.toContain("The separate 1014047 row is absent here.");
     const collapsed = readme.replace(/\s+/g, " ");
     expect(collapsed).toContain(
-      `The flop-testnet 1014047 shape is shapes/flop-testnet-1014047.json, SHA-256 ${candidateRow.shapeSha256} (${candidateRow.shapeSha256.slice(0, 8)}...${candidateRow.shapeSha256.slice(-4)}). Its ${candidateRow.metadataBytes} metadata bytes have SHA-256 ${candidateRow.metadataSha256}.`,
+      `The flop-testnet 1014047 shape is shapes/flop-testnet-1014047.json, SHA-256 ${sha256(shape47Text)} (${sha256(shape47Text).slice(0, 8)}...${sha256(shape47Text).slice(-4)}). Its ${candidateRow.metadataBytes} metadata bytes have SHA-256 ${candidateRow.metadataSha256}.`,
     );
   });
 });

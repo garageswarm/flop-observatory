@@ -7,6 +7,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { renderWallet } from "../src/channel-cost/wallet.js";
 import type { CostEvent } from "../src/channel-cost/index.js";
 import { view, render, readBlocks } from "../src/channel-cost/index.js";
 import { SYSTEM_EVENTS_KEY } from "../src/channel-cost/recordings.js";
@@ -240,4 +241,90 @@ test("way 20: signer and call are null, and no line names a signer, so nothing c
   assert.equal(r.transactions[0]!.signer, null);
   assert.equal(r.transactions[0]!.call, null);
   assert.ok(!/signer|signed by/i.test(render(r)));
+});
+
+const walletBlock = (height: number, name: string, actual: string, tip: string, level: string | null) => {
+  const terms = {
+    parent: "parent-" + height, multiplier: { raw: level, source: "mult seq 3", reason: level === null ? "no read" : null },
+    deposit: { raw: "7" as string | null, source: "meta seq 1", reason: null as string | null },
+    decimals: null as number | null, unitSource: null as string | null,
+  };
+  const fields = { channel_id: id, agent: "buyer", miner: "miner", escrow: "100", refunded: "100", miner_paid: "50" };
+  const events = [event("ComputeChannel", name, fields), event("System", "ExtrinsicSuccess",
+    { dispatch_info: { weight: { ref_time: "900", proof_size: "8" } } }),
+    event("TransactionPayment", "TransactionFeePaid", { who: "buyer", actual_fee: actual, tip })];
+  return { ...block(events), events, height, hash: "hash-" + height, walletTerms: terms, exactParent: true };
+};
+
+test("wallet compares the fee excluding tip at each recorded parent and keeps ED available", () => {
+  const start = walletBlock(7, "ChannelOpened", "13", "3", "2");
+  for (const closeName of ["TimedOutRefunded", "Settled"]) {
+    const end = walletBlock(8, closeName, "9", "4", "5");
+    const report = view([end, start], id, 122n).wallet!;
+    assert.equal(report.decision, "YES");
+    assert.deepEqual(report.steps.map(s => [s.event, s.feeExcludingTipRaw, s.terms?.parent, s.terms?.multiplier.raw,
+      s.requiredStartingWalletRaw, s.decision]), [
+      ["ChannelOpened", "10", "parent-7", "2", "117", "YES"], [closeName, "5", "parent-8", "5", "122", "YES"],
+    ]);
+    assert.deepEqual(report.steps[0]!.weight, { refTime: "900", proofSize: "8" });
+    assert.equal(report.steps[0]!.escrowLockedRaw, "100");
+    if (closeName === "TimedOutRefunded") assert.equal(report.steps[1]!.refundReportedRaw, "100");
+    assert.deepEqual(view([start, end], id, 121n).wallet!.steps.map(s => s.decision), ["YES", "NO"]);
+    assert.equal(view([start, end], id, 121n).wallet!.decision, "NO");
+  }
+});
+
+test("a missing level or deposit stays unknown even for a large wallet", () => {
+  const start = walletBlock(7, "ChannelOpened", "13", "3", "2");
+  const end = walletBlock(8, "Settled", "9", "4", null);
+  const partial = view([start, end], id, 999n).wallet!;
+  assert.deepEqual(partial.steps.map(s => s.decision), ["YES", "UNKNOWN"]);
+  assert.equal(partial.decision, "UNKNOWN");
+  assert.match(partial.steps[1]!.reasons.join(" "), /multiplier/);
+  start.walletTerms.deposit = { raw: null, reason: "unreviewed constant", source: "meta" };
+  end.walletTerms.multiplier.raw = "5";
+  const missing = view([start, end], id, 999n).wallet!;
+  assert.equal(missing.steps[0]!.requiredStartingWalletRaw, null);
+  assert.deepEqual(missing.steps.map(s => s.decision), ["UNKNOWN", "UNKNOWN"]);
+  assert.match(missing.steps[0]!.reasons.join(" "), /unreviewed constant/);
+  assert.match(missing.steps[1]!.reasons.join(" "), /prior wallet balance/);
+});
+
+test("a wallet refuses fees shared by multiple channels, bare channel events or two lifecycle steps", () => {
+  for (const other of [event("ComputeChannel", "CalibrationSnapshotted", { channel_id: "other" }),
+    event("ComputeChannel", "CapacityReservationRateSet", {}), event("ComputeChannel", "TimedOutRefunded", { channel_id: id, refunded: "100" })]) {
+    const b = walletBlock(7, "ChannelOpened", "13", "3", "2");
+    b.events.push(other);
+    assert.throws(() => view([b], id, 122n), /block 7 extrinsic .*mixed channel or step/);
+  }
+});
+
+test("ambiguous or incomplete observations cannot give a path verdict", () => {
+  const open = walletBlock(7, "ChannelOpened", "13", "3", "2");
+  assert.equal(view([open], id, 122n).wallet!.decision, "UNKNOWN");
+  for (const events of [open.events.slice(0, 2), open.events.filter(e => e.pallet !== "System"),
+    [...open.events, open.events[2]!]]) {
+    assert.equal(view([{ ...open, events }], id, 122n).wallet!.steps[0]!.decision, "UNKNOWN");
+  }
+  const close = walletBlock(8, "TimedOutRefunded", "9", "4", "5");
+  assert.equal(view([close], id, 999n).wallet!.decision, "UNKNOWN");
+});
+
+test("force-open expiry charges the reserve once and cannot use its own refund to pay its fee", () => {
+  const ask = walletBlock(7, "ForceOpenRequested", "13", "3", "2");
+  const expire = walletBlock(8, "ForceOpenExpired", "9", "4", "5");
+  assert.equal(view([ask, expire], id, 122n).wallet!.decision, "YES");
+  assert.equal(view([ask, expire], id, 121n).wallet!.decision, "NO");
+});
+
+test("wallet output keeps raw integers and uses only the recorded decimal precision", () => {
+  const start = walletBlock(7, "ChannelOpened", "13", "3", "2");
+  const show = () => renderWallet(id, view([start], id, 999n).wallet!);
+  assert.doesNotMatch(show(), / FLOP/);
+  start.walletTerms.decimals = 3;
+  start.walletTerms.unitSource = "anchor/tape.jsonl seq 0";
+  assert.match(show(), /Fee excluding tip 10 raw \(0\.01 FLOP\)/);
+  assert.match(show(), /FLOP units from anchor\/tape.jsonl seq 0/);
+  start.walletTerms.decimals = 0;
+  assert.match(show(), /Fee excluding tip 10 raw \(10 FLOP\)/);
 });

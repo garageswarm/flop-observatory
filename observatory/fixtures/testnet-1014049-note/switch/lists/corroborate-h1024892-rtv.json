@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "state_getRuntimeVersion",
+      "params": [
+        "0x4a72fd90585dbdc37cf2486e45aba06d2f5bb1b44b4357ba7f23616d2440f584"
+      ],
+      "why": "Corroborate post-state runtimeVersion at switch carrier block 1024892."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

@@ -3,6 +3,7 @@ Aleph: no difference in what the shapes state
 Assets.Account: newly stated in the reviewed shape
 Assets.Asset: newly stated in the reviewed shape
 Assets.Metadata: newly stated in the reviewed shape
+Balances.ExistentialDeposit constant: newly stated in the reviewed shape
 Campaign.Campaign: newly stated in the reviewed shape
 Campaign.ObservedTime: newly stated in the reviewed shape
 ComputeChannel: no difference in what the shapes state
@@ -25,3 +26,4 @@ System.Events value each.event: variant Ledger added at index 152 (_: Event)
 System.Events value each.event: variant RetainedBootstrap added at index 154 (_: Event)
 System.Events value each.event: variant RetainedMint added at index 156 (_: Event)
 Timestamp.Now: newly stated in the reviewed shape
+TransactionPayment.NextFeeMultiplier: newly stated in the reviewed shape

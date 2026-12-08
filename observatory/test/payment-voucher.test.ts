@@ -19,7 +19,7 @@ import {
   checkPaymentVoucher,
   scaleUtf8Bytes,
 } from "../src/payment-voucher.js";
-import { TESTNET_RPC_URL, parseRecordPaymentArgs, runRecordPayment } from "../src/record-payment.js";
+import { defaultPlanner, TESTNET_RPC_URL, parseRecordPaymentArgs, runRecordPayment } from "../src/record-payment.js";
 import { EXIT } from "../src/run-command.js";
 import * as block from "../src/scale/block.js";
 import { storageKeyOf } from "../src/scale/block.js";
@@ -881,6 +881,34 @@ describe("offline single-block voucher checking and recording", () => {
     const checked = checkPayment(recOut, CH456258, "2.975");
     expect(checked.voucher.buyerIssuance.status).toBe("verified");
     expect(checked.voucher.minerIssuance.status).toBe("verified");
+
+    // With no target settlement the recorder can discover instruments across the valid block.
+    const noTarget = await runRecordPayment(factory, {
+      height: 456258, out: join(makeTempDir("obs-rp-no-target-"), "bundle"), channel: null,
+      rpc: TESTNET_RPC_URL, sourceSha: null, voucher: true, clock: CLOCK,
+    });
+    expect(noTarget.code, noTarget.reason).toBe(EXIT.ok);
+    expect(noTarget.summary?.runs).toContain("voucher-instruments");
+
+    const decode = block.decodeBlockEvents;
+    for (const channel of [CH456258, null]) {
+      const spy = vi.spyOn(block, "decodeBlockEvents").mockImplementation(input => {
+        const result = decode(input);
+        if (!result.decoded) return result;
+        return { ...result, events: [...result.events, { ...result.events.at(-1)!, pallet: "Other",
+          event: "Observed", phase: { variant: "ApplyExtrinsic", fields: -1 } }] };
+      });
+      const out = join(makeTempDir("obs-rp-bad-index-"), "bundle");
+      const instruments = vi.fn(defaultPlanner.voucherInstruments!);
+      try {
+        const refused = await runRecordPayment(factory, { height: 456258, out, channel, rpc: TESTNET_RPC_URL,
+          sourceSha: null, voucher: true, clock: CLOCK, planner: { ...defaultPlanner, voucherInstruments: instruments } });
+        expect(refused).toEqual({ code: 1, reason: "block 456258: invalid ApplyExtrinsic index -1", summary: null });
+        expect(instruments).not.toHaveBeenCalled();
+        expect(existsSync(join(out, "runs"))).toBe(false);
+        expect(existsSync(join(out, "lists"))).toBe(false);
+      } finally { spy.mockRestore(); }
+    }
 
     // 2. Default voucher: false keeps exact original 5 stages
     const defaultOut = join(makeTempDir("obs-rp-default-"), "bundle");

@@ -55,6 +55,8 @@ it("records the reviewed switch change to System.Events while keeping candidate.
   expect(metadataIdentityRefusal(row,shape)).toBeNull();
   expect(transitionDifferences(before,before)).toEqual([]);
   expect(transitionDifferences(before,candidate)).toEqual([
+    "TransactionPayment.NextFeeMultiplier newly stated",
+    "Balances.ExistentialDeposit newly stated",
     "Assets.Asset newly stated",
     "Assets.Account newly stated",
     "Assets.Metadata newly stated",
@@ -82,12 +84,35 @@ it("records the 1014042 to 1014047 switch change to System.Events while refusing
   expect(sha(bytes47)).toBe(row47.metadataSha256);
   const shape47=deriveShape(candidate47), text47=shapeText(shape47), digest47=sha(text47);
   expect(text47).toBe(readFileSync(new URL(row47.shapeFile,root),"utf8"));
-  expect(digest47).toBe(row47.shapeSha256);
+  expect(digest47).toBe("893c673d88620dd88637143f088ffdf2c277c8adcf49c6d93fd041ad2c8bfd6a");
+  expect(row47.shapeSha256).toBe("7a42abfc94a6f24a81a58f894d18aac84d982a4f2b122ced9791eb9be4646453");
   expect(metadataIdentityRefusal(row47,shape47)).toBeNull();
   expect(metadataIdentityRefusal({...row,specVersion:row47.specVersion},deriveShape(candidate))).toMatch(/System.Version/);
   expect(transitionDifferences(candidate,candidate47)).toEqual(["System.Events value"]);
-  expect(lineFor(row47.specName,row47.specVersion,row47.genesisHash)).toEqual(row47);
+  expect(lineFor(row47.specName,row47.specVersion,row47.genesisHash)).toEqual({...row47, shapeSha256: digest47});
   for(const unreviewed of [1014043,1014044,1014045,1014046,1014048]){
     expect(lineFor(row47.specName,unreviewed,row47.genesisHash)).toMatch(/is not a reviewed shape/);
+  }
+});
+it("records the 1014047 to 1014049 switch change to System.Events while refusing skipped and successor specs", () => {
+  const folder47="fixtures/testnet-1014047-candidate/";
+  const row47: ReviewedShape=JSON.parse(readFileSync(new URL(folder47+"candidate.json",root),"utf8"));
+  const candidate47=parseMetadata(readFileSync(new URL(folder47+"metadata.scale",root)));
+
+  const folder49="fixtures/testnet-1014049-candidate/";
+  const row49: ReviewedShape=JSON.parse(readFileSync(new URL(folder49+"candidate.json",root),"utf8"));
+  const bytes49=readFileSync(new URL(folder49+"metadata.scale",root));
+  const candidate49=parseMetadata(bytes49);
+  expect(bytes49.length).toBe(row49.metadataBytes);
+  expect(sha(bytes49)).toBe(row49.metadataSha256);
+  const shape49=deriveShape(candidate49), text49=shapeText(shape49), digest49=sha(text49);
+  expect(text49).toBe(readFileSync(new URL(row49.shapeFile,root),"utf8"));
+  expect(digest49).toBe(row49.shapeSha256);
+  expect(metadataIdentityRefusal(row49,shape49)).toBeNull();
+  expect(metadataIdentityRefusal({...row47,specVersion:row49.specVersion},deriveShape(candidate47))).toMatch(/System.Version/);
+  expect(transitionDifferences(candidate47,candidate49)).toEqual(["System.Events value"]);
+  expect(lineFor(row49.specName,row49.specVersion,row49.genesisHash)).toEqual(row49);
+  for(const unreviewed of [1014048,1014050]){
+    expect(lineFor(row49.specName,unreviewed,row49.genesisHash)).toMatch(/is not a reviewed shape/);
   }
 });

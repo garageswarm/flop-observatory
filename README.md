@@ -1,35 +1,42 @@
 # FLOP Observatory
 
-A read only checker for payments on the FLOP test network (its short name is testnet). On FLOP, a buyer pays for compute work through a channel: the buyer's deposit is held in escrow, and the miner's pay and the fees come out of it when the channel is settled. You give this checker the block where your channel was settled and the channel's ID. It reads that block from a node of the test network, saves what it read on your disk, and tells you who paid, what it cost, and what the block cannot prove.
+This tool checks recorded payment evidence on the FLOP test network (testnet). If your inference failed, it can help you read a recorded payment, but it cannot tell you why the inference failed or whether the miner delivered the work.
 
-It is for a buyer or a miner on the FLOP test network who wants to check one payment from the chain's own records. It holds no key, signs nothing and spends nothing.
+A buyer's deposit is held in escrow in a compute channel. The tool reads a settlement block to show who paid, what payment the node reported and which costs can be identified. It holds no key, signs nothing and spends nothing. A missing fact stays UNKNOWN, not zero.
 
-It also holds read only views of saved data from the FLOP development network (its short name is devnet), such as the network's status and its escrow accounts. [observatory/README.md](observatory/README.md) covers those views, which are not about a payment.
+## What you need to check your own payment
 
-## Get it on disk
+Find these two values in your job's settlement record:
 
-You need Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it.
+- The testnet block number where the channel settled (a decimal number).
+- The channel ID (0x followed by 64 lowercase hex digits).
 
-On this repository's page, the Code button shows the address to clone with git, and offers Download ZIP. Use either one to get the repository on disk.
+If your payment tool supplied a `justweight-receipt/1` file, look for `flopSettlement.settledBlock` and `flopSettlement.channelId`. If either is missing or the block is null, ask the service that ran the job for both settlement details. This checker cannot look them up from an inference request ID or wallet address.
 
-Start each quickstart from the repository root; if you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`. After building, run `node dist/cli.js --help` from `observatory/` to list commands, or `node dist/cli.js check-payment --help` for a command's options; the build does not put `flop-observatory` on your PATH.
+If you have no settlement record, try the saved examples below instead; do not substitute their identifiers for your own.
 
-From the root of a fresh clone, run `cd observatory && npm ci && npm run build && node dist/cli.js self-check` to check your setup. The self-check runs offline and prints `PASS` when both saved payment receipts match.
+## Try the saved examples offline
 
-## Try it on a saved example
+You need Node.js 22.18 or later and npm. Get the repository using its Code button (clone or Download ZIP). Open a terminal in the repository's `observatory` folder.
 
-If you have no job of your own, do not invent a height or a channel. Run this saved example as written. It checks the recording of one real job on the test network, block 456258, which ships in this repository, and the answer names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache.
+Run these three commands:
 
 ```sh
-cd observatory
 npm ci
 npm run build
-node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
+node dist/cli.js self-check
 ```
 
-Use `--format human` instead of `--format text` to show native FLOP amounts as decimals beside their exact raw integers.
+Installation needs the npm registry or a filled npm cache; the self-check itself is offline. It prints PASS when both shipped payment examples match, not when a live inference service is working.
 
-A second saved example is block 318078: `node dist/cli.js check-payment --recording fixtures/payment-318078 --channel 0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179 --amount 0.085 --format text`. Block 318078 prints the buyer, the miner, and the match as `UNKNOWN`, each with a reason. It still prints the reported miner amount and the fees. That is what an unknown looks like.
+To see the answer for one saved example, run `node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format human`. Native FLOP amounts appear beside their exact raw integers.
+
+For options, run `node dist/cli.js check-payment --help` from the same folder. Flags take a space before their value, not an equals sign. The build does not put a command on your PATH.
+
+## Testnet and devnet
+
+Testnet is the network used by the payment checker. Devnet is a separate development network; saved devnet status and escrow views are not checks of your testnet payment. The separate live reader (live-bin.js) defaults to devnet but accepts testnet; the static page builder (live-page-bin.js) defaults to testnet. The generic recorder (record-bin.js) still defaults to devnet, unlike record-payment, which reads testnet. See [observatory/README.md](observatory/README.md) for those separate commands.
+When starting the next quickstart from the repository root, use its `cd observatory` line; skip it if you are already there.
 
 ## Check your own job
 

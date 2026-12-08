@@ -1,0 +1,77 @@
+{
+  "calls": [
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x0e135795c9da461eb0a20bd9d52839000e135795c9da461eb0a20bd9d5283900",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Campaign.Campaign at block hash for single-block voucher state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x0e135795c9da461eb0a20bd9d5283900b41b3550ff4a530c561d166b2f0202d1",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Campaign.ObservedTime at block hash for single-block voucher state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xf0c365c3cf59d671eb72da0e7a4113c49f1f0515f462cdcf84e0f1d6045dfcbb",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Timestamp.Now at block hash for single-block voucher state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x4be156727aed98a57fd6626a3e418260cb08be6e8c4af4b36d0b218bfec450c0",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read RetainedMint.Cutoff at block hash for single-block voucher state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x7f0bd1f873927216105463642888e2af06de3d8a54d27e44a9d5ce189618f22d",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read RetainedBootstrap.Configuration at block hash for single-block voucher state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x7f0bd1f873927216105463642888e2af4313f24f5786fb5e56e7ad2ce3808538",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read RetainedBootstrap.BootstrappedAt at block hash for single-block voucher state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xd59e920472e662e0970602a893d489c0b85315461fe80879b1cb3cf51c729728",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read EmergencyPause.GlobalPause at block hash for single-block voucher state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xd59e920472e662e0970602a893d489c09ed2e3bdb0c31197d4a2853dea92dc1e4c355669e11c06ba0575ae0aebcc6bf13052657461696e65644d696e74",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read EmergencyPause.PausedPallets at block hash for single-block voucher state."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xd59e920472e662e0970602a893d489c09ed2e3bdb0c31197d4a2853dea92dc1e8f13e019c72833de05b1e2f43cac0366184c6564676572",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read EmergencyPause.PausedPallets at block hash for single-block voucher state."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

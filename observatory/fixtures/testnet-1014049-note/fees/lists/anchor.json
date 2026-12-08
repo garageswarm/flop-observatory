@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        0
+      ],
+      "why": "Read genesis block hash to verify testnet identity."
+    },
+    {
+      "method": "chain_getFinalizedHead",
+      "params": [],
+      "why": "Read finalized head hash to anchor backwards scan."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

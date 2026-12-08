@@ -1,0 +1,221 @@
+{
+  "calls": [
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x422adb579f1dbf4f3886c5cfa3bb8cc4d068c0a1c60541255db53c2f2b0462a08e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Ledger.Instruments (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2d34371a193a751eea5883e9553457b2e8e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Asset (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b5f3822e35ca2f31ce3526eab1363fd28e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Metadata (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da98e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076eeb64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0x515df9510db3a2e22083c6b8be530ca12cee49d67ee6096805339f8f6fd00eb2"
+      ],
+      "why": "Read Assets.Account (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee:before) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da98e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076eeb64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Account (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee:after) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xc8eb592ac2d4d1733f5d34e439b13e4cea054aacc32ece6e888367287e12de1e8e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076eeb64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Holder.BalancesOnHold (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee:hold) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da98e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076eec9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0x515df9510db3a2e22083c6b8be530ca12cee49d67ee6096805339f8f6fd00eb2"
+      ],
+      "why": "Read Assets.Account (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee:before) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da98e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076eec9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Account (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee:after) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xc8eb592ac2d4d1733f5d34e439b13e4cea054aacc32ece6e888367287e12de1e8e66bd7769d86ee0f4a81afe3126cafd9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076eec9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Holder.BalancesOnHold (0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee:hold) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x422adb579f1dbf4f3886c5cfa3bb8cc4d068c0a1c60541255db53c2f2b0462a00d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Ledger.Instruments (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2d34371a193a751eea5883e9553457b2e0d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Asset (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b5f3822e35ca2f31ce3526eab1363fd20d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Metadata (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da90d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86eb64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0x515df9510db3a2e22083c6b8be530ca12cee49d67ee6096805339f8f6fd00eb2"
+      ],
+      "why": "Read Assets.Account (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e:before) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da90d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86eb64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Account (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e:after) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xc8eb592ac2d4d1733f5d34e439b13e4cea054aacc32ece6e888367287e12de1e0d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86eb64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Holder.BalancesOnHold (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e:hold) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da90d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86ec9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0x515df9510db3a2e22083c6b8be530ca12cee49d67ee6096805339f8f6fd00eb2"
+      ],
+      "why": "Read Assets.Account (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e:before) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da90d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86ec9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Account (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e:after) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xc8eb592ac2d4d1733f5d34e439b13e4cea054aacc32ece6e888367287e12de1e0d29212513f9238120e2e9bb72a8629e78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86ec9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Holder.BalancesOnHold (0x78e5757334229e6422f53c9ee8117f2dab4b7f6dd08827d20d35df8fe5cce86e:hold) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x422adb579f1dbf4f3886c5cfa3bb8cc4d068c0a1c60541255db53c2f2b0462a0dea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Ledger.Instruments (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2d34371a193a751eea5883e9553457b2edea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Asset (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b5f3822e35ca2f31ce3526eab1363fd2dea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Metadata (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da9dea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14b64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0x515df9510db3a2e22083c6b8be530ca12cee49d67ee6096805339f8f6fd00eb2"
+      ],
+      "why": "Read Assets.Account (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14:before) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da9dea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14b64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Account (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14:after) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xc8eb592ac2d4d1733f5d34e439b13e4cea054aacc32ece6e888367287e12de1edea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14b64cecfdadc6d496871e12efa052e90f38f2e505c4b740458320372bb59d04d54396768af024488b27c56806e68fda3b",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Holder.BalancesOnHold (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14:hold) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da9dea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14c9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0x515df9510db3a2e22083c6b8be530ca12cee49d67ee6096805339f8f6fd00eb2"
+      ],
+      "why": "Read Assets.Account (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14:before) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0x682a59d51ab9e48a8c8cc418ff9708d2b99d880ec681799c0cf30e8886371da9dea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14c9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Assets.Account (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14:after) for single-block voucher instrument verification."
+    },
+    {
+      "method": "state_getStorage",
+      "params": [
+        "0xc8eb592ac2d4d1733f5d34e439b13e4cea054aacc32ece6e888367287e12de1edea8e925064bceb53b51f43d3233c5fcc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14c9033a5bf29290fa465a067f42b37f48703058a57b230b0e8f74e6413356443d940cdad2df4a7780615c54259b654159",
+        "0xf1b03329e4601703f2389e856f5be0671588df8de0d463244f7d024f98899964"
+      ],
+      "why": "Read Holder.BalancesOnHold (0xc0c7530b3840cb2e29ac8714fda06d6c1f353bcc20e2dbb156693c772bb4ad14:hold) for single-block voucher instrument verification."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

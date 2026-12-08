@@ -1,0 +1,117 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044269
+      ],
+      "why": "Resolve block hash for height 1044269 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044268
+      ],
+      "why": "Resolve block hash for height 1044268 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044267
+      ],
+      "why": "Resolve block hash for height 1044267 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044266
+      ],
+      "why": "Resolve block hash for height 1044266 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044265
+      ],
+      "why": "Resolve block hash for height 1044265 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044264
+      ],
+      "why": "Resolve block hash for height 1044264 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044263
+      ],
+      "why": "Resolve block hash for height 1044263 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044262
+      ],
+      "why": "Resolve block hash for height 1044262 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044261
+      ],
+      "why": "Resolve block hash for height 1044261 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044260
+      ],
+      "why": "Resolve block hash for height 1044260 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044259
+      ],
+      "why": "Resolve block hash for height 1044259 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044258
+      ],
+      "why": "Resolve block hash for height 1044258 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044257
+      ],
+      "why": "Resolve block hash for height 1044257 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044256
+      ],
+      "why": "Resolve block hash for height 1044256 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044255
+      ],
+      "why": "Resolve block hash for height 1044255 during ComputeChannel scan."
+    },
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1044254
+      ],
+      "why": "Resolve block hash for height 1044254 during ComputeChannel scan."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

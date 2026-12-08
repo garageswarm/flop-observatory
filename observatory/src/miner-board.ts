@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { type CostBlock, type CostEvent, readBlocks } from "./channel-cost/recordings.js";
+import { eventsInBlock } from "./extrinsic-events.js";
 import { own } from "./own.js";
 import { accountKey, identity, SS58_SHAPE } from "./account-key.js";
 
@@ -52,7 +53,11 @@ export function boardOf(blocks: CostBlock[], recording: string, ours: ReadonlySe
   });
   const first = blocks[0]!.height, last = blocks.at(-1)!.height;
   const events: At[] = [];
-  for (const b of blocks) for (const e of b.events) if (e.pallet === "ComputeChannel") events.push({ b, e });
+  for (const b of blocks) {
+    for (const { event } of eventsInBlock(b.events, b.height)) {
+      if (event.pallet === "ComputeChannel") events.push({ b, e: event });
+    }
+  }
   const byChannel = (name: string) => new Map(events.filter(({ e }) => e.event === name).map((x) => [text(x.e, "channel_id"), x]));
   const asks = byChannel("ForceOpenRequested"), opens = byChannel("ChannelOpened"), expiries = byChannel("ForceOpenExpired");
   const buyers = new Set<string>(), rows = new Map<string, Row>(), payers = new Map<string, Set<string>>(), selfPaid = new Map<string, Set<string>>(), escrows = new Map<string, bigint[]>();

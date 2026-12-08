@@ -70,9 +70,66 @@ it("keeps switch carrier 745004 in executing runtime 1014042 while decoding post
   const blk83=readFileSync(new URL("../fixtures/payment-755683-with-channel/runs/block/tape.jsonl",import.meta.url),"utf8").trim().split("\n");
   const events83=bytes(JSON.parse(blk83[3]!).answer.result);
   const upgrade83=bytes(JSON.parse(blk83[4]!).answer.result);
-  expect(runtimeOfBlock(upgrade83,pins47.genesisHash)).toMatchObject({found:true,reviewed:pins47});
+  const shapeSha256=createHash("sha256").update(shape47).digest("hex");
+  expect(runtimeOfBlock(upgrade83,pins47.genesisHash)).toMatchObject({found:true,reviewed:{...pins47,shapeSha256}});
   expect(decodeBlockEvents({specName:"flop-testnet",specVersion:1014047,genesisHash:pins47.genesisHash,
     metadata:meta47,shapeText:shape47,lastRuntimeUpgrade:upgrade83,events:events83})).toMatchObject({decoded:true});
   expect(decodeBlockEvents({...input,lastRuntimeUpgrade:upgrade83,events:events83})).toMatchObject({
+    decoded:false,refused:expect.stringContaining("LastRuntimeUpgrade")});
+});
+it("keeps switch carrier 1024892 in executing runtime 1014047 while decoding post-switch 1014049 blocks under 1014049",()=>{
+  const dir47=new URL("../fixtures/testnet-1014047-candidate/",import.meta.url);
+  const meta47=readFileSync(new URL("metadata.scale",dir47));
+  const shape47=readFileSync(new URL("../shapes/flop-testnet-1014047.json",import.meta.url),"utf8");
+
+  const dir49=new URL("../fixtures/testnet-1014049-candidate/",import.meta.url);
+  const rows49=JSON.parse(readFileSync(new URL("switch.json",dir49),"utf8"));
+  const pins49=JSON.parse(readFileSync(new URL("candidate.json",dir49),"utf8"));
+  const genesis49=JSON.parse(readFileSync(new URL("genesis.json",dir49),"utf8"));
+  const meta49=readFileSync(new URL("metadata.scale",dir49));
+  const shape49=readFileSync(new URL("../shapes/flop-testnet-1014049.json",import.meta.url),"utf8");
+
+  expect(rows49.map((r:{seq:number})=>r.seq)).toEqual([0,1,2,3,4,5,6,7,8,9,10]);
+  expect(genesis49.answer.result).toBe(pins49.genesisHash);
+
+  // Carrier 1024892: post-state runtimeVersion is already 1014049, while LastRuntimeUpgrade is still 1014047.
+  const carrierHash=rows49[0].answer.result;
+  expect(rows49[0].request).toEqual({kind:"rpc",method:"chain_getBlockHash",params:[1024892]});
+  expect(Number(rows49[1].answer.result.number)).toBe(1024892);
+  for(const row of rows49.slice(1,5)) expect(row.request.params.at(-1)).toBe(carrierHash);
+  expect(rows49[2].answer.result).toMatchObject({specName:"flop-testnet",specVersion:1014049,transactionVersion:2});
+  const carrierUpgrade=bytes(rows49[3].answer.result);
+  const carrierEvents=bytes(rows49[4].answer.result);
+  expect(runtimeOfBlock(carrierUpgrade,pins49.genesisHash)).toMatchObject({found:true,reviewed:{specName:"flop-testnet",specVersion:1014047}});
+  expect(decodeBlockEvents({specName:"flop-testnet",specVersion:1014049,genesisHash:pins49.genesisHash,
+    metadata:meta49,shapeText:shape49,lastRuntimeUpgrade:carrierUpgrade,events:carrierEvents})).toMatchObject({
+    decoded:false,refused:expect.stringContaining("LastRuntimeUpgrade")});
+  const carrierDecoded=decodeBlockEvents({specName:"flop-testnet",specVersion:1014047,genesisHash:pins49.genesisHash,
+    metadata:meta47,shapeText:shape47,lastRuntimeUpgrade:carrierUpgrade,events:carrierEvents});
+  if(!carrierDecoded.decoded)throw Error(carrierDecoded.refused);
+  expect(carrierDecoded.events.map(e=>e.pallet+"."+e.event)).toEqual([
+    "Balances.Minted","Balances.Minted","FlopSubsidy.SubsidyPaid","System.ExtrinsicSuccess",
+    "Aleph.FinalizedReported","System.ExtrinsicSuccess","System.CodeUpdated","System.ExtrinsicSuccess",
+    "Balances.Withdraw","Balances.Transfer","Balances.Deposit","TransactionPayment.TransactionFeePaid","System.ExtrinsicSuccess",
+    "Balances.Withdraw","DaRegistry.BlobRegistered","ComputeChannel.SessionEvidenceRegistered",
+    "Balances.Deposit","Balances.Deposit","TransactionPayment.TransactionFeePaid","System.ExtrinsicSuccess"]);
+
+  // First 1014049 block 1024893 names 1014049 in LastRuntimeUpgrade.
+  const firstNewHash=rows49[5].answer.result;
+  expect(rows49[5].request).toEqual({kind:"rpc",method:"chain_getBlockHash",params:[1024893]});
+  expect(rows49[6].request.params[1]).toBe(firstNewHash);
+  expect(runtimeOfBlock(bytes(rows49[6].answer.result),pins49.genesisHash)).toMatchObject({found:true,reviewed:pins49});
+
+  // Post-switch head block 1044269 decodes under 1014049 and refuses under 1014047.
+  const headHash=rows49[7].request.params[0];
+  expect(Number(rows49[7].answer.result.number)).toBe(1044269);
+  for(const row of rows49.slice(7)) expect(row.request.params.at(-1)).toBe(headHash);
+  const headUpgrade=bytes(rows49[8].answer.result);
+  const headEvents=bytes(rows49[10].answer.result);
+  expect(runtimeOfBlock(headUpgrade,pins49.genesisHash)).toMatchObject({found:true,reviewed:pins49});
+  expect(decodeBlockEvents({specName:"flop-testnet",specVersion:1014049,genesisHash:pins49.genesisHash,
+    metadata:meta49,shapeText:shape49,lastRuntimeUpgrade:headUpgrade,events:headEvents})).toMatchObject({decoded:true});
+  expect(decodeBlockEvents({specName:"flop-testnet",specVersion:1014047,genesisHash:pins49.genesisHash,
+    metadata:meta47,shapeText:shape47,lastRuntimeUpgrade:headUpgrade,events:headEvents})).toMatchObject({
     decoded:false,refused:expect.stringContaining("LastRuntimeUpgrade")});
 });

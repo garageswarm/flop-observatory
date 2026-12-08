@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "method": "chain_getBlockHash",
+      "params": [
+        1024332
+      ],
+      "why": "Resolve block hash at height 1024332 for LastRuntimeUpgrade bisect (bisect)."
+    }
+  ],
+  "schema": "flop-observatory/requests@0"
+}

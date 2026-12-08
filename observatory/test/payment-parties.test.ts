@@ -1148,3 +1148,15 @@ describe("payment-check parties of a real job", () => {
     }
   });
 });
+
+it("the direct issuance reader validates trailing events and pairs only matching non-null indices", () => {
+  const asset = { index: 3, pallet: "Assets", event: "Issued", fields: { asset_id: CH456258, owner: CH396572, amount: "2" } };
+  const ledger = { index: 4, pallet: "Ledger", event: "Issued", fields: { instrument: CH456258, beneficiary: CH396572, units: "2" } };
+  const issued = (phase: unknown) => [{ ...asset, phase }, { ...ledger, phase }];
+  expect(pairIssuances(issued({ variant: "ApplyExtrinsic", fields: 0 }), 2, null).map(r => r.paired)).toEqual([true]);
+  for (const phase of ["Finalization", null, []])
+    expect(pairIssuances(issued(phase), 2, null).map(r => r.paired)).toEqual([false, false]);
+  expect(() => pairIssuances([...issued({ variant: "ApplyExtrinsic", fields: 0 }),
+    { ...ledger, event: "Other", phase: { variant: "ApplyExtrinsic", fields: -1 } }], 2, null))
+    .toThrowError(new Error("block unknown: invalid ApplyExtrinsic index -1"));
+});

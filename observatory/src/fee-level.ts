@@ -1,4 +1,5 @@
 // Offline evidence from one payment bundle. Monetary quantities stay in integer base units.
+import { groupEventsByExtrinsic } from "./extrinsic-events.js";
 import { units } from "./units.js";
 export { units } from "./units.js";
 import { feedText } from "./feed.js";
@@ -74,18 +75,10 @@ function multiplierText(call: AnsweredCall | undefined, pin: PinInput | undefine
 
 // A future admitted body reader supplies one outer call per extrinsic in body order.
 // Without it, fee events remain observations at their own indices and make no claim about the call.
-export function feeRows(events: readonly Event[], calls: readonly OuterCall[] | null) {
-  const groups = new Map<number, Event[]>();
-  for (const e of events) {
-    if (e.pallet !== "System" && e.pallet !== "TransactionPayment") continue;
-    if (e.event !== "TransactionFeePaid" && e.event !== "ExtrinsicSuccess" && e.event !== "ExtrinsicFailed") continue;
-    if (!e.phase || typeof e.phase !== "object" || Array.isArray(e.phase) || e.phase.variant !== "ApplyExtrinsic") continue;
-    const index = e.phase.fields;
-    if (typeof index !== "number" || !Number.isSafeInteger(index) || index < 0 || (calls && index >= calls.length)) throw Error("invalid fee phase index");
-    const group = groups.get(index) ?? [];
-    group.push(e);
-    groups.set(index, group);
-  }
+export function feeRows(events: readonly Event[], calls: readonly OuterCall[] | null, block: number | string = "unknown") {
+  const groups = groupEventsByExtrinsic(events, block, e =>
+    (e.pallet === "System" || e.pallet === "TransactionPayment") &&
+    (e.event === "TransactionFeePaid" || e.event === "ExtrinsicSuccess" || e.event === "ExtrinsicFailed"), calls?.length);
   const rows: { index: number; name: FeeCall | null; outcome: string; total: bigint; tip: bigint; feeEvent: number; outcomeEvent: number }[] = [];
   const issues: string[] = [];
   for (const [index, call] of calls?.entries() ?? []) {
@@ -161,7 +154,7 @@ export function feeLevel(dir: string) {
   return { height, block, parent, spec: spec.specVersion, multiplier: multiplierText(read, pin), source: ref(vector),
     body: body && body.result !== null ? ref(body) : null, metadata: ref(metadata),
     reason: runtime.found ? "signed outer-call reader pending review" : runtime.refused,
-    ...feeRows(decoded?.decoded ? decoded.events : [], null) };
+    ...feeRows(decoded?.decoded ? decoded.events : [], null, height) };
 }
 export function renderFeeLevel(report: ReturnType<typeof feeLevel>) {
   const lines = ["Testnet block " + report.height + " " + report.block, "Parent " + report.parent + " (" + report.metadata + ")",

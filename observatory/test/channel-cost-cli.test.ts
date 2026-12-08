@@ -307,3 +307,72 @@ test('payment help identifies the two locators and where a buyer gets missing va
     }
   }
 });
+
+test("the wallet CLI reports observed upper bounds and leaves unrecorded levels unknown", async () => {
+  const args = ["channel-cost", "--recordings", root, "--channel", channel, "--wallet", "1000"];
+  const text = await cli(...args);
+  assert.deepEqual(text.exits, [], text.err);
+  assert.match(text.out, /the extrinsic that emitted Settled \(upper bound\)/);
+  assert.match(text.out, /multiplier raw UNKNOWN/);
+  assert.match(text.out, /Recorded path: UNKNOWN/);
+  const json = await cli(...args, "--format", "json");
+  assert.deepEqual(json.exits, [], json.err);
+  const result = JSON.parse(json.out);
+  assert.equal(result.wallet.walletRaw, "1000");
+  assert.equal(result.wallet.decision, "UNKNOWN");
+  assert.ok(result.wallet.steps.some((s: { weight: unknown }) => s.weight !== null));
+  const plain = await cli(...args.slice(0, -2), "--format", "json");
+  assert.equal(Object.hasOwn(JSON.parse(plain.out), "wallet"), false);
+});
+
+test("wallet input is canonical unsigned raw units", async () => {
+  for (const bad of ["-1", "1.5", "01", String(1n << 128n)]) {
+    const r = await cli("channel-cost", "--recordings", root, "--channel", channel, "--wallet", bad);
+    assert.deepEqual(r.exits, [2]);
+    assert.equal(r.out, "");
+    assert.match(r.err, /canonical unsigned u128/);
+  }
+});
+
+test("wallet terms join a multiplier by exact parent and take decimals only from the recorded properties", () => {
+  const copy = mkdtempSync(join(tmpdir(), "wallet-terms-"));
+  onTestFinished(() => rmSync(copy, { recursive: true, force: true }));
+  cpSync(root, copy, { recursive: true });
+  const dir = join(copy, "runs", "wallet-terms");
+  mkdirSync(dir);
+  const parent = JSON.parse(readFileSync(join(root, "lists", "parent-metadata-317951.json"), "utf8")).calls[0].params[0];
+  const key = "0x3f1467a096bcd71a5b6a0c8155e208103f2edf3bdf381debe331ab7446addfdc";
+  const calls = [{ method: "system_properties", params: [], why: "Read recorded token units." },
+    { method: "state_getStorage", params: [key, parent], why: "Read the exact parent multiplier." }];
+  const listText = JSON.stringify({ calls, schema: "flop-observatory/requests@0" }, null, 2) + "\n";
+  const sum = (data: string) => createHash("sha256").update(data).digest("hex");
+  writeFileSync(join(copy, "lists", "wallet-terms.json"), listText);
+  const header = JSON.parse(readFileSync(join(root, "runs", "anchor", "run.json"), "utf8"));
+  const runText = JSON.stringify({ ...header, request_list_sha256: sum(listText) }, null, 2) + "\n";
+  writeFileSync(join(dir, "run.json"), runText);
+  const results = [{ tokenDecimals: 3, tokenSymbol: "FLOP" }, "0x" + "01".repeat(16)];
+  const tape = [{ schema: "flop-observatory/tape@0" }, ...calls.map((c, seq) => ({
+    answer: { result: results[seq] }, request: { kind: "rpc", method: c.method, params: c.params }, seq,
+  }))].map(x => JSON.stringify(x)).join("\n") + "\n";
+  writeFileSync(join(dir, "tape.jsonl"), tape);
+  writeFileSync(join(dir, "SHA256SUMS"), sum(runText) + "  run.json\n" + sum(tape) + "  tape.jsonl\n");
+  const blocks = readBlocks(copy, true);
+  const matched = blocks.find(b => b.height === 317951)!.walletTerms!;
+  assert.deepEqual([matched.decimals, matched.unitSource, matched.parent], [3, "wallet-terms/tape.jsonl seq 0", parent]);
+  assert.equal(matched.multiplier.source, "wallet-terms/tape.jsonl seq 1");
+  assert.equal(matched.multiplier.raw, null);
+  assert.match(matched.multiplier.reason!, /not a storage entry/);
+  assert.equal(matched.deposit.raw, null);
+  assert.match(matched.deposit.reason!, /not a constant|outside this runtime/);
+  for (const b of blocks.filter(b => b.height !== 317951)) {
+    assert.equal(b.walletTerms!.multiplier.source, null);
+    assert.equal(b.walletTerms!.multiplier.raw, null);
+  }
+});
+
+
+test("fee-level help keeps capped and refunded fee estimates unknown", async () => {
+  const result = await cli("fee-level", "--help");
+  assert.deepEqual(result.exits, []);
+  assert.match(result.out, /recorded multiplier only; fee estimates for capped or refunded calls are UNKNOWN/);
+});

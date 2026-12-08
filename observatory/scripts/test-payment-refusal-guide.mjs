@@ -66,7 +66,7 @@ function evalEstree(node, consts) {
 
 function collectEstreeThrows(relPath, extraConsts) {
   const src = readFileSync(join(obsRoot, relPath), "utf8");
-  const ast = parseAst(relPath, src);
+  const ast = parseAst(src, { lang: "ts" }, relPath);
   const found = [];
   const walk = (n) => {
     if (!n || typeof n !== "object") return;
@@ -94,7 +94,10 @@ test("rolldown ESTree AST cross-check finds every Error throw on check-payment a
   const checkRows = tableTemplates("check-payment refusals");
   const recordRows = tableTemplates("record-payment refusals");
 
+  const indexThrows = collectEstreeThrows("src/extrinsic-events.ts", new Map());
+  assert.ok(indexThrows.length > 0, "expected an Error throw in src/extrinsic-events.ts");
   const checkThrows = [
+    ...indexThrows,
     ...collectEstreeThrows("src/payment-check.ts", new Map()),
     ...collectEstreeThrows("src/payment-receipt.ts", new Map([["RECEIPT_SCHEMA", "justweight-receipt/1"]])),
   ];
@@ -110,7 +113,7 @@ test("rolldown ESTree AST cross-check finds every Error throw on check-payment a
     );
   }
 
-  for (const tpl of collectEstreeThrows("src/record-payment.ts", new Map())) {
+  for (const tpl of [...indexThrows, ...collectEstreeThrows("src/record-payment.ts", new Map())]) {
     assert.ok(
       recordRows.some((r) => {
         const pageTpl = r[0].replace(/^`|`$/g, "");
