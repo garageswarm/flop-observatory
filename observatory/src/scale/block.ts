@@ -33,6 +33,13 @@ import { storageKey } from "./storage-key.js";
 
 export { isStatedConstantFor, isStatedEntryFor, statesTestnetVoucher };
 
+/** Check that a recorded extrinsic's compact prefix accounts for its entire nonempty body. */
+export function hasExactExtrinsicLength(encoded: Uint8Array): boolean {
+  const reader = new Reader(encoded);
+  const length = reader.compact("extrinsic length");
+  return length === BigInt(reader.left) && reader.left > 0;
+}
+
 /**
  * The spec a whole LastRuntimeUpgrade record names. A refusal carries it when the bytes are a whole
  * record that no reviewed line names, and null when they are no record, so a caller can say which

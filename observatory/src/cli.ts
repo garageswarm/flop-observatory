@@ -15,7 +15,9 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CensusRefused, census, checkRequest } from "./census.js";
 import { renderWallet, walletAmount } from "./channel-cost/wallet.js";
-import { readBlocks, render, view } from "./channel-cost/index.js";
+import { readFeeTarget } from "./channel-cost/recordings.js";
+import { feeInventory, projectWallet, renderProjection } from "./channel-cost/fee-projection.js";
+import { readBlocks, readJoinedWalletBlocks, render, view } from "./channel-cost/index.js";
 import { DriftSpecError, drift } from "./drift.js";
 import { escrowStates, isHash32 } from "./escrow.js";
 import { feedText, writeFeeds } from "./feed.js";
@@ -47,7 +49,7 @@ const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI_INVOCATION = "node dist/cli.js";
 const HELP_GROUPS = ["Testnet", "Devnet"] as const;
 
-type Description = { group: typeof HELP_GROUPS[number]; summary: string };
+type Description = { group: typeof HELP_GROUPS[number]; summary: string; helpText: string };
 type FlagLists<F extends string> = { one: readonly F[]; many: readonly F[] };
 type OptionDetail = { choices?: readonly string[]; note?: string };
 type Command = Description & FlagLists<string> & { required: readonly string[]; details: ReadonlyMap<string, OptionDetail> };
@@ -75,62 +77,81 @@ function isFormat<F extends string>(value: string, formats: readonly F[]): value
 const COMMANDS = new Map<string, Command>([
   command(["self-check", { one: [], many: [] }], {
     group: "Testnet", summary: "Check the two shipped payment receipts offline.",
+    helpText: "Check the two shipped payment receipts offline. PASS means both saved examples matched; it does not check a live service or your own payment.",
     required: [],
   }),
-  command(["channel-cost", { one: ["--recordings", "--channel", "--format", "--network", "--wallet"], many: [] }], {
+  command(["channel-cost", { one: ["--recordings", "--channel", "--format", "--network", "--wallet", "--join-recordings", "--fee-at"], many: [] }], {
     group: "Testnet", summary: "Show what one compute channel cost from saved recordings.",
+    helpText: "Show costs from saved channel evidence, not a current fee quote or proof of delivery.",
     required: ["--recordings", "--channel"],
-    details: [["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION, ["--wallet", { note: "starting balance in raw units at recorded levels" }]],
+    details: [PAYMENT_CHANNEL_OPTION, ["--recordings", { note: "local recorded block window folder containing lists and runs" }],
+      ["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION, ["--wallet", { note: "starting balance in raw units at recorded levels" }],
+      ["--join-recordings", { note: "second original recording directory for --wallet" }],
+      ["--fee-at", { note: "target recording for --wallet; capped or refunded fees and unreviewed fee rules give UNKNOWN" }]],
   }),
   command(["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }], {
     group: "Testnet", summary: "Check a channel payment against a saved block.",
+    helpText: "Read one saved payment block. Missing evidence can give UNKNOWN, with a reason. See PAYMENT-REFUSALS.md and PAYMENT-JSON.md in observatory for refusal reasons and answer fields.",
     required: ["--recording", "--channel"],
     details: [PAYMENT_CHANNEL_OPTION,
       ["--recording", { note: "local folder created by record-payment --out for this job" }],
-      ["--receipt", { note: "compare receipt claims with the recorded block. This does not look up a height or channel ID" }],
+      ["--amount", { note: "expected miner payout in exact decimal FLOP, not gross cost or fees. Omit to skip the amount comparison." }],
+      ["--receipt", { note: "local justweight-receipt/1 file; compare receipt claims with the recorded block. This does not look up a height or channel ID" }],
       ["--format", { choices: PAYMENT_FORMATS, note: "default: json" }], NETWORK_OPTION,
-      ["--fee-split", { choices: [FEE_BASELINE] }]],
+      ["--fee-split", { choices: [FEE_BASELINE], note: "compare the recorded distribution with the historical 85% miner, 14% validator, 1% audit and 0% burn split; transaction fee separate" }]],
   }),
   command(["fee-level", { one: ["--recording"], many: [] }], {
     group: "Testnet", summary: "Show observed fees and the recorded fee multiplier when available.",
+    helpText: "Show recorded transaction fees and the fee multiplier at the block's parent when available. Missing multiplier evidence is UNKNOWN. This is not a quote for a new job.",
     required: ["--recording"],
-    details: [["--recording", { note: "recorded multiplier only; fee estimates for capped or refunded calls are UNKNOWN" }]],
+    details: [["--recording", { note: "local saved payment bundle folder; recorded multiplier only; fee estimates for capped or refunded calls are UNKNOWN" }]],
   }),
   command(["record-payment", { one: ["--height", "--out", "--channel", "--rpc", "--source-sha", "--voucher"], many: [] }], {
     group: "Testnet", summary: "Read a testnet node and save one block's payment evidence.",
+    helpText: "Save payment evidence from a public testnet node to disk. No wallet or signing is needed; this does not make a payment.",
     required: ["--height", "--out"],
-    details: [PAYMENT_CHANNEL_OPTION,
+    details: [["--channel", { note: "Job's channel ID: 0x plus 64 lowercase hex digits. In justweight-receipt/1, use flopSettlement.channelId. If missing, ask the service that ran the job. Required for the later check-payment command." }], ["--out", { note: "new local recording folder; use a new folder when retrying" }], ["--source-sha", { note: "source revision label recorded as provenance" }],
       ["--height", { note: "Decimal testnet settlement block number. In justweight-receipt/1, use flopSettlement.settledBlock. If null or missing, ask the service that ran the job." }],
-      ["--voucher", { choices: VOUCHER_CHOICES, note: "default: no" }], ["--rpc", { choices: [TESTNET_RPC_URL] }]],
+      ["--voucher", { choices: VOUCHER_CHOICES, note: "default: no, yes requests voucher evidence on supported runtimes; it does not claim rewards" }], ["--rpc", { choices: [TESTNET_RPC_URL], note: "default: wss://testnet.flop.network" }]],
   }),
   command(["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network"], many: [] }], {
     group: "Testnet", summary: "Summarize miner activity across a recorded block window.",
+    helpText: "Summarize recorded miner activity, not live miner availability or a recommendation.",
     required: ["--recordings", "--ours"],
-    details: [["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION,
-      ["--sources", { note: "miner account; give --sources or --fact-sources, not both" }],
-      ["--fact-sources", { choices: FACTS }]],
+    details: [["--recordings", { note: "saved block window folder containing lists and runs" }], ["--ours", { note: "local text file of public miner accounts, one per line; no keys or wallet credentials" }],
+      ["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION,
+      ["--sources", { note: "show recorded source references for a miner account; give --sources or --fact-sources, not both" }],
+      ["--fact-sources", { choices: FACTS, note: "show recorded source references for the selected fact; give --sources or --fact-sources, not both" }]],
   }),
   command(["status", { one: ["--fixtures", "--now"], many: [] }], {
     group: "Devnet", summary: "Show network health from saved readings.",
+    helpText: "Read saved network status, not current live health.",
     required: ["--fixtures"],
+    details: [["--fixtures", { note: "saved network-status fixture folder" }], ["--now", { note: "ISO 8601 time with a zone; defaults to meta.json now" }]],
   }),
   command(["escrow", { one: ["--fixtures", "--now"], many: ["--id"] }], {
     group: "Devnet", summary: "Reconstruct escrow states from recorded finalized events.",
+    helpText: "Reconstruct escrow states from the events present in saved readings.",
     required: ["--fixtures"],
-    details: [["--id", { note: "defaults to the fixture's escrow IDs" }]],
+    details: [["--fixtures", { note: "saved escrow-event fixture folder" }], ["--now", { note: "ISO 8601 time with a zone; defaults to meta.json now" }], ["--id", { note: "escrow identifier, not a testnet payment channel ID; defaults to the fixture's escrow IDs in meta.json" }]],
   }),
   command(["census", { one: ["--fixtures", "--genesis", "--from", "--to", "--now"], many: [] }], {
     group: "Devnet", summary: "Count escrow and channel events over a saved block range.",
+    helpText: "Count events in a saved block range, not a live scan.",
     required: ["--fixtures"],
-    details: [["--from", { note: "defaults to the fixture's range" }], ["--to", { note: "defaults to the fixture's range" }]],
+    details: [["--fixtures", { note: "saved event-range fixture folder" }], ["--genesis", { note: "chain genesis hash; defaults to the fixture's pin, then the devnet pin" }], ["--from", { note: "starting block height; defaults to meta.json census_request.from_block" }], ["--to", { note: "ending block height; defaults to meta.json census_request.to_block" }], ["--now", { note: "ISO 8601 time with a zone; defaults to meta.json now" }]],
   }),
   command(["drift", { one: ["--fixtures", "--spec", "--now"], many: [] }], {
     group: "Devnet", summary: "Compare recorded runtime constants with protocol parameters.",
+    helpText: "Compare saved runtime constants with protocol parameters, not a live upgrade check.",
     required: ["--fixtures"],
+    details: [["--fixtures", { note: "saved runtime-constants fixture folder" }], ["--spec", { note: "protocol parameter file, not a runtime version; defaults to the file named by meta.json params_spec relative to the fixture" }], ["--now", { note: "ISO 8601 time with a zone; defaults to meta.json now" }]],
   }),
   command(["snapshot", { one: ["--status", "--escrows", "--census", "--drift", "--upgrade", "--out", "--log", "--now", "--source-sha"], many: [] }], {
     group: "Devnet", summary: "Write a snapshot from saved readings and optionally append it to a log.",
+    helpText: "Build a snapshot from saved readings for one chain. This command writes local output files.",
     required: ["--status", "--out"],
+    details: [["--status", { note: "saved network-status fixture folder" }], ["--escrows", { note: "saved escrow-event fixture folder" }], ["--census", { note: "saved census fixture folder with census_request in meta.json" }], ["--drift", { note: "saved runtime-constants fixture folder with params_spec in meta.json" }], ["--upgrade", { note: "saved upgrade fixture folder" }], ["--out", { note: "local output folder for feeds and page" }], ["--log", { note: "local snapshot history file; append after checking the existing history" }], ["--now", { note: "ISO 8601 time with a zone; defaults to the status fixture's meta.json now" }], ["--source-sha", { note: "source revision label recorded as provenance" }]],
   }),
 ]);
 
@@ -148,7 +169,7 @@ function parse(argv: readonly string[]): Args {
   const rest = [...argv];
   const cmd = rest.shift();
   const known = cmd === undefined ? undefined : COMMANDS.get(cmd);
-  if (cmd === undefined || known === undefined) fail("usage: flop-observatory <status|escrow|census|drift|snapshot|channel-cost|check-payment|fee-level|record-payment|miner-board|self-check> ...");
+  if (cmd === undefined || known === undefined) fail("usage: node dist/cli.js <status|escrow|census|drift|snapshot|channel-cost|check-payment|fee-level|record-payment|miner-board|self-check> ...");
   const refuse = (why: string): never => fail(cmd === "census" ? `census refused (request): ${why}` : why);
   const flags = new Map<string, string[]>();
   while (rest.length > 0) {
@@ -253,7 +274,7 @@ function helpPage([command, firstOption]: readonly string[]): string | undefined
         if (entry.group === group) lines.push(`  ${name.padEnd(width)}  ${entry.summary}`);
       }
     }
-    lines.push("", `Run ${CLI_INVOCATION} check-payment --help to see its options.`);
+    lines.push("", "Run these commands from observatory after the build.\nStart with node dist/cli.js self-check to check the two saved examples offline.\nTestnet payment commands read recorded payment evidence; they cannot explain why an inference failed.\nDevnet commands work with saved monitoring readings, not your testnet payment.\nRun node dist/cli.js check-payment --help to see its options.");
     return lines.join("\n");
   }
   if (command === undefined || (firstOption !== "--help" && firstOption !== "-h")) return;
@@ -269,6 +290,8 @@ function helpPage([command, firstOption]: readonly string[]): string | undefined
   });
   return [
     `Usage: ${CLI_INVOCATION} ${command}${lines.length > 0 ? " [options]" : ""}`,
+    "",
+    options.helpText,
     "",
     lines.length === 0 ? "Options: none." : "Options (use a space before the value):",
     ...lines,
@@ -338,8 +361,23 @@ async function main(): Promise<void> {
     if (!isFormat(format, FORMATS)) fail("expected text or json output");
     const rawWallet = a.flags.get("--wallet")?.at(0);
     const wallet = rawWallet === undefined ? undefined : walletAmount(rawWallet);
-    const result = view(readBlocks(need(a, "--recordings"), wallet !== undefined), need(a, "--channel"), wallet);
-    if (format === "json") print(result);
+    const first = need(a, "--recordings"), second = a.flags.get("--join-recordings")?.at(0);
+    if (second !== undefined && wallet === undefined) fail("--join-recordings needs --wallet");
+    const feeAt = one(a, "--fee-at");
+    if (feeAt !== undefined && wallet === undefined) fail("--fee-at needs --wallet");
+    const blocks = second === undefined ? readBlocks(first, wallet !== undefined, feeAt !== undefined) :
+      readJoinedWalletBlocks(first, second, feeAt !== undefined);
+    const result = view(blocks, need(a, "--channel"), wallet);
+    const scope = "The decision covers only the supplied steps at their recorded costs. Across gaps, ancestry and intervening activity are unproved. Finality is unproved.";
+    if (feeAt !== undefined && wallet !== undefined && result.wallet) {
+      const projection = projectWallet(wallet, result.wallet.steps, readFeeTarget(feeAt), feeInventory(blocks));
+      if (format === "json") print({ ...result, wallet: { ...result.wallet, ...(second === undefined ? {} : { scope }) }, projection });
+      else process.stdout.write(renderWallet(result.channel, result.wallet) + (second === undefined ? "" : "\n" + scope) +
+        "\n" + renderProjection(projection) + "\n");
+      return;
+    }
+    if (format === "json") print(second === undefined ? result : { ...result, wallet: { ...result.wallet, scope } });
+    else if (second !== undefined && result.wallet) process.stdout.write(renderWallet(result.channel, result.wallet) + "\n" + scope + "\n");
     else process.stdout.write((result.wallet ? renderWallet(result.channel, result.wallet) : render(result)) + "\n");
     return;
   }

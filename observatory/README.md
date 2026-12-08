@@ -4,6 +4,7 @@ Check a payment on the FLOP test network (testnet) from a saved copy of one bloc
 
 ## Contents
 
+- [Try the saved payment at block 456258](#try-the-saved-payment-at-block-456258)
 - [Check your own job](#check-your-own-job)
 - [Try a payment check](#try-a-payment-check)
 - [Commands](#commands)
@@ -18,8 +19,14 @@ Check a payment on the FLOP test network (testnet) from a saved copy of one bloc
 - [Miner board](#miner-board)
 - [Payment check](#payment-check)
 - [Public static page builder (testnet default)](#public-static-page-builder-testnet-default)
+- [Compare a settlement with the recorded fee split](#compare-a-settlement-with-the-recorded-fee-split)
+- [Read the fee level of a recorded testnet block](#read-the-fee-level-of-a-recorded-testnet-block)
 - [Runtime 1014047](#runtime-1014047)
 - [Voucher evidence on FLOP testnet (Release 6)](#voucher-evidence-on-flop-testnet-release-6)
+- [Finding the details for your own payment (Release 9)](#finding-the-details-for-your-own-payment-release-9)
+- [Replay the runtime 1014049 note](#replay-the-runtime-1014049-note)
+
+## Try the saved payment at block 456258
 
 If you have no job of your own, do not invent a height or a channel. Run this saved example as written, from the repository root, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache. If you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`. After building, run `node dist/cli.js --help` from `observatory/` to list commands, or `node dist/cli.js check-payment --help` for a command's options; the build does not put `flop-observatory` on your PATH.
 
@@ -159,9 +166,12 @@ starts again from the first snapshot in the new log.
 
 ## Live network status
 
-```sh
-npm run build
-node dist/live-bin.js --out <a new folder> --log <the published log folder> [--source-sha <revision>]
+From `observatory/`, run `npm run build` first. The syntax below is for the live status monitor.
+It defaults to devnet. Use `--network testnet` to monitor testnet. To check a testnet payment, see
+[Check your own job](#check-your-own-job).
+
+```text
+node dist/live-bin.js --out <a new folder> --log <the published log folder> [--network <devnet|testnet>] [--source-sha <revision>]
 ```
 
 What it does, once per run:
@@ -169,8 +179,9 @@ What it does, once per run:
 - Reads its log first: `--log` names a folder of day files, `<UTC date>.jsonl`, which whoever runs
   the command keeps ([Published readings](#published-readings)). A folder that does not exist is a first run. The day files are read in name order as one hash
   chained log, through the store's own reader and chain check (`src/store.ts`, `src/history.ts`).
-- GETs the faucet's `/health` and `/chain` and the gateway's `/v1/models`.
-- Opens one WebSocket to `wss://rpc.devnet.flop.network` and calls `system_chain`,
+- On devnet, reads the faucet's `/health` and `/chain` and the gateway's `/v1/models` with HTTP GET.
+  Testnet has no configured HTTP endpoints, so its faucet and gateway readings remain unknown.
+- Opens one WebSocket to `wss://rpc.devnet.flop.network` on devnet or `wss://testnet.flop.network` on testnet. It calls `system_chain`,
   `chain_getBlockHash(0)`, `chain_getFinalizedHead`, `chain_getHeader` for the finalized head (by
   its hash) and for the best head, `state_getRuntimeVersion` at the finalized head, and right after it
   the two reads of the upgrade watch at that same head, `state_getStorage` of `System.LastRuntimeUpgrade`
@@ -178,7 +189,7 @@ What it does, once per run:
   holds a finalized head on the pinned genesis, it then calls `chain_getBlockHash` at the height of
   the latest one, the anchor, to read that block back. A first run makes no such call.
 - Builds a `networkStatus` snapshot from those answers with the same code the fixtures go through,
-  pinned to the genesis in `src/status.ts`, on top of every snapshot in the log. So the checks
+  pinned to the selected network profile's genesis (`src/network-profile.ts`), on top of every snapshot in the log. So the checks
   against earlier snapshots run, unchanged, over real history: a finalized height below the
   highest one logged on this genesis, a changed hash at a logged height, a best height below the
   floor, a finalized height stuck past the stale limit, and a runtime version below the highest one
@@ -226,15 +237,16 @@ which is a second owner of the rules in `src/status.ts`. Measured on Node 22: a 
 found by a fold over the earlier heights, so no count of them breaks the checks; a test holds them
 at 200,000 earlier heads, more than eleven years at 48 a day.
 
-A live snapshot's trust is `"trusted RPC"`. It trusts one RPC endpoint, and the faucet and gateway
-as they answer. It is not proof: no light client, and no header hash is checked. The anchor is one
+A live snapshot's trust is `"trusted RPC"`. It trusts one RPC endpoint for the selected network.
+On devnet it also trusts the faucet and gateway responses. It is not proof: no light client, and no header hash is checked. The anchor is one
 block read from that same endpoint: it catches a chain that changed under the log (a chain restored
 from a backup, or restarted from the same spec and grown past the log's heights, keeps its genesis),
 not an endpoint that lies consistently.
 
-What it never does: call an RPC method outside the guard's list, send anything but GET, reach a host
-other than `rpc.devnet.flop.network`, `faucet.flop.network` and `api.flop.network`, follow a
-redirect, hold a key, sign, or spend. Each request has a 15 s limit and each answer a 1 MiB limit.
+Devnet contacts `rpc.devnet.flop.network` for RPC and uses HTTP GET on `faucet.flop.network` and
+`api.flop.network`. Testnet contacts only `testnet.flop.network` for RPC. Both profiles restrict RPC
+to the guard's method list, refuse redirects, hold no key, sign nothing and spend nothing.
+Each request has a 15 s limit and each answer a 1 MiB limit.
 Its memory is its log folder and nothing else: it keeps no cache. Its history is only as
 durable as that folder: lines cut from the end of the log, a line from before memory added to,
 removed from or moved within its start (those lines are each checked alone, not chained to each
@@ -1121,6 +1133,7 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 |---|---|
 | `src/status.ts` | network status, reset, stale and conflict detection |
 | `src/escrow.ts` | escrow state from finalized events |
+| `src/channel-cost/` | reads recorded channel steps and transaction fees, assesses the starting wallet, and compares fees at a recorded target level in `fee-projection.ts` |
 | `src/census.ts`, `src/drift.ts` | event census and spec drift |
 | `src/store.ts`, `src/feed.ts`, `src/page.ts`, `src/mcp.ts` | snapshot log (one file, or split by day), feeds, page, MCP |
 | `src/history.ts` | the earlier snapshots a snapshot is built on, and the case a published log is in |
@@ -1165,6 +1178,7 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `package.json` `exports`, `test/package-exports.test.ts` | what another package may import: `channel-cost`, `recording`, `scale/block` and the shape files ([Decoder](#decoder)) |
 | `scripts/canary.mjs` | the harness canary |
 | `scripts/check-lib.sh`, `scripts/check-canary.mjs` | the step runner, signal handling and finalize of the check, and the canary that cuts it on a driver of its own |
+| `scripts/fee-inventory.mjs` | after building, run `node scripts/fee-inventory.mjs ROOT [ROOT ...]` to list fees from saved recordings and summarize fee-rule replay by runtime |
 | `scripts/compare-recount.mjs` | TypeScript census against the Python recount, per fixture |
 | `scripts/cli-checks.mjs` | the command line wiring, end to end |
 | `scripts/source-scan.mjs` | the syntax tree scan of src and its self-test |
@@ -1232,11 +1246,27 @@ network and holds no key. It signs and sends nothing.
   channel. Each fee excludes the tip and covers the whole extrinsic that emitted the named event,
   including wrapper work. The wallet must cover the fee and any escrow locked while leaving the
   existential deposit available. A refund cannot fund the extrinsic that reports it.
+  A `ChannelOpened` event with one `OfferAccepted` for the same channel in the same extrinsic
+  counts as one opening step. When `ChannelOpened` acknowledges an earlier `ForceOpenRequested`,
+  any additional escrow locked at acknowledgement is UNKNOWN.
 - Each wallet row gives its block, parent multiplier, dispatch weight, fee evidence and a YES, NO
   or UNKNOWN. Missing exact-parent evidence or an unreviewed term gives UNKNOWN and a reason.
   FLOP equivalents use the recording’s own system_properties answer when it identifies the unit.
   The result applies only to these recorded steps and levels.
-- A local script can import `readBlocks`, `view` and `render` from `./dist/channel-cost/index.js`.
+- With `--wallet`, you can join steps from two original recording folders. Run
+  `node dist/cli.js channel-cost --recordings OPEN_DIR --join-recordings CLOSE_DIR --channel ID --wallet RAW`.
+  Either order works. In citations, `input-1` names the first folder and `input-2` the second.
+  The decision covers the supplied steps at their recorded costs. Gaps leave ancestry and intervening
+  activity unproved. Neither session head proves finality. Missing parent terms stay UNKNOWN.
+- To compare a wallet at a recorded target level, add `--fee-at TARGET_DIR` to
+  `channel-cost --wallet RAW`. Supply the target header and its child and parent height lookups,
+  genesis, child execution marker, parent metadata and parent NextFeeMultiplier. The target does
+  not need channel events. JSON keeps the observed wallet and adds a separate `projection`.
+  Base and length charges stay fixed; only the weight charge can scale. No testnet fee rule has
+  passed whole-runtime replay. A target multiplier can therefore be known while its fee and
+  wallet decision are UNKNOWN. Capped and refunded calls are outside the projection.
+- A local script can import `readBlocks` for one recording folder or `readJoinedWalletBlocks` for
+  two wallet recording folders, along with `view` and `render`, from `./dist/channel-cost/index.js`.
 
 Its limits:
 - Blocks not in the recordings, calls it cannot decode, and costs off the chain are not counted.
@@ -1407,11 +1437,11 @@ node dist/live-page-bin.js \
 - `--ours` is required (one SS58 or 64-hex account per line; comments start with `#`); any malformed entry exits `2`, and any matching account found in `index.html` or any JSON artifact exits `4` before writing `site/`.
 - Every figure cites its verified source (`status.json`, `upgrade.json`, `snapshot.json`, `run.json`, optional `board.json`), unknown or unconfigured reads stay blank grey (`unknown`, never `ok` or `0`), and `SHA256SUMS` covers every emitted file.
 
-### Compare a settlement with the recorded fee split
+## Compare a settlement with the recorded fee split
 
-Append `--fee-split testnet-1014042` to a `check-payment` command. It works with either output format and with or without `--amount`. It compares the miner transfer, validator fee, audit earmark and burn to the 85%, 14%, 1% and 0% observed at blocks 456258 and 461430. The comparison uses the recording’s own executing runtime. A complete, exactly representable split gives SAME or CHANGED. UNKNOWN explains missing evidence or fractional baseline raw units. The settlement transaction fee is separate. See [the JSON fields](PAYMENT-JSON.md#optional-settlement-fee-split).
+Append `--fee-split testnet-1014042` to a `check-payment` command. The comparison is available in all three output formats (`text`, `human`, and `json`), with or without `--amount`. It compares the miner transfer, validator fee, audit earmark and burn to the 85%, 14%, 1% and 0% observed at blocks 456258 and 461430. The comparison uses the recording’s own executing runtime. A complete, exactly representable split gives SAME or CHANGED. UNKNOWN explains missing evidence or fractional baseline raw units. The settlement transaction fee is separate. See [the JSON fields](PAYMENT-JSON.md#optional-settlement-fee-split).
 
-### Read the fee level of a recorded testnet block
+## Read the fee level of a recorded testnet block
 
 Run `node dist/cli.js fee-level --recording DIR` against a local payment bundle. The header identifies the parent whose fee multiplier priced this block. New `record-payment` bundles append one parent-state read of `TransactionPayment.NextFeeMultiplier`. Missing and null answers print **UNKNOWN**. A stored value requires a reviewed runtime shape that admits the entry.
 
@@ -1464,7 +1494,7 @@ The force-open fee varied with chain state at the same weight. The recordings co
 
 ## Voucher evidence on FLOP testnet (Release 6)
 
-`check-payment` reports voucher evidence for one recorded payment block. The reviewed testnet runtimes with voucher support are 1014042 and 1014047. At block 318078, runtime 1014040 had no voucher pallets and the block preceded the announced voucher start at 448897. The receipt reports `unsupported` and leaves the earned amount unknown.
+`check-payment` reports voucher evidence for one recorded payment block. The reviewed testnet runtimes with voucher support are 1014042, 1014047 and 1014049. At block 318078, runtime 1014040 had no voucher pallets and the block preceded the announced voucher start at 448897. The receipt reports `unsupported` and leaves the earned amount unknown.
 
 At block 456258, runtime 1014042 supported vouchers, but the recording contains no voucher storage reads. The receipt reports `UNKNOWN` for the campaign, pause and issuance checks. At block 755675 on 1014047, paired `Assets.Issued` and `Ledger.Issued` events record 41,830,000,000,000,000,000 raw instrument units for the buyer and 35,555,500,000,000,000,000 for the miner. Each amount is denominated in its instrument’s raw units. The FLOP settlement is reported separately. The original recording holds these events but no voucher storage reads, so issuance verification stays unknown.
 
@@ -1472,7 +1502,7 @@ For a recording with voucher reads, the receipt shows campaign eligibility and p
 
 ### Tests on a clean checkout
 
-In `observatory/`, `npm test` now builds `dist/` before running the tests. `npm run check` typechecks and builds once. With a current build, `npm run test:only` runs the tests directly. Credit for reporting the clean-checkout failure goes to flop-observatory pull request #1.
+In `observatory/`, `npm test` now builds `dist/` before running the tests. `npm run check` typechecks, builds once and runs the tests with Vitest. With a current build, `npm run test:only` runs the tests directly. Credit for reporting the clean-checkout failure goes to flop-observatory pull request #1.
 
 ## Finding the details for your own payment (Release 9)
 
@@ -1497,3 +1527,21 @@ Append `switch`, `metadata`, `sample` or `evidence` for the runtime boundary, me
 The earlier sample contains three blocks. The later window has one runtime marker at its head and contiguous event reads with no recorded code update. These node answers establish recorded examples. The recorded fee examples alone do not establish consensus or delivery of inference.
 
 Append `multipliers` to replay the five switch and lifecycle bundles. The carrier (1024892) has a header and events only. For 1024893, settlement at 1064136, and opening and timeout at 1064137, the replay prints the reviewed fee-level reader's multiplier at the exact parent and cites the tape sequence. The two bundles at 1064137 observe the same block. These values describe recorded blocks.
+
+# Release 11 draft
+
+## Read the cost of a complete recorded channel path
+
+A channel opening that accepts an offer counts as one opening step, alongside its recorded fee and escrow. If an opening acknowledges an earlier force-open request, the additional escrow at acknowledgement stays UNKNOWN.
+
+If the opening and closing blocks were saved in separate recording folders, check them together with a starting balance in raw units:
+
+```sh
+node dist/cli.js channel-cost --recordings OPEN_DIR --join-recordings CLOSE_DIR --channel ID --wallet RAW
+```
+
+The checker reads each folder independently and names the recording that supplied each step. It refuses conflicting evidence. A YES or NO says whether the supplied balance covered the recorded steps at their recorded fee levels while leaving the minimum deposit available. A missing step or missing fee evidence can leave the answer UNKNOWN. The check runs offline without looking up a wallet, signing or spending. Gaps between blocks leave ancestry and intervening activity unproved. Neither recording proves finality.
+
+To ask about a different recorded fee level, add `--fee-at TARGET_DIR`. The observed wallet answer stays visible. Even when the target multiplier is known, the projected fee and wallet answer stay UNKNOWN on the recorded testnet runtimes because their fee rule has yet to pass replay.
+
+The root README updates the observatory test count and labels the unmeasured imd-hire results. The observatory README names the `text`, `human` and `json` formats for payment fee splits, explains how to join wallet recordings, and points to the offline fee inventory.

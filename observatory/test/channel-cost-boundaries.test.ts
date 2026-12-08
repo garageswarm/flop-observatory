@@ -8,8 +8,10 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { renderWallet } from "../src/channel-cost/wallet.js";
+import { distinctFees, feeInventory, feeKey, projectWallet, renderProjection, replayRule, runtimeReplay, type FeeRow, type FeeProfile } from "../src/channel-cost/fee-projection.js";
 import type { CostEvent } from "../src/channel-cost/index.js";
 import { view, render, readBlocks } from "../src/channel-cost/index.js";
+import { hasExactExtrinsicLength } from "../src/scale/block.js";
 import { SYSTEM_EVENTS_KEY } from "../src/channel-cost/recordings.js";
 
 const [id] = JSON.parse(readFileSync(new URL("../fixtures/issue-1987-ids.json", import.meta.url), "utf8")) as [string, string];
@@ -327,4 +329,414 @@ test("wallet output keeps raw integers and uses only the recorded decimal precis
   assert.match(show(), /FLOP units from anchor\/tape.jsonl seq 0/);
   start.walletTerms.decimals = 0;
   assert.match(show(), /Fee excluding tip 10 raw \(10 FLOP\)/);
+});
+
+test("offer acceptance and its opening consume one fee and one escrow", () => {
+  const channel = "0xc4272da136f0381041cde93368f905a60902efa312189963546daa656adaac4e";
+  const b = walletBlock(1064074, "ChannelOpened", "12135732460000000", "0", "1");
+  const escrow = "9936650694294000000";
+  const names = ["ChannelFeeProfilePinned", "AssuranceClassPinned", "ChannelOpened", "CalibrationSnapshotted", "OfferAccepted"];
+  const events = names.map((name, i) => ({ ...event("ComputeChannel", name, { channel_id: channel,
+    ...(name === "ChannelOpened" ? { escrow } : {}) }, 38), index: 293 + i }));
+  b.events = [...events, ...b.events.slice(1).map(e => ({ ...e, phase: events[0]!.phase }))];
+  const wallet = view([b], channel, 10n ** 20n).wallet!;
+  assert.equal(wallet.decision, "UNKNOWN");
+  assert.deepEqual(wallet.steps.map(s => [s.phase, s.eventIndex, s.event, s.escrowLockedRaw, s.feeExcludingTipRaw,
+    s.requiredStartingWalletRaw]), [[38, 295, "ChannelOpened", escrow, "12135732460000000",
+    String(BigInt(escrow) + 12135732460000000n + 7n)]]);
+});
+
+test("only one offer in the opening phase can accompany the opening", () => {
+  const b = walletBlock(7, "ChannelOpened", "13", "3", "2");
+  const offer = event("ComputeChannel", "OfferAccepted", { channel_id: id });
+  for (const extra of [[offer, offer], [offer, b.events[0]!], [{ ...offer, fields: {} }],
+    [{ ...offer, fields: { channel_id: "other" } }], [offer, settled("1")]]) {
+    assert.throws(() => view([{ ...b, events: [...b.events, ...extra] }], id, 999n), /mixed channel or step/);
+  }
+  const end = walletBlock(8, "Settled", "9", "4", "5");
+  assert.throws(() => view([{ ...end, events: [...end.events, offer] }], id, 999n), /mixed channel or step/);
+  for (const events of [[offer], [...b.events, { ...offer, phase: { variant: "ApplyExtrinsic", fields: 3 } }]]) {
+    const result = view([{ ...b, events }, end], id, 999n).wallet!;
+    assert.equal(result.decision, "UNKNOWN");
+    assert.equal(result.steps.find(s => s.event === "OfferAccepted")?.decision, "UNKNOWN");
+  }
+});
+
+test("force request and later acknowledgement retain both citations and one known escrow", () => {
+  const channel = "0xcfbc68f5c0c299de730720b879bd16d6c142a15af59913c49b86e0f2492dfbd3";
+  const request = walletBlock(1064133, "ForceOpenRequested", "13", "3", "2");
+  const ack = walletBlock(1064137, "ChannelOpened", "9", "4", "5");
+  const close = walletBlock(1064200, "Settled", "7", "1", "3");
+  for (const b of [request, ack, close]) {
+    b.run = "block-" + b.height;
+    b.events[0]!.fields.channel_id = channel;
+  }
+  const wallet = view([ack, close, request], channel, 999n).wallet!;
+  assert.equal(wallet.decision, "UNKNOWN");
+  assert.deepEqual(wallet.steps.slice(0, 2).map(s => [s.event, s.source, s.feeExcludingTipRaw, s.escrowLockedRaw]),
+    [["ForceOpenRequested", "block-1064133/tape.jsonl seq 1", "10", "100"],
+     ["ChannelOpened", "block-1064137/tape.jsonl seq 1", "5", null]]);
+  assert.match(wallet.steps[1]!.reasons.join(" "), /additional escrow.*unproved/);
+  request.events[0]!.fields.channel_id = id;
+  assert.deepEqual(view([request, ack], channel, 999n).wallet!.steps.map(s => s.event), ["ChannelOpened"]);
+});
+
+function projectionFixture() {
+  const blocks = [walletBlock(7, "ChannelOpened", "19", "3", "10"), walletBlock(8, "Settled", "24", "6", "15")];
+  for (const b of blocks) {
+    Object.assign(b, { genesis: "test-genesis", specVersion: 1,
+      metadataSource: { run: "metadata", seq: 1, at: b.walletTerms.parent },
+      feeBody: { extrinsics: ["0x01", "0x02", "0x000102"], source: "body seq 1" } });
+    const outcome = b.events[1]!;
+    outcome.fields.dispatch_info = { weight: { ref_time: "5", proof_size: "1" },
+      class: { variant: "Normal" }, pays_fee: { variant: "Yes" } };
+  }
+  // Base 5, length 2 per byte, weight fee 5, precision 10. At 15 the adjusted weight is floor(7.5).
+  const rows = feeInventory(blocks);
+  const [a, b] = rows as [FeeRow, FeeRow];
+  const a2 = { ...a, block: "open-2", multiplier: "15", feeRaw: "18" };
+  const b2 = { ...b, block: "close-2", multiplier: "10", feeRaw: "16" };
+  const profile: FeeProfile = { genesis: "test-genesis", spec: 1, precision: 10n, source: "synthetic only",
+    corpus: [a, b, a2, b2].map(feeKey), observations: [a2, b2], basis: { kind: "recorded post-dispatch rule" },
+    components: x => ({ base: 5n, length: 2n * BigInt(x.encodedLength), weight: x.refTime }) };
+  const all = [a, b, a2, b2];
+  const target = { genesis: profile.genesis, specVersion: 1, hash: "target", parent: "target-parent", height: 20,
+    terms: { ...blocks[0]!.walletTerms, parent: "target-parent", multiplier: { raw: "17", source: "target seq 2", reason: null } },
+    headerSource: "header", markerSource: "marker", reason: null };
+  const steps = view(blocks, id, 999n).wallet!.steps;
+  return { blocks, rows, a, b, a2, b2, profile, all, target, steps };
+}
+
+test("only the weight charge scales, and every source fee must replay to the raw unit", () => {
+  const { rows, a, b, a2, b2, profile, all, target, steps } = projectionFixture();
+  const project = (amount: bigint, rules: FeeProfile[], input = rows) => projectWallet(amount, steps, target, input, rules);
+  assert.equal(replayRule(all, profile).matched, 4);
+  const yes = project(145n, [profile]);
+  assert.deepEqual(yes.steps[0]!.split, { baseRaw: "5", lengthRaw: "6", unadjustedWeightRaw: "5", adjustedWeightRaw: "8", feeRaw: "19" });
+  assert.equal(yes.steps[1]!.requiredStartingWalletRaw, "145");
+  assert.equal(yes.decision, "YES");
+  assert.equal(project(144n, [profile]).decision, "NO");
+  // The target may be the child of the last source block or the parent of the first.
+  const next = { ...target, height: b.height + 1, parent: b.block, terms: { ...target.terms, parent: b.block } };
+  assert.equal(projectWallet(145n, steps, next, rows, [profile]).decision, "YES");
+  const forkedNext = { ...next, parent: "fork", terms: { ...next.terms, parent: "fork" } };
+  assert.throws(() => projectWallet(145n, steps, forkedNext, rows, [profile]), /conflicting source and target anchors/);
+
+  assert.ok(a.parent);
+  const previous = { ...target, height: a.height - 1, hash: a.parent };
+  assert.equal(projectWallet(145n, steps, previous, rows, [profile]).decision, "YES");
+  assert.throws(() => projectWallet(145n, steps, { ...previous, hash: "fork" }, rows, [profile]),
+    /conflicting source and target anchors/);
+
+  const changed = { ...a2, feeRaw: "19" };
+  const bad = { ...profile, observations: [changed, b2] };
+  const replay = replayRule([a,b,changed,b2], bad);
+  assert.deepEqual([replay.matched, replay.mismatched, replay.first?.differenceRaw, replay.admitted], [3, 1, "-1", false]);
+  assert.equal(project(999n, [bad]).decision, "UNKNOWN");
+  assert.equal(project(999n, [{ ...profile, observations: [a2] }]).decision, "UNKNOWN");
+  assert.equal(project(999n, [profile], [{ ...a, multiplier: null }, b]).decision, "UNKNOWN");
+  assert.equal(project(999n, [profile], [{ ...a, length: 4 }, b]).decision, "UNKNOWN");
+  assert.equal(project(999n, [profile], [{ ...a, reason: "refunded call" }, b]).decision, "UNKNOWN");
+  assert.equal(projectWallet(999n, steps, { ...target, specVersion: 2 }, rows, [profile]).decision, "UNKNOWN");
+  // A second integer rule agrees at levels 10 and 15 but differs at 17.
+  const alternative = { ...profile, components: () => ({ base: 6n, length: 6n, weight: 4n }) };
+  assert.equal(replayRule(all, alternative).admitted, true);
+  assert.equal(project(999n, [profile, alternative]).decision, "UNKNOWN");
+  const fitted: FeeProfile = { ...profile, basis: { kind: "bounded candidate family",
+    fitBlocks: [a.block, b.block], holdoutBlocks: [a.block] } };
+  assert.equal(replayRule(all, fitted).admitted, false);
+  assert.equal(project(999n, []).decision, "UNKNOWN");
+});
+
+test("an extrinsic prefix must match the remaining byte count", () => {
+  assert.equal(hasExactExtrinsicLength(Uint8Array.of(0x04, 1)), true);
+  assert.equal(hasExactExtrinsicLength(Uint8Array.of(0x08, 1)), false);
+});
+
+test("an empty extrinsic body is refused even with a matching prefix", () => {
+  assert.equal(hasExactExtrinsicLength(Uint8Array.of(0)), false);
+});
+
+test("fee inventory refuses a payment event outside an extrinsic", () => {
+  const { blocks } = projectionFixture();
+  blocks[0]!.events[2]!.phase = { variant: "Finalization", fields: null };
+  assert.throws(() => feeInventory(blocks), /fee outside an extrinsic/);
+});
+
+test("fee inventory marks two payments in one extrinsic as ambiguous", () => {
+  const { blocks } = projectionFixture();
+  const events = blocks[0]!.events;
+  events.push({ ...events[2]!, index: 9 });
+  assert.equal(feeInventory(blocks)[0]!.reason, "ambiguous fee");
+});
+
+test("fee inventory marks a missing dispatch outcome", () => {
+  const { blocks } = projectionFixture();
+  blocks[0]!.events.splice(1, 1);
+  assert.equal(feeInventory(blocks)[0]!.reason, "ambiguous or missing dispatch outcome");
+});
+
+test("fee inventory marks a possible refund to the payer", () => {
+  const { blocks } = projectionFixture();
+  blocks[0]!.events.push(event("Balances", "Deposit", { who: "buyer", amount: "1" }));
+  assert.equal(feeInventory(blocks)[0]!.reason, "known or possible capped or refunded charge outside scope");
+});
+
+test("fee inventory leaves the amount unknown when the tip exceeds the fee", () => {
+  const { blocks } = projectionFixture();
+  blocks[0]!.events[2]!.fields.actual_fee = "2"; // The recorded tip is 3.
+  assert.equal(feeInventory(blocks)[0]!.feeRaw, null);
+});
+
+test("fee inventory preserves the nonpaying dispatch flag", () => {
+  const { blocks } = projectionFixture();
+  const fields = blocks[0]!.events[1]!.fields;
+  fields.dispatch_info = { ...(fields.dispatch_info as Record<string, unknown>), pays_fee: { variant: "No" } };
+  assert.equal(feeInventory(blocks)[0]!.paysFee, false);
+});
+
+test("replay refuses conflicting evidence for the same fee", () => {
+  const { a, all, profile } = projectionFixture();
+  assert.throws(() => replayRule([...all, { ...a, feeRaw: "99" }], profile), /conflicting fee evidence/);
+});
+
+test("replay requires metadata from the fee row's exact parent", () => {
+  const { a, b, a2, b2, profile } = projectionFixture();
+  const changed = { ...a, metadata: { ...a.metadata!, at: "another-parent" } };
+  assert.equal(replayRule([changed, b, a2, b2], profile).admitted, false);
+});
+
+test("replay excludes a call marked as nonpaying", () => {
+  const { a, b, a2, b2, profile } = projectionFixture();
+  assert.equal(replayRule([{ ...a, paysFee: false }, b, a2, b2], profile).admitted, false);
+});
+
+test("replay returns a refusal for zero precision", () => {
+  const { all, profile } = projectionFixture();
+  assert.equal(replayRule(all, { ...profile, precision: 0n }).admitted, false);
+});
+
+test("replay requires every named corpus row in the inventory", () => {
+  const { all, profile } = projectionFixture();
+  const result = replayRule(all, { ...profile, corpus: [...profile.corpus, "missing-fee"] });
+  assert.equal(result.admitted, false);
+  assert.equal(result.missing, 1);
+});
+
+test("replay requires two observed multiplier levels for each step kind", () => {
+  const { a, b, profile } = projectionFixture();
+  const rows = [a, b];
+  const result = replayRule(rows, { ...profile, corpus: rows.map(feeKey), observations: [] });
+  assert.equal(result.admitted, false);
+});
+
+test("replay refuses an empty corpus even when inventory rows match", () => {
+  const { all, profile } = projectionFixture();
+  const result = replayRule(all, { ...profile, corpus: [] });
+  assert.ok(result.matched > 0);
+  assert.equal(result.admitted, false);
+});
+
+function boundedFit(fitBlocks: string[], holdoutBlocks: string[]) {
+  const { a, all, profile } = projectionFixture();
+  function row(block: string, length: number, weight: number, level: number): FeeRow {
+    return { ...a, block, length, refTime: String(weight), multiplier: String(level),
+      feeRaw: String(5n + 2n * BigInt(length) + BigInt(weight) * BigInt(level) / profile.precision) };
+  }
+  const rows = [...all, row("first", 3, 5, 10), row("second", 4, 7, 15), row("holdout", 3, 5, 15),
+    row("same-length", 3, 7, 10), row("same-weight", 4, 5, 10)];
+  const rule = { ...profile, corpus: rows.map(feeKey), observations: [] };
+  function admitted(fit: string[], held: string[]) {
+    return replayRule(rows, { ...rule, basis: { kind: "bounded candidate family", fitBlocks: fit, holdoutBlocks: held } }).admitted;
+  }
+  assert.equal(admitted(["first", "second"], ["holdout"]), true);
+  return admitted(fitBlocks, holdoutBlocks);
+}
+
+test("bounded replay keeps holdout blocks separate from fit blocks", () => {
+  assert.equal(boundedFit(["first", "second"], ["first"]), false);
+});
+
+test("bounded replay requires at least one holdout block", () => {
+  assert.equal(boundedFit(["first", "second"], []), false);
+});
+
+test("bounded replay requires different encoded lengths in the fit data", () => {
+  assert.equal(boundedFit(["first", "same-length"], ["holdout"]), false);
+});
+
+test("bounded replay requires different weights in the fit data", () => {
+  assert.equal(boundedFit(["first", "same-weight"], ["holdout"]), false);
+});
+
+test("bounded replay requires every fit block in the inventory", () => {
+  assert.equal(boundedFit(["first", "second", "absent"], ["holdout"]), false);
+});
+
+test("projection refuses a target on another fork at the source height", () => {
+  const { a, b, rows, profile, steps, target } = projectionFixture();
+  const fork = { ...target, height: b.height, hash: "fork", parent: a.block, terms: { ...target.terms, parent: a.block } };
+  assert.throws(() => projectWallet(145n, steps, fork, rows, [profile]), /conflicting source and target anchors/);
+});
+
+test("projection refuses different multipliers at the same exact parent", () => {
+  const { a, rows, profile, steps, target } = projectionFixture();
+  assert.ok(a.parent);
+  const parent = a.parent;
+  const changed = { ...target, parent, terms: { ...target.terms, parent } };
+  assert.throws(() => projectWallet(145n, steps, changed, rows, [profile]), /conflicting exact-parent multipliers/);
+});
+
+test("projection names a disagreement between the fee inventory and the step", () => {
+  const { a, b, profile, steps, target } = projectionFixture();
+  const result = projectWallet(999n, steps, target, [{ ...a, feeRaw: "15" }, b], [profile]);
+  assert.ok(result.steps[0]!.reasons.includes("fee inventory disagrees with observed step"));
+});
+
+test("projection names the missing target existential deposit", () => {
+  const { rows, profile, steps, target } = projectionFixture();
+  const changed = { ...target, terms: { ...target.terms, deposit: { raw: null, source: null, reason: "absent" } } };
+  const result = projectWallet(999n, steps, changed, rows, [profile]);
+  assert.ok(result.steps[0]!.reasons.includes("missing target existential deposit"));
+});
+
+test("dispatch weights must be own canonical unsigned 128-bit values", () => {
+  const { blocks } = projectionFixture();
+  const outcome = blocks[0]!.events[1]!;
+  const info = outcome.fields.dispatch_info as { weight: Record<string, unknown> };
+  const max = (1n << 128n) - 1n;
+  for (const [raw, expected] of [[String(max), String(max)], ["0", "0"], ["01", null], [String(max + 1n), null]] as const) {
+    info.weight = { ref_time: raw, proof_size: "1" };
+    assert.equal(feeInventory(blocks)[0]!.refTime, expected);
+  }
+  info.weight = Object.create({ ref_time: "5", proof_size: "1" });
+  assert.equal(feeInventory(blocks)[0]!.refTime, null);
+});
+
+test("a recorded body bounds the extrinsic index of the fee", () => {
+  const { blocks } = projectionFixture();
+  assert.equal(feeInventory(blocks)[0]!.phase, 2);
+  Object.assign(blocks[0]!, { feeBody: { extrinsics: ["0x01", "0x02"], source: "body" } });
+  assert.throws(() => feeInventory(blocks), /block 7: invalid ApplyExtrinsic index 2/);
+});
+
+test("two dispatch outcomes leave the fee outcome ambiguous", () => {
+  const { blocks } = projectionFixture();
+  const events = blocks[0]!.events;
+  events.push({ ...events[1]!, index: 17, event: "ExtrinsicFailed" });
+  const row = feeInventory(blocks)[0]!;
+  assert.equal(row.outcomeEvent, null);
+  assert.equal(row.reason, "ambiguous or missing dispatch outcome");
+});
+
+test("malformed fees and tips withhold the net amount", () => {
+  const { blocks } = projectionFixture();
+  const fields = blocks[0]!.events[2]!.fields;
+  for (const raw of ["03", String(1n << 128n)]) {
+    Object.assign(fields, { actual_fee: raw, tip: "0" });
+    assert.equal(feeInventory(blocks)[0]!.feeRaw, null);
+    Object.assign(fields, { actual_fee: "19", tip: raw });
+    const row = feeInventory(blocks)[0]!;
+    assert.deepEqual([row.tipRaw, row.feeRaw], [null, null]);
+  }
+});
+
+test("session evidence registration excludes an otherwise ordinary fee", () => {
+  const { blocks } = projectionFixture();
+  assert.equal(feeInventory(blocks)[0]!.reason, null);
+  blocks[0]!.events.push(event("ComputeChannel", "SessionEvidenceRegistered", {}));
+  assert.equal(feeInventory(blocks)[0]!.reason, "known or possible capped or refunded charge outside scope");
+});
+
+test("a fee row cites its dispatch outcome body and multiplier independently", () => {
+  const { blocks } = projectionFixture();
+  blocks[0]!.events[1]!.index = 23;
+  const row = feeInventory(blocks)[0]!;
+  assert.deepEqual([row.outcomeEvent, row.bodySource, row.levelSource], [23, "body seq 1", "mult seq 3"]);
+});
+
+test("identical fee facts keep the first of two independent citations", () => {
+  const { a } = projectionFixture();
+  const recited = { ...a, source: "other events", bodySource: "other body", levelSource: "other level",
+    metadata: { ...a.metadata!, run: "other metadata", seq: 9 } };
+  assert.deepEqual(distinctFees([a, recited]), [a]);
+  assert.deepEqual(distinctFees([recited, a]), [recited]);
+});
+
+test("runtime replay returns no audits without an admitted runtime profile", () => {
+  const { a } = projectionFixture();
+  assert.deepEqual(runtimeReplay([a], a.genesis, a.spec), []);
+  assert.deepEqual(runtimeReplay([], null, null), []);
+});
+
+test("incomplete dispatch inputs and invalid multiplier precision cannot price a row", () => {
+  const { a, profile } = projectionFixture();
+  function check(row: FeeRow, rule: FeeProfile) {
+    const result = replayRule([row], { ...rule, corpus: [feeKey(row)] });
+    assert.deepEqual([result.missing, result.mismatched, result.matched], [1, 0, 0]);
+  }
+  check(a, { ...profile, precision: 1n << 128n });
+  check({ ...a, multiplier: "010" }, profile);
+  for (const change of [{ proofSize: null }, { extrinsicSha256: null }, { dispatchClass: null }])
+    check({ ...a, ...change }, profile);
+});
+
+test("component bounds and the total fee bound are checked before replay comparison", () => {
+  const { a, profile } = projectionFixture();
+  const max = (1n << 128n) - 1n;
+  for (const parts of [{ base: -1n, length: 2n, weight: 3n }, { base: 0n, length: 0n, weight: max + 1n },
+    { base: max, length: 1n, weight: 0n }]) {
+    const result = replayRule([a], { ...profile, corpus: [feeKey(a)], components: () => parts });
+    assert.deepEqual([result.missing, result.mismatched], [1, 0]);
+  }
+});
+
+test("every holdout block must occur in the observed inventory", () => {
+  assert.equal(boundedFit(["first", "second"], ["holdout", "unrecorded"]), false);
+});
+
+test("a wallet step must match the fee event genesis and exact parent", () => {
+  const { a, target, steps } = projectionFixture();
+  const first = steps[0]!;
+  for (const [row, reason] of [
+    [{ ...a, event: a.event + 1 }, "missing or different source runtime"],
+    [{ ...a, genesis: "other" }, "missing or different source runtime"],
+    [{ ...a, parent: "other" }, "fee inventory disagrees with observed step"],
+  ] as const) {
+    assert.ok(projectWallet(145n, [first], target, [row]).steps[0]!.reasons.includes(reason));
+  }
+});
+
+test("a rule admitted at the source can still leave the target price unproved", () => {
+  const { target, rows, profile, steps } = projectionFixture();
+  const high = { ...target, terms: { ...target.terms, multiplier: { ...target.terms.multiplier, raw: String((1n << 128n) - 1n) } } };
+  const rule = { ...profile, precision: 1n, components: () => ({ base: 12n, length: 0n, weight: 1n }) };
+  // Source fees 22 and 27 match the two observed levels; the target overflows u128.
+  const observed = [...rows, ...profile.observations].map(r => ({ ...r, feeRaw: String(12n + BigInt(r.multiplier!)) }));
+  const projected = projectWallet(145n, [{ ...steps[0]!, feeExcludingTipRaw: observed[0]!.feeRaw }], high, observed,
+    [{ ...rule, observations: [] }]);
+  assert.equal(projected.audits[0]!.admitted, true);
+  assert.equal(projected.steps[0]!.split, null);
+  assert.ok(projected.steps[0]!.reasons.includes("target fee components unproved"));
+});
+
+test("projection preserves observed row count replay audit and each original step's terms", () => {
+  const { profile, rows, target, steps, all } = projectionFixture();
+  const p = projectWallet(145n, steps, target, rows, [profile]);
+  assert.equal(p.observedFeeRows, rows.length);
+  assert.deepEqual(p.audits, [{ source: profile.source, ...replayRule(all, profile) }]);
+  assert.deepEqual(p.steps.map(s => s.sourceTerms), steps.map(s => s.terms));
+  assert.notDeepEqual(p.steps[0]!.sourceTerms, target.terms);
+});
+
+test("target text identifies the anchor the fee components and the wallet decision", () => {
+  const { profile, rows, target, steps } = projectionFixture();
+  const text = renderProjection(projectWallet(145n, steps, target, rows, [profile]));
+  assert.ok(text.startsWith("At recorded target block 20 target, parent target-parent\nTarget multiplier raw 17 at target seq 2\n"));
+  assert.ok(text.includes("Source block 7 #2 "));
+  assert.ok(text.includes("Base 5, length 6, adjusted weight 8, fee excluding tip 19 raw."));
+  assert.ok(text.endsWith("Wallet at target level: YES"));
+  const unknown = renderProjection(projectWallet(145n, steps, target, rows, []));
+  assert.ok(unknown.includes("Base UNKNOWN, length UNKNOWN, adjusted weight UNKNOWN, fee excluding tip UNKNOWN raw."));
+  assert.ok(unknown.endsWith("Wallet at target level: UNKNOWN"));
 });

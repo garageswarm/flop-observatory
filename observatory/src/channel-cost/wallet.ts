@@ -15,6 +15,7 @@ export function walletAmount(input: string): bigint {
 }
 
 const lifecycle = new Set(["ChannelOpened", "TimedOutRefunded", "Settled", "ForceOpenRequested", "ForceOpenExpired", "EscrowToppedUp"]);
+export const isWalletLifecycle = (name: string) => lifecycle.has(name);
 const companion = new Set(["CalibrationSnapshotted", "ChannelFeeProfilePinned", "AssuranceClassPinned", "ValidatorFeeAccrued", "AuditFeeEarmarked"]);
 
 function member(value: unknown, name: string) {
@@ -22,8 +23,11 @@ function member(value: unknown, name: string) {
 }
 
 export function observedStep(block: CostBlock, phase: number, events: CostEvent[], channelEvents: CostEvent[], single: boolean) {
-  const steps = channelEvents.filter(e => lifecycle.has(e.event));
-  if (!single || steps.length > 1 || (steps.length === 1 && channelEvents.some(e => e !== steps[0] && !companion.has(e.event))))
+  const steps = channelEvents.filter(e => isWalletLifecycle(e.event));
+  const offers = channelEvents.filter(e => e.event === "OfferAccepted");
+  const acceptedOffer = steps[0]?.event === "ChannelOpened" && offers.length === 1 ? offers[0] : undefined;
+  if (!single || steps.length > 1 || (steps.length === 1 && channelEvents.some(
+    e => e !== steps[0] && e !== acceptedOffer && !companion.has(e.event))))
     throw Error(`block ${block.height} extrinsic ${phase}: mixed channel or step events; wallet fee attribution refused`);
   const e = steps[0] ?? channelEvents[0]!;
   const reasons: string[] = [];
@@ -63,11 +67,13 @@ export function assessWallet(amount: bigint, observed: WalletStep[]) {
   let state: "start" | "requested" | "open" | "closed" = "start";
   const steps = observed.sort((a, b) => a.height - b.height || a.phase - b.phase).map(step => {
     const reasons = [...step.reasons];
+    let escrowLockedRaw = step.escrowLockedRaw;
     const name = step.event;
     if (name === "ForceOpenRequested" && state === "start") state = "requested";
     else if (name === "ChannelOpened" && state === "start") state = "open";
     else if (name === "ChannelOpened" && state === "requested") {
       state = "open";
+      escrowLockedRaw = null;
       reasons.push("additional escrow at force-open acknowledgement is unproved");
     } else if (name === "ForceOpenExpired" && state === "requested") state = "closed";
     else if ((name === "TimedOutRefunded" || name === "Settled") && state === "open") state = "closed";
@@ -77,14 +83,14 @@ export function assessWallet(amount: bigint, observed: WalletStep[]) {
     let requiredRaw: string | null = null;
     let decision: Decision = "UNKNOWN";
     if (!reasons.length && ed != null && step.feeExcludingTipRaw !== null) {
-      const debit = BigInt(step.feeExcludingTipRaw) + BigInt(step.escrowLockedRaw ?? "0");
+      const debit = BigInt(step.feeExcludingTipRaw) + BigInt(escrowLockedRaw ?? "0");
       requiredRaw = String(spent + debit + BigInt(ed));
       // ED is a minimum remaining balance. It is never charged. A terminal refund cannot prepay its extrinsic.
       affordable = affordable && amount >= BigInt(requiredRaw);
       spent += debit;
       decision = affordable ? "YES" : "NO";
     } else completeInputs = false;
-    return { ...step, reasons, requiredStartingWalletRaw: requiredRaw, decision };
+    return { ...step, escrowLockedRaw, reasons, requiredStartingWalletRaw: requiredRaw, decision };
   });
   const last = steps.at(-1);
   const reasons: string[] = [];

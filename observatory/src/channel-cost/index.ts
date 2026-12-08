@@ -4,7 +4,7 @@ import { groupEventsByExtrinsic } from "../extrinsic-events.js";
 import { assessWallet, observedStep, type WalletStep } from "./wallet.js";
 import type { CostBlock, CostEvent } from "./recordings.js";
 
-export { readBlocks } from "./recordings.js";
+export { readBlocks, readJoinedWalletBlocks } from "./recordings.js";
 export type { CostBlock, CostEvent } from "./recordings.js";
 
 interface Party {

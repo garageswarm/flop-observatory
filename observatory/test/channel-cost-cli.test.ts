@@ -2,9 +2,14 @@ import {test,onTestFinished,vi} from 'vitest';
 import assert from 'node:assert/strict';
 import {cpSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {feedText} from '../src/feed.js';
+import {canonicalJson} from '../src/store.js';
+import {DEVNET_GENESIS} from '../src/status.js';
+import {cat, compact, str} from './helpers/scale-write.js';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
-import {readBlocks,view,render} from '../src/channel-cost/index.js';
+import {readBlocks,readJoinedWalletBlocks,view,render} from '../src/channel-cost/index.js';
+import { readFeeTarget } from "../src/channel-cost/recordings.js";
 const root=new URL('../fixtures/issue-1987-first',import.meta.url).pathname;
 const run='block-317951';
 const channel='0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179';
@@ -143,7 +148,7 @@ test('root help lists every command and returns before parsing trailing argument
     const sections = result.out.trimEnd().split('\n\n');
     assert.equal(sections.length, 4);
     assert.equal(sections[0], 'Usage: node dist/cli.js <command> [options]');
-    assert.equal(sections[3], 'Run node dist/cli.js check-payment --help to see its options.');
+    assert.equal(sections[3], "Run these commands from observatory after the build.\nStart with node dist/cli.js self-check to check the two saved examples offline.\nTestnet payment commands read recorded payment evidence; they cannot explain why an inference failed.\nDevnet commands work with saved monitoring readings, not your testnet payment.\nRun node dist/cli.js check-payment --help to see its options.");
     assert.match(result.out, /^[\x20-\x7e\n]+$/);
     const groups = [
       ['Testnet', ['self-check', 'channel-cost', 'check-payment', 'fee-level', 'record-payment', 'miner-board']],
@@ -169,6 +174,102 @@ test('root help lists every command and returns before parsing trailing argument
   }
 });
 
+const helpDetails: Record<string, {intro: string; rows: string[]}> = {
+  "self-check": {
+    "intro": "Check the two shipped payment receipts offline. PASS means both saved examples matched; it does not check a live service or your own payment.",
+    "rows": []
+  },
+  "channel-cost": {
+    "intro": "Show costs from saved channel evidence, not a current fee quote or proof of delivery.",
+    "rows": [
+      "  --recordings <value> (required, local recorded block window folder containing lists and runs)",
+      "  --channel <value> (required, Job's channel ID: 0x plus 64 lowercase hex digits. In justweight-receipt/1, use flopSettlement.channelId. If missing, ask the service that ran the job.)",
+      "  --wallet <value> (optional, starting balance in raw units at recorded levels)",
+      "  --join-recordings <value> (optional, second original recording directory for --wallet)"
+    ]
+  },
+  "check-payment": {
+    "intro": "Read one saved payment block. Missing evidence can give UNKNOWN, with a reason. See PAYMENT-REFUSALS.md and PAYMENT-JSON.md in observatory for refusal reasons and answer fields.",
+    "rows": [
+      "  --amount <value> (optional, expected miner payout in exact decimal FLOP, not gross cost or fees. Omit to skip the amount comparison.)",
+      "  --receipt <value> (optional, local justweight-receipt/1 file; compare receipt claims with the recorded block. This does not look up a height or channel ID)",
+      "  --fee-split <value> (optional, choices: testnet-1014042, compare the recorded distribution with the historical 85% miner, 14% validator, 1% audit and 0% burn split; transaction fee separate)"
+    ]
+  },
+  "fee-level": {
+    "intro": "Show recorded transaction fees and the fee multiplier at the block's parent when available. Missing multiplier evidence is UNKNOWN. This is not a quote for a new job.",
+    "rows": [
+      "  --recording <value> (required, local saved payment bundle folder; recorded multiplier only; fee estimates for capped or refunded calls are UNKNOWN)"
+    ]
+  },
+  "record-payment": {
+    "intro": "Save payment evidence from a public testnet node to disk. No wallet or signing is needed; this does not make a payment.",
+    "rows": [
+      "  --out <value> (required, new local recording folder; use a new folder when retrying)",
+      "  --channel <value> (optional, Job's channel ID: 0x plus 64 lowercase hex digits. In justweight-receipt/1, use flopSettlement.channelId. If missing, ask the service that ran the job. Required for the later check-payment command.)",
+      "  --rpc <value> (optional, choices: wss://testnet.flop.network, default: wss://testnet.flop.network)",
+      "  --source-sha <value> (optional, source revision label recorded as provenance)",
+      "  --voucher <value> (optional, choices: yes | no, default: no, yes requests voucher evidence on supported runtimes; it does not claim rewards)"
+    ]
+  },
+  "miner-board": {
+    "intro": "Summarize recorded miner activity, not live miner availability or a recommendation.",
+    "rows": [
+      "  --recordings <value> (required, saved block window folder containing lists and runs)",
+      "  --ours <value> (required, local text file of public miner accounts, one per line; no keys or wallet credentials)",
+      "  --sources <value> (optional, show recorded source references for a miner account; give --sources or --fact-sources, not both)",
+      "  --fact-sources <value> (optional, choices: settledMinerUnknown | timedOutMinerUnknown | askedNoOutcomeDeadlinePassed, show recorded source references for the selected fact; give --sources or --fact-sources, not both)"
+    ]
+  },
+  "status": {
+    "intro": "Read saved network status, not current live health.",
+    "rows": [
+      "  --fixtures <value> (required, saved network-status fixture folder)",
+      "  --now <value> (optional, ISO 8601 time with a zone; defaults to meta.json now)"
+    ]
+  },
+  "escrow": {
+    "intro": "Reconstruct escrow states from the events present in saved readings.",
+    "rows": [
+      "  --fixtures <value> (required, saved escrow-event fixture folder)",
+      "  --now <value> (optional, ISO 8601 time with a zone; defaults to meta.json now)",
+      "  --id <value> (optional, repeatable, escrow identifier, not a testnet payment channel ID; defaults to the fixture's escrow IDs in meta.json)"
+    ]
+  },
+  "census": {
+    "intro": "Count events in a saved block range, not a live scan.",
+    "rows": [
+      "  --fixtures <value> (required, saved event-range fixture folder)",
+      "  --genesis <value> (optional, chain genesis hash; defaults to the fixture's pin, then the devnet pin)",
+      "  --from <value> (optional, starting block height; defaults to meta.json census_request.from_block)",
+      "  --to <value> (optional, ending block height; defaults to meta.json census_request.to_block)",
+      "  --now <value> (optional, ISO 8601 time with a zone; defaults to meta.json now)"
+    ]
+  },
+  "drift": {
+    "intro": "Compare saved runtime constants with protocol parameters, not a live upgrade check.",
+    "rows": [
+      "  --fixtures <value> (required, saved runtime-constants fixture folder)",
+      "  --spec <value> (optional, protocol parameter file, not a runtime version; defaults to the file named by meta.json params_spec relative to the fixture)",
+      "  --now <value> (optional, ISO 8601 time with a zone; defaults to meta.json now)"
+    ]
+  },
+  "snapshot": {
+    "intro": "Build a snapshot from saved readings for one chain. This command writes local output files.",
+    "rows": [
+      "  --status <value> (required, saved network-status fixture folder)",
+      "  --escrows <value> (optional, saved escrow-event fixture folder)",
+      "  --census <value> (optional, saved census fixture folder with census_request in meta.json)",
+      "  --drift <value> (optional, saved runtime-constants fixture folder with params_spec in meta.json)",
+      "  --upgrade <value> (optional, saved upgrade fixture folder)",
+      "  --out <value> (required, local output folder for feeds and page)",
+      "  --log <value> (optional, local snapshot history file; append after checking the existing history)",
+      "  --now <value> (optional, ISO 8601 time with a zone; defaults to the status fixture's meta.json now)",
+      "  --source-sha <value> (optional, source revision label recorded as provenance)"
+    ]
+  }
+};
+
 test('both help aliases show only the selected command options and mark repeatable values', async () => {
   for (const [, name, one, many] of commandRows) {
     assert.ok(name && one !== undefined && many !== undefined);
@@ -178,6 +279,9 @@ test('both help aliases show only the selected command options and mark repeatab
       assert.equal(result.err, '', name);
       const suffix: string = one.length + many.length > 0 ? ' [options]' : '';
       assert.equal(result.out.split('\n')[0], 'Usage: node dist/cli.js ' + name + suffix);
+      const expected: { intro: string; rows: string[] } = helpDetails[name]!;
+      assert.equal(result.out.split('\n\n')[1], expected.intro, name);
+      for (const row of expected.rows) assert.ok(result.out.split('\n').includes(row), name + ': ' + row);
       const options = [...result.out.matchAll(/^  (--[\w-]+) <value>(.*)$/gm)];
       assert.deepEqual(options.map(row => row[1]), [...optionNames(one), ...optionNames(many)], name);
       assert.deepEqual(options.filter(row => row[2]!.includes('repeatable')).map(row => row[1]), optionNames(many), name);
@@ -187,7 +291,7 @@ test('both help aliases show only the selected command options and mark repeatab
 
 test('help outside its leading positions preserves normal flag parsing and refusals', async () => {
   const cases: [string[], string][] = [
-    [['unknown-command', '--help'], 'usage: flop-observatory'],
+    [['unknown-command', '--help'], 'usage: node dist/cli.js'],
     [['check-payment', '--recording', '-h'], 'missing --channel'],
     [['check-payment', '--recording', 'x', '--help'], '--help is not a flag check-payment reads'],
     [['check-payment', '--recording', '--help'], '--recording needs a value'],
@@ -261,7 +365,7 @@ test('self-check help explains that it takes no options', async () => {
   for (const alias of ['--help', '-h']) {
     const result = await cli('self-check', alias);
     assert.deepEqual(result, {
-      out: 'Usage: node dist/cli.js self-check\n\nOptions: none.\n',
+      out: "Usage: node dist/cli.js self-check\n\nCheck the two shipped payment receipts offline. PASS means both saved examples matched; it does not check a live service or your own payment.\n\nOptions: none.\n",
       err: '', exits: [],
     });
   }
@@ -375,4 +479,543 @@ test("fee-level help keeps capped and refunded fee estimates unknown", async () 
   const result = await cli("fee-level", "--help");
   assert.deepEqual(result.exits, []);
   assert.match(result.out, /recorded multiplier only; fee estimates for capped or refunded calls are UNKNOWN/);
+});
+
+const noteBundles = new URL("../fixtures/testnet-1014049-note/bundles/", import.meta.url).pathname;
+const settleBundle = join(noteBundles, "settle-1064136");
+const openBundle = join(noteBundles, "open-1064137");
+const offerChannel = "0xc4272da136f0381041cde93368f905a60902efa312189963546daa656adaac4e";
+
+function copyBundle(source: string) {
+  const dir = mkdtempSync(join(tmpdir(), "wallet-session-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(source, dir, { recursive: true });
+  return dir;
+}
+
+function copiedAnswer(dir: string, name: string, seq: number, change: (value: unknown) => unknown) {
+  const run = join(dir, "runs", name);
+  const file = join(run, "tape.jsonl");
+  const lines = readFileSync(file, "utf8").trimEnd().split("\n");
+  const row = JSON.parse(lines[seq + 1]!);
+  row.answer.result = change(row.answer.result);
+  lines[seq + 1] = JSON.stringify(row);
+  writeFileSync(file, lines.join("\n") + "\n");
+  writeFileSync(join(run, "SHA256SUMS"), ["run.json", "tape.jsonl"].map(name =>
+    createHash("sha256").update(readFileSync(join(run, name))).digest("hex") + "  " + name + "\n").join(""));
+}
+
+test("joined wallets order by recorded height and cite each original input even when run names collide", async () => {
+  const args = ["channel-cost", "--channel", offerChannel, "--wallet", "1000"];
+  async function read(first: string, second: string) {
+    const r = await cli(...args, "--recordings", first, "--join-recordings", second, "--format", "json");
+    assert.deepEqual(r.exits, [], r.err);
+    return JSON.parse(r.out);
+  }
+  const f = await read(settleBundle, openBundle), r = await read(openBundle, settleBundle);
+  assert.deepEqual(f.coverage.decoding.map((b: { height: number }) => b.height), [1064136, 1064137]);
+  assert.deepEqual(f.coverage.decoding.map((b: { metadata: { run: string } }) => b.metadata.run),
+    ["input-1/runs/parent-metadata", "input-2/runs/parent-metadata"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.wallet).replace(/input-([12])\/runs/g, (_, n) => n === "1" ? "input-2/runs" : "input-1/runs")), f.wallet);
+  assert.ok(f.wallet.steps.length > 0);
+  assert.match(f.wallet.steps[0].source, /^input-1\/runs\/block\/tape.jsonl seq 2$/);
+  assert.match(f.wallet.scope, /ancestry.*intervening activity.*unproved.*[Ff]inality.*unproved/);
+  const copy = copyBundle(openBundle);
+  copiedAnswer(copy, "anchor", 1, () => "0x" + "22".repeat(32));
+  assert.deepEqual((await read(settleBundle, copy)).wallet, f.wallet);
+  const text = await cli(...args, "--recordings", settleBundle, "--join-recordings", copy);
+  assert.ok(text.out.includes(f.wallet.scope));
+  const missing = await cli("channel-cost", "--recordings", settleBundle, "--join-recordings", copy, "--channel", offerChannel);
+  assert.match(missing.err, /needs --wallet/);
+});
+
+test("a joined wallet refuses damaged recordings, duplicate blocks and incompatible anchored answers", () => {
+  const copy = copyBundle(openBundle);
+  const joinPair = () => readJoinedWalletBlocks(settleBundle, copy);
+  const both = (err: unknown) => err instanceof Error && err.message.includes("input-1/runs/") && err.message.includes("input-2/runs/");
+  assert.throws(() => readJoinedWalletBlocks(copy, copy), both);
+  const hash = "0x" + "aa".repeat(32);
+  for (const [name, seq, value] of [["anchor", 0, hash], ["anchor", 3, hash],
+    ["parent-metadata", 1, { specVersion: 0 }]] as const) {
+    copiedAnswer(copy, name, seq, () => value);
+    assert.throws(joinPair, both);
+    cpSync(join(openBundle, "runs", name), join(copy, "runs", name), { recursive: true });
+  }
+  // Both height lookups are unchanged. Only the explicit headers disagree with the previous height.
+  for (const seq of [0, 1]) copiedAnswer(copy, "block", seq, value => {
+    const obj = value as { parentHash: string; block: { header: { parentHash: string } } };
+    (seq === 0 ? obj : obj.block.header).parentHash = hash;
+    return obj;
+  });
+  assert.throws(joinPair, both);
+  cpSync(join(openBundle, "runs", "block"), join(copy, "runs", "block"), { recursive: true });
+  writeFileSync(join(copy, "lists", "anchor.json"), "{}\n");
+  assert.throws(joinPair, /input-2\/runs\/anchor/);
+});
+
+function copyRun(src: string, dst: string, oldName: string, name: string) {
+  cpSync(join(src, "lists", oldName + ".json"), join(dst, "lists", name + ".json"));
+  cpSync(join(src, "runs", oldName), join(dst, "runs", name), { recursive: true });
+}
+
+test("a second session cannot supply a missing parent multiplier even if it holds the exact read", () => {
+  const left = copyBundle(settleBundle), right = copyBundle(openBundle);
+  // Move the complete original parent run to the other session. Keep a reviewed
+  // metadata read locally as a fallback by copying the second bundle's parent run.
+  copyRun(left, right, "parent-metadata", "other-parent");
+  copyRun(right, left, "parent-metadata", "parent-metadata");
+  const first = readJoinedWalletBlocks(left, right)[0]!;
+  assert.equal(first.exactParent, false);
+  assert.equal(first.walletTerms?.deposit.raw, null);
+  assert.equal(first.walletTerms?.multiplier.raw, null);
+  assert.equal(view([first], offerChannel, 10n ** 30n).wallet!.steps[0]!.decision, "UNKNOWN");
+});
+
+test("two supplied sessions answer YES at the observed threshold and NO one raw unit below", async () => {
+  // Synthetic earlier block containing only the seven relevant records from
+  // 1064074 #38, in tape order. The settlement is the shipped original.
+  const earlier = copyBundle(join(noteBundles, "fixed-1024893"));
+  const records = [
+    // ChannelFeeProfilePinned
+    "0026000000673ec4272da136f0381041cde93368f905a60902efa312189963546daa656adaac4e0100",
+    // AssuranceClassPinned
+    "0026000000672dc4272da136f0381041cde93368f905a60902efa312189963546daa656adaac4e0000",
+    // ChannelOpened
+    "00260000006700c4272da136f0381041cde93368f905a60902efa312189963546daa656adaac4eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb805188ea2813e68900000000000000004f8fcb1427199f8eaeaab751b6df123366a5792d021a695223c2c78e9e2634ce00",
+    // CalibrationSnapshotted
+    "00260000006728c4272da136f0381041cde93368f905a60902efa312189963546daa656adaac4ebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb6d180000000000000003000000a861000000",
+    // OfferAccepted
+    "00260000006701c4272da136f0381041cde93368f905a60902efa312189963546daa656adaac4ebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba8ddb54133ecb7465a3e100000",
+    // TransactionFeePaid
+    "00260000000500aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00135e66621d2b0000000000000000000000000000000000000000000000000000",
+    // ExtrinsicSuccess
+    "0026000000000003104fab90b68c1400000000",
+  ];
+  copiedAnswer(earlier, "block", 2, () => "0x1c" + records.join(""));
+  for (const [first, second] of [[earlier, settleBundle], [settleBundle, earlier]] as const) {
+    for (const [amount, expected] of [["9978888357919972730", "YES"], ["9978888357919972729", "NO"]]) {
+      const result = await cli("channel-cost", "--recordings", first, "--join-recordings", second,
+        "--channel", offerChannel, "--wallet", amount!, "--format", "json");
+      assert.deepEqual(result.exits, [], result.err);
+      const { wallet } = JSON.parse(result.out);
+      assert.equal(wallet.decision, expected);
+      assert.deepEqual(wallet.steps.map((s: { event: string }) => s.event), ["ChannelOpened", "Settled"]);
+      assert.equal(wallet.steps[1].requiredStartingWalletRaw, "9978888357919972730");
+    }
+  }
+});
+
+test("joined wallets compare recorded token declarations and keep unrelated properties session-local", () => {
+  const left = copyBundle(settleBundle), right = copyBundle(openBundle);
+  function properties(dir: string, decimals: number, symbol: string, display: string) {
+    const list = JSON.stringify({ calls: [{ method: "system_properties", params: [], why: "Read token units." }],
+      schema: "flop-observatory/requests@0" }, null, 2) + "\n";
+    const sum = (s: string) => createHash("sha256").update(s).digest("hex");
+    const run = JSON.parse(readFileSync(join(dir, "runs", "anchor", "run.json"), "utf8"));
+    run.calls = { answered: 1, asked: 1, failed: 0 };
+    run.request_list_sha256 = sum(list);
+    const header = JSON.stringify(run, null, 2) + "\n";
+    const tape = '{"schema":"flop-observatory/tape@0"}\n' + JSON.stringify({
+      answer: { result: { display, tokenDecimals: decimals, tokenSymbol: symbol } },
+      request: { kind: "rpc", method: "system_properties", params: [] }, seq: 0 }) + "\n";
+    const dest = join(dir, "runs", "properties");
+    mkdirSync(dest, { recursive: true });
+    writeFileSync(join(dir, "lists", "properties.json"), list);
+    writeFileSync(join(dest, "run.json"), header);
+    writeFileSync(join(dest, "tape.jsonl"), tape);
+    writeFileSync(join(dest, "SHA256SUMS"), sum(header) + "  run.json\n" + sum(tape) + "  tape.jsonl\n");
+  }
+  properties(left, 18, "FLOP", "a");
+  properties(right, 18, "FLOP", "b");
+  assert.deepEqual(readJoinedWalletBlocks(left, right).map(b => b.walletTerms?.decimals), [18, 18]);
+  for (const [decimals, symbol] of [[12, "FLOP"], [18, "other"]] as const) {
+    properties(right, decimals, symbol, "b");
+    assert.throws(() => readJoinedWalletBlocks(left, right), /token.*input-1\/runs\/properties.*input-2\/runs\/properties/);
+  }
+});
+
+test("joining checks a block header against the standalone header for the same hash", () => {
+  const changed = copyBundle(openBundle);
+  copiedAnswer(changed, "block", 0, header => ({
+    ...(header as Record<string, unknown>),
+    stateRoot: "0x" + "ee".repeat(32),
+  }));
+  assert.ok(readBlocks(changed, true).length > 0);
+  assert.throws(() => readJoinedWalletBlocks(settleBundle, changed), /conflicting header/);
+});
+
+test("the second input cannot use parent evidence held only in the first input", () => {
+  const first = copyBundle(openBundle);
+  const second = copyBundle(settleBundle);
+  copyRun(second, first, "parent-metadata", "other-parent");
+  copyRun(first, second, "parent-metadata", "parent-metadata");
+
+  const settled = readJoinedWalletBlocks(first, second).find(block => block.height === 1064136);
+  assert.ok(settled);
+  assert.equal(settled.exactParent, false);
+  assert.equal(settled.walletTerms?.multiplier.raw, null);
+});
+
+test("joining refuses a recorded head header whose number is not a height", () => {
+  const changed = copyBundle(openBundle);
+  copiedAnswer(changed, "head-header", 0, header => ({
+    ...(header as Record<string, unknown>),
+    number: "0xzz",
+  }));
+  assert.ok(readBlocks(changed, true).length > 0);
+  assert.throws(() => readJoinedWalletBlocks(settleBundle, changed), /invalid recorded header height/);
+});
+
+test("joined block heights are ascending even when the later bundle is first", () => {
+  for (const [first, second] of [[openBundle, settleBundle], [settleBundle, openBundle]] as const) {
+    const heights = readJoinedWalletBlocks(first, second).map(block => block.height);
+    assert.deepEqual(heights, [1064136, 1064137]);
+  }
+});
+
+test("a reviewed target level does not admit a runtime fee rule", async () => {
+  const r = await cli("channel-cost", "--recordings", settleBundle, "--channel", offerChannel,
+    "--wallet", "10000000000000000000", "--fee-at", openBundle, "--format", "json");
+  assert.deepEqual(r.exits, [], r.err);
+  const p = JSON.parse(r.out).projection;
+  assert.equal(p.target.height, 1064137);
+  assert.equal(p.target.terms.multiplier.raw, "1000000000000000000");
+  assert.match(p.target.terms.multiplier.source, /target\/runs\/parent-metadata/);
+  assert.equal(p.decision, "UNKNOWN");
+  assert.equal(p.steps[0].split, null);
+  assert.equal(p.steps[0].feeExcludingTipRaw, null);
+  assert.ok(p.steps[0].reasons.includes("no reviewed runtime fee rule"));
+});
+
+test("the fee body must carry the recorded header", () => {
+  const bundle = copyBundle(settleBundle);
+  copiedAnswer(bundle, "block", 1, value => {
+    const answer = value as { block: { header: Record<string, unknown> } };
+    return { ...answer, block: { ...answer.block, header: { ...answer.block.header, stateRoot: "0x" + "ee".repeat(32) } } };
+  });
+  assert.throws(() => readBlocks(bundle, true, true), /invalid recorded fee body or header/);
+});
+
+test("the fee body refuses an extrinsic longer than its length prefix", () => {
+  const bundle = copyBundle(settleBundle);
+  copiedAnswer(bundle, "block", 1, value => {
+    const answer = value as { block: { extrinsics: string[] } };
+    const [first, ...rest] = answer.block.extrinsics;
+    assert.ok(first);
+    return { ...answer, block: { ...answer.block, extrinsics: [first + "00", ...rest] } };
+  });
+  assert.throws(() => readBlocks(bundle, true, true), /length prefix disagrees/);
+});
+
+test("the fee target hash must agree with its recorded height", () => {
+  const bundle = copyBundle(openBundle);
+  copiedAnswer(bundle, "anchor", 2, () => "0x" + "ee".repeat(32));
+  assert.throws(() => readFeeTarget(bundle), /anchor mismatch/);
+});
+
+test("the fee target parent must agree with the recorded height below it", () => {
+  const bundle = copyBundle(openBundle);
+  copiedAnswer(bundle, "anchor", 3, () => "0x" + "ee".repeat(32));
+  assert.throws(() => readFeeTarget(bundle), /anchor mismatch/);
+});
+
+test("the fee target marker must agree with the parent runtime version", () => {
+  const bundle = copyBundle(openBundle);
+  copiedAnswer(bundle, "parent-metadata", 1, value => {
+    const version = value as { specVersion: number };
+    return { ...version, specVersion: version.specVersion + 1 };
+  });
+  assert.throws(() => readFeeTarget(bundle), /parent runtime disagrees/);
+});
+
+test("channel-cost refuses a fee target without a wallet", async () => {
+  const result = await cli("channel-cost", "--recordings", settleBundle, "--channel", offerChannel, "--fee-at", openBundle);
+  assert.equal(result.exits[0], 2);
+  assert.match(result.err, /--fee-at needs --wallet/);
+});
+
+type FixtureCall = { method: string; params: unknown[]; result: unknown };
+
+function fixtureCalls(dir: string, name: string): FixtureCall[] {
+  const tape = readFileSync(join(dir, "runs", name, "tape.jsonl"), "utf8");
+  return tape.trimEnd().split("\n").slice(1).map(line => {
+    const row = JSON.parse(line);
+    return { method: row.request.method, params: row.request.params, result: row.answer.result };
+  });
+}
+
+// Make a self-contained recorder input for an edge case; list, tape and checksums agree.
+function fixtureRun(dir: string, name: string, calls: FixtureCall[], prefix = "runs") {
+  const folder = join(dir, prefix, name);
+  mkdirSync(folder, { recursive: true });
+  mkdirSync(join(dir, "lists"), { recursive: true });
+  const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+  const list = feedText({ schema: "flop-observatory/requests@0",
+    calls: calls.map(({ method, params }) => ({ method, params, why: "Read fixture evidence." })) });
+  const run = JSON.parse(readFileSync(join(openBundle, "runs", "anchor", "run.json"), "utf8"));
+  run.calls = { answered: calls.length, asked: calls.length, failed: 0 };
+  run.request_list_sha256 = digest(list);
+  run.exit_reason = 'every call was made and recorded: ' + calls.length + ' answered, 0 failed on the way';
+  const header = feedText(run);
+  const tape = ['{"schema":"flop-observatory/tape@0"}', ...calls.map(({ method, params, result }, seq) =>
+    canonicalJson({ request: { kind: "rpc", method, params }, answer: { result }, seq }))].join("\n") + "\n";
+  writeFileSync(join(dir, "lists", name + ".json"), list);
+  writeFileSync(join(folder, "run.json"), header);
+  writeFileSync(join(folder, "tape.jsonl"), tape);
+  writeFileSync(join(folder, "SHA256SUMS"), digest(header) + "  run.json\n" + digest(tape) + "  tape.jsonl\n");
+}
+
+test("joined wallets compare only token declarations present in both sessions", () => {
+  const left = copyBundle(settleBundle), right = copyBundle(openBundle);
+  const props = (dir: string, result: object) => fixtureRun(dir, "properties", [{ method: "system_properties", params: [], result }]);
+  for (const [full, partial] of [[left, right], [right, left]] as const) {
+    props(full, { tokenDecimals: 18, tokenSymbol: "FLOP" });
+    for (const result of [{ tokenSymbol: "FLOP" }, { tokenDecimals: 18 }]) {
+      props(partial, result);
+      const blocks = readJoinedWalletBlocks(left, right);
+      assert.deepEqual(blocks.map(b => b.walletTerms?.decimals), full === left ? [18, null] : [null, 18]);
+    }
+  }
+});
+
+test("joined fee inventory reads bodies from both sessions only when requested", () => {
+  const plain = readJoinedWalletBlocks(settleBundle, openBundle);
+  assert.ok(plain.every(b => !b.feeBody));
+  const withFees = readJoinedWalletBlocks(settleBundle, openBundle, true);
+  assert.deepEqual(withFees.map(b => b.feeBody?.source),
+    ["input-1/runs/block/tape.jsonl seq 1", "input-2/runs/block/tape.jsonl seq 1"]);
+  assert.ok(withFees.every(b => b.feeBody!.extrinsics.length > 0));
+});
+
+test("a missing or null block body is unknown while malformed hex is refused", () => {
+  const dir = copyBundle(openBundle);
+  const original = fixtureCalls(dir, "block");
+  fixtureRun(dir, "block", original.filter(c => c.method !== "chain_getBlock"));
+  assert.equal(readBlocks(dir, true, true)[0]!.feeBody, null);
+  fixtureRun(dir, "block", original.map(c => c.method === "chain_getBlock" ? { ...c, result: null } : c));
+  assert.equal(readBlocks(dir, true, true)[0]!.feeBody, null);
+  fixtureRun(dir, "block", original);
+  copiedAnswer(dir, "block", 1, value => {
+    const body = (value as { block: object }).block;
+    return { block: { ...body, extrinsics: ["0x04ffxx"] } };
+  });
+  assert.throws(() => readBlocks(dir, true, true), /invalid recorded fee body or header/);
+});
+
+test("a target needs one execution marker and a distinct parent below its height", () => {
+  const dir = copyBundle(openBundle);
+  const calls = fixtureCalls(dir, "block"), anchor = fixtureCalls(dir, "anchor");
+  const marker = calls[3]!, hash = marker.params[1];
+  fixtureRun(dir, "block", [...calls, { ...marker, params: [marker.params[0], anchor[3]!.result] }]);
+  assert.throws(() => readFeeTarget(dir), /needs one execution marker/);
+  const header = calls[0]!.result as object;
+  fixtureRun(dir, "block", [{ ...calls[0]!, result: { ...header, parentHash: hash } }, ...calls.slice(1)]);
+  fixtureRun(dir, "anchor", anchor.map((c, i) => i === 3 ? { ...c, result: hash } : c));
+  assert.throws(() => readFeeTarget(dir), /child or parent anchor mismatch/);
+});
+
+test("a target distinguishes unknown runtime wrong network and mismatched parent identity", () => {
+  const dir = copyBundle(openBundle);
+  const encode = (version: number, name: string) => "0x" + Buffer.from(cat(compact(version), str(name))).toString("hex");
+  copiedAnswer(dir, "block", 3, () => encode(9000000, "flop-testnet"));
+  const unknown = readFeeTarget(dir);
+  assert.equal(unknown.terms, null);
+  assert.match(unknown.reason!, /no reviewed runtime/);
+  copiedAnswer(dir, "block", 3, () => encode(1014038, "tzkv-runtime"));
+  copiedAnswer(dir, "anchor", 0, () => DEVNET_GENESIS);
+  assert.throws(() => readFeeTarget(dir), /requires reviewed testnet genesis/);
+  const parent = copyBundle(openBundle);
+  copiedAnswer(parent, "parent-metadata", 1, value => ({ ...value as object, specName: "other" }));
+  assert.throws(() => readFeeTarget(parent), /parent runtime disagrees/);
+});
+
+test("the target distinguishes missing parent metadata from a missing multiplier read", () => {
+  const dir = copyBundle(openBundle);
+  const calls = fixtureCalls(dir, "parent-metadata");
+  fixtureRun(dir, "parent-metadata", calls.filter(c => c.method !== "state_getMetadata"));
+  const missing = readFeeTarget(dir);
+  assert.deepEqual([missing.specVersion, missing.terms, missing.reason], [1014049, null, "missing exact-parent metadata"]);
+  fixtureRun(dir, "parent-metadata", calls.filter(c => c.method !== "state_getStorage"));
+  const target = readFeeTarget(dir);
+  assert.equal(target.reason, "no exact-parent multiplier read");
+  assert.equal(target.terms?.multiplier.raw, null);
+});
+
+test("joined target projections print the scope in JSON and the estimate in text", async () => {
+  const args = ["channel-cost", "--recordings", settleBundle, "--join-recordings", openBundle, "--wallet", "1000",
+    "--channel", offerChannel, "--fee-at", openBundle];
+  const json = await cli(...args, "--format", "json");
+  assert.deepEqual(json.exits, [], json.err);
+  const result = JSON.parse(json.out);
+  assert.match(result.wallet.scope, /ancestry and intervening activity are unproved/);
+  const text = await cli(...args);
+  assert.deepEqual(text.exits, [], text.err);
+  assert.ok(text.out.includes(result.wallet.scope));
+  assert.ok(text.out.includes("At recorded target block 1064137 " + result.projection.target.hash));
+  assert.ok(text.out.endsWith("Wallet at target level: UNKNOWN\n"));
+});
+
+test("fee target help discloses capped refunded and unreviewed cases", async () => {
+  const r = await cli("channel-cost", "--help");
+  assert.deepEqual(r.exits, []);
+  assert.match(r.out, /--fee-at.*target recording for --wallet; capped or refunded fees and unreviewed fee rules give UNKNOWN/);
+});
+
+// The scan layout and complete bundle below describe the same recorded block.
+// The scan's metadata is cited at its head; it cannot supply parent-state terms.
+function temporaryInventory() {
+  const dir = mkdtempSync(join(tmpdir(), "fee-inventory-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function oneBlockScan(dir: string) {
+  const block = fixtureCalls(openBundle, "block"), anchor = fixtureCalls(openBundle, "anchor");
+  const hash = anchor[2]!.result, metadata = fixtureCalls(openBundle, "parent-metadata")[0]!;
+  const anchorCalls = [anchor[0]!, { ...anchor[1]!, result: hash }];
+  const head = [block[0]!, block[3]!, { ...metadata, params: [hash] }];
+  fixtureRun(dir, "anchor", anchorCalls, "");
+  fixtureRun(dir, "head", head, "");
+  fixtureRun(dir, "batch-001-hashes", [anchor[2]!], "scan");
+  fixtureRun(dir, "batch-001-events", [block[2]!], "scan");
+  return { hash, hashCall: anchor[2]!, vector: block[2]!, anchorCalls, head };
+}
+
+const inventoryProgram = new URL("../scripts/fee-inventory.mjs", import.meta.url).pathname;
+async function inventory(...roots: string[]) {
+  const prior = process.argv;
+  const output = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    process.argv = [prior[0]!, inventoryProgram, ...roots];
+    vi.resetModules();
+    await import(/* @vite-ignore */ inventoryProgram);
+    assert.equal(output.mock.calls.length, 1);
+    return JSON.parse(String(output.mock.calls[0]![0]));
+  } finally {
+    process.argv = prior;
+    output.mockRestore();
+  }
+}
+
+test("inventory requires input roots and verifies the recorded scan before using it", async () => {
+  await assert.rejects(inventory(), /supply the recording roots/);
+  const dir = temporaryInventory();
+  oneBlockScan(dir);
+  writeFileSync(join(dir, "scan", "batch-001-events", "SHA256SUMS"), "");
+  const r = await inventory(dir);
+  assert.match(r.refusals[0].reason, /batch-001-events:.*SHA256SUMS/);
+  assert.deepEqual(r.fees, []);
+});
+
+test("scan inputs require a unique head answer an anchored window and a reviewed runtime", async () => {
+  const dir = temporaryInventory();
+  const { anchorCalls, head } = oneBlockScan(dir);
+  const reason = async () => (await inventory(dir)).refusals[0]?.reason;
+  fixtureRun(dir, "anchor", [...anchorCalls, anchorCalls[1]!], "");
+  assert.match(await reason(), /missing or ambiguous chain_getFinalizedHead/);
+  fixtureRun(dir, "anchor", [anchorCalls[0]!, { ...anchorCalls[1]!, result: anchorCalls[0]!.result }], "");
+  assert.match(await reason(), /no scan anchor at first hash/);
+  fixtureRun(dir, "anchor", anchorCalls, "");
+  fixtureRun(dir, "head", head.filter(c => c.method !== "state_getMetadata"), "");
+  assert.match(await reason(), /missing or ambiguous state_getMetadata/);
+  fixtureRun(dir, "head", head.map(c => c.method === "state_getStorage" ? { ...c, result: "0x00" } : c), "");
+  assert.match(await reason(), /unreviewed scan head/);
+  rmSync(join(dir, "scan", "batch-001-events"), { recursive: true });
+  assert.match(await reason(), /no answered scan batches/);
+});
+
+test("scan batches require equal counts contiguous distinct hashes and decodable stable events", async () => {
+  const dir = temporaryInventory();
+  const { hashCall, vector } = oneBlockScan(dir);
+  const reason = async () => (await inventory(dir)).refusals[0]?.reason;
+  const hashes = (calls: FixtureCall[]) => fixtureRun(dir, "batch-001-hashes", calls, "scan");
+  const events = (calls: FixtureCall[]) => fixtureRun(dir, "batch-001-events", calls, "scan");
+  hashes([hashCall, { ...hashCall, params: [1064136] }]);
+  assert.match(await reason(), /hash\/vector counts disagree/);
+  const other = "0x" + "ab".repeat(32);
+  events([vector, { ...vector, params: [vector.params[0], other] }]);
+  assert.match(await reason(), /no longer contiguous/);
+  hashes([hashCall, { ...hashCall, params: [1064135], result: other }]);
+  assert.match(await reason(), /no longer contiguous/);
+  hashes([hashCall]);
+  events([{ ...vector, result: "0x01" }]);
+  assert.match(await reason(), /runtime boundary or undecodable vector/);
+  // Vec of one Finalization/System.CodeUpdated record with no topics.
+  events([{ ...vector, result: "0x04010002" + "00".repeat(32) + "00" }]);
+  assert.match(await reason(), /runtime boundary or undecodable vector/);
+});
+
+test("scan rows carry head metadata but cannot claim exact parent terms or lengths", async () => {
+  const dir = temporaryInventory();
+  const { hash } = oneBlockScan(dir);
+  const result = await inventory(dir);
+  assert.deepEqual(result.refusals, []);
+  assert.deepEqual(result.inputs, [{ bundle: "input-1", scanBlocks: 1, basis: "contiguous window from reviewed head without a code update" }]);
+  assert.equal(result.fees.length, 7);
+  for (const row of result.fees) {
+    assert.deepEqual(row.metadata, { at: hash, run: "input-1/head", seq: 2 });
+    assert.deepEqual([row.parent, row.levelSource, row.multiplier, row.bodySource, row.length], [null, null, null, null, null]);
+    assert.equal(row.source, "input-1/scan/batch-001-events/tape.jsonl seq 0");
+  }
+});
+
+test("recursive inventory labels complete scan and refused layouts at their original relative paths", async () => {
+  const root = temporaryInventory();
+  cpSync(openBundle, join(root, "archives", "complete"), { recursive: true });
+  oneBlockScan(join(root, "archives", "window"));
+  mkdirSync(join(root, "incomplete", "lists"), { recursive: true });
+  const result = await inventory(root);
+  assert.deepEqual(result.inputs.map((i: { bundle: string }) => i.bundle), ["input-1/archives/complete", "input-1/archives/window"]);
+  assert.deepEqual(result.refusals, [{ bundle: "input-1/incomplete", reason: "lists without a runs directory; session layout requires separate verification" }]);
+  for (const row of result.fees) {
+    for (const citation of [row.source, row.bodySource, row.metadata.run, row.levelSource])
+      assert.match(citation, /^input-1\/archives\/complete\/runs\//);
+  }
+});
+
+test("duplicate fee observations retain the complete session and report incompatible evidence", async () => {
+  const scan = temporaryInventory();
+  oneBlockScan(scan);
+  const original = await inventory(openBundle);
+  const r = await inventory(openBundle, scan, openBundle);
+  assert.deepEqual(r.conflicts, []);
+  assert.deepEqual(r.fees, original.fees);
+  const changed = copyBundle(openBundle);
+  copiedAnswer(changed, "parent-metadata", 2, () => null);
+  const conflict = await inventory(openBundle, changed);
+  assert.equal(conflict.conflicts.length, 7);
+  assert.equal(conflict.fees.length, 7);
+  assert.match(conflict.conflicts[0].reason, /conflicting fee evidence at input-1.*input-2/);
+  const { hashCall, head } = oneBlockScan(scan);
+  fixtureRun(scan, "batch-001-hashes", [{ ...hashCall, params: [1064138] }], "scan");
+  fixtureRun(scan, "head", head.map(c => c.method === "chain_getHeader"
+    ? { ...c, result: { ...c.result as object, number: '0x103cca' } } : c), "");
+  const observed = await inventory(openBundle, scan);
+  assert.deepEqual(observed.refusals, []);
+  assert.equal(observed.conflicts.length, 7);
+  assert.equal(observed.conflicts[0].reason, "conflicting scan observation");
+});
+
+test("runtime inventory reports coverage and withholds replay status without a reviewed rule", async () => {
+  const r = await inventory(openBundle);
+  assert.deepEqual(r.summaries, [{ spec: 1014049, total: 7, withLength: 7, withMultiplier: 7, knownOrPossibleCapOrRefund: 1,
+    distinctLevels: ["1000000000000000000"], audits: [], matched: 0, missingRule: 7, mismatched: null,
+    firstUnpriced: "input-1/runs/block/tape.jsonl seq 2 event 10", reason: "no reviewed fee-rule profile for this corpus", status: "UNKNOWN" }]);
+  // Exercise the status decision independently of the currently empty profile registry.
+  const modulePath = new URL("../dist/channel-cost/fee-projection.js", import.meta.url).pathname;
+  vi.doMock(modulePath, async (original) => ({
+    ...await original<object>(), runtimeReplay: () => [{ admitted: true }],
+  }));
+  try {
+    assert.equal((await inventory(openBundle)).summaries[0].status, "replayed");
+    const invalid = temporaryInventory();
+    mkdirSync(join(invalid, "lists"));
+    assert.equal((await inventory(openBundle, invalid)).summaries[0].status, "UNKNOWN");
+    const changed = copyBundle(openBundle);
+    copiedAnswer(changed, "parent-metadata", 2, () => null);
+    assert.equal((await inventory(openBundle, changed)).summaries[0].status, "UNKNOWN");
+  } finally {
+    vi.doUnmock(modulePath);
+    vi.resetModules();
+  }
 });
