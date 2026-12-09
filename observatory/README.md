@@ -148,7 +148,7 @@ npm run build
 node dist/cli.js channel-cost --network testnet --recordings fixtures/testnet-1014040-window --channel 0x08cddf16b135f98e3fd70ec35e2b377699cb44683fdefd78fb5a64885b151efa
 ```
 
-For `channel-cost`, `<ID>` is a 32 byte channel id, 0x and 64 lower case hex, as in the recorded window example above ([Channel cost](#channel-cost)).
+For `channel-cost`, `--channel` takes a 32 byte channel id, 0x and 64 lower case hex, such as `0x08cddf16b135f98e3fd70ec35e2b377699cb44683fdefd78fb5a64885b151efa` in the recorded window example above ([Channel cost](#channel-cost)).
 
 Except for `--help` and `-h` (which take no value and work alone as the first argument or immediately after a command name), every flag is `--name` followed by its value as the next argument. A flag the command does not
 read, one given twice (escrow's `--id` excepted), `--name=value`, an empty value (an unset shell variable gives one) and an
@@ -372,7 +372,7 @@ building and testing decoders against real data. It is evidence, never proof of 
   it holds fewer keys than the count asked; one that holds exactly the count may be cut, and that is
   unknown, never guessed. The values of the listed maps come in a later list, built from this one's
   recording.
-- Nothing in the seventh list is typed by hand: `test/helpers/requests/list-7.ts`, its plan, derives
+- Nothing in the seventh list was typed by hand: `test/helpers/requests/list-7.ts` (kept in the lab, not in this repository), its plan, derives
   it from `recordings/requests-inputs.json`: the owner and the device from the batch's
   `results.json` `accounts`, each step block's height and hash from `steps[i].run_time.sent`, each
   step's parent's hash from the `parentHash` of the `chain_getHeader` answer at `tape[4]` of the
@@ -383,7 +383,7 @@ building and testing decoders against real data. It is evidence, never proof of 
   `tapes/R2.block.json`, at R2's hash. The same read on the block tapes of G1, R1 and G2 names the
   same spec. A file counts as an observatory tape, the other form of a runtime's source, only when
   its lines are JSON objects and its first line is the tape's schema line, the one `src/tape.ts`
-  writes; any other text that is not a batch block tape is refused as a file of neither form. `test/batch-requests.test.ts` holds the file to that plan byte for byte, builds every
+  writes; any other text that is not a batch block tape is refused as a file of neither form. `test/batch-requests.test.ts` (not in this repository) held the file to that plan byte for byte, builds every
   key and prefix again with the reference decoder, holds every input to the file it names, and
   holds six keys to the key the batch's tapes asked for the same entry; no committed tape of the
   batch asked `System.Account` of the owner or of the device or `DelegateSessions(device)` (the
@@ -412,12 +412,12 @@ building and testing decoders against real data. It is evidence, never proof of 
   `runtimeOfBlock` names. A field passes as the runtime only when its tape line is an `rpc` call of
   `state_getStorage` with exactly two params: the `System.LastRuntimeUpgrade` key, built from the
   reviewed metadata of the spec the answer names, and the hash the inputs give for the plan's named
-  block. The same read at 3479277 names the same spec, through the same function. `test/settle-requests.test.ts`
-  holds the file to that plan byte for byte, builds every key again with the reference decoder, and
-  holds every input to the tape: the channel ids through the decoder's door; since the seventh list
-  replaced it, they read the list and inputs its fixture keeps (`test/helpers/recorded-settle.ts`).
-  `node scripts/write-requests.mjs --out recordings/requests.json` writes the current list through
-  its plan, and the check runs it and compares the bytes.
+  block. The same read at 3479277 names the same spec, through the same function. In the lab, `test/settle-requests.test.ts` (not in this repository)
+  held the file to that plan byte for byte, built every key again with the reference decoder, and
+  held every input to the tape: the channel ids through the decoder's door; since the seventh list
+  replaced it, they read the list and inputs its fixture keeps (`test/helpers/recorded-settle.ts`, not in this repository).
+  In the lab, `scripts/write-requests.mjs` (`--out recordings/requests.json`, not in this repository) wrote the current list through
+  its plan.
 - The fifth list read the devnet test of the chain encoder, run on 2026-11-13 at spec 1014020, eight transactions
   of nine planned (T7 was not needed), 32 calls. It asks the finalized head and the genesis hash,
   then for nine blocks, the finalized block the run started from (`start.finalized` of the test's
@@ -443,20 +443,20 @@ building and testing decoders against real data. It is evidence, never proof of 
   `ComputeChannel.ForceOpenRequested` the explorer gave for that step, each block's height and hash from
   `results.json`, each birth block from `era.birth_number` and `era.birth_hash` of the step's file in
   the test's `run-2026-11-13/signed/`) and from the 1014020 metadata, found on the third recording's tape by the sha256
-  its `REVIEWED` line gives. `test/encoder-requests.test.ts` holds the file to that plan byte for
+  its `REVIEWED` line gives. `test/encoder-requests.test.ts` (not in this repository) held the file to that plan byte for
   byte, reads it a second way from `steps.json` and `results.json`, builds every key again with the
   reference decoder, derives the channel id again from `steps.json`, and holds every input to the
   record it names; since the sixth list replaced it, they read the list and inputs its fixture keeps.
 - The fifth list's recording is `fixtures/recording-20261113182100-8769e8d2841bf49a` (kept in the lab, not in this repository),
   32 of 32 answered, which keeps that list and its inputs byte for byte; the tests of the fifth list
-  read those copies. `test/encoder-recording.test.ts` holds it to the encoder test's run time record
+  read those copies. `test/encoder-recording.test.ts` (not in this repository) held it to the encoder test's run time record
   (`results.json`) and its signed files (`run-2026-11-13/signed/`): every block's hash by its height,
   each step's signed extrinsic byte for byte at the index the record gives and its blake2b 256 equal
   to `extrinsic_hash`, the hash at each mortal step's birth height equal to the birth hash it was
   signed with, the sha256 and length of each step block's `System.Events` equal to what the runner
   relayed, and every block's `LastRuntimeUpgrade` naming spec 1014020.
 - The sixth list's recording is `fixtures/recording-20261114071524-9afba293ba8d1b2f`,
-  12 of 12 answered, which keeps that list and its inputs byte for byte. `test/settle-recording.test.ts`
+  12 of 12 answered, which keeps that list and its inputs byte for byte. `test/settle-recording.test.ts` (not in this repository)
   holds it to itself and to the earlier recordings, for each of the two settles: the hash at the
   settled height equal to the first recording's, `System.Events` and `System.LastRuntimeUpgrade` at
   the block byte equal to the first recording's reads, the gateway's record at the block byte equal
@@ -467,11 +467,11 @@ building and testing decoders against real data. It is evidence, never proof of 
   reviewed shape followed by the channel id, and the channel's record at the parent and at the block,
   through the door, the same but for its state (Open, then Closed). The observatory decodes no
   extrinsic: the settle call's arguments and the receipt vector are read in imd-flop
-  (`test/channel-receipt-vector.test.ts`), which depends on the observatory and not the other way.
-  `scripts/fill-encoder-results.mjs --out <file>` fills the final record, `results.final.json` beside
-  the run time record, which it never writes, through `src/scale/block.ts`
-  (`test/helpers/encoder-fill.ts`, reading the fixture through `test/helpers/recorded-encoder.ts`);
-  `test/encoder-results.test.ts` holds the committed file to that fill byte for byte and holds its
+  (`test/channel-receipt-vector.test.ts` in the sibling package, not in this repository), which depends on the observatory and not the other way.
+  In the lab, `scripts/fill-encoder-results.mjs` (`--out <file>`, not in this repository) filled the final record, `results.final.json` beside
+  the run time record, which it never wrote, through `src/scale/block.ts`
+  (`test/helpers/encoder-fill.ts` and `test/helpers/recorded-encoder.ts`, both not in this repository);
+  `test/encoder-results.test.ts` (not in this repository) held the committed file to that fill byte for byte and held its
   balances, its words for a read the node holds nothing for, and its refusals: the fill gives a
   step no chain field when its block is not the one the run time record names finalized (the
   number and the hash), when the sha256 or the length of the block's `System.Events` value on the
@@ -483,12 +483,12 @@ building and testing decoders against real data. It is evidence, never proof of 
 - What the fills share (a block pinned to its runtime, by `pinOfRuntime` from its
   `LastRuntimeUpgrade` alone, so a batch with no `System.Events` is pinned the same way; the events of
   one extrinsic with its result and fee; one storage read through the door; the texts of an account,
-  a session, a session nonce and a breaker read; the error rows) is `test/helpers/block-fill.ts`.
+  a session, a session nonce and a breaker read; the error rows) was `test/helpers/block-fill.ts` (not in this repository).
 - The seventh list's recording is `fixtures/recording-20261114192128-f12962e17bc4c07d` (kept in the lab, not in this repository),
-  32 of 32 answered, which keeps that list and its inputs byte for byte. `test/helpers/recorded-batch.ts`
-  reads it in one place: each step's parent's hash call and batch, then the step's hash call, block
+  32 of 32 answered, which keeps that list and its inputs byte for byte. `test/helpers/recorded-batch.ts` (not in this repository)
+  read it in one place: each step's parent's hash call and batch, then the step's hash call, block
   and batch, each batch read strictly through `test/helpers/batch-answer.ts`; the eight listings;
-  the metadata. `test/batch-recording.test.ts` holds it to the batch's committed run:
+  the metadata. `test/batch-recording.test.ts` (not in this repository) held it to the batch's committed run:
   the genesis, the runtime version and
   the metadata at R2; at each step the hash in the three places the run holds it, the parent's hash
   equal to the `parentHash` of the run's header and its height that header's number less one, the
@@ -497,8 +497,8 @@ building and testing decoders against real data. It is evidence, never proof of 
   block body, and no extrinsics root is computed here), `System.Events` and `System.LastRuntimeUpgrade` byte for byte to the block tape, and the
   session entries to the after tape and to P0's reads. Those last are equal bytes at two blocks, not
   one state. The finalized head of the tape's first call has no height on the tape: unknown.
-- The miner list is `listed.json`, written by
-  `scripts/write-miner-list.mjs --out <file>` through `test/helpers/miner-list.ts`: the keys of the
+- In the lab, the miner list was `listed.json`, written by
+  `scripts/write-miner-list.mjs` (`--out <file>`) through `test/helpers/miner-list.ts` (both not in this repository): the keys of the
   seventh recording's eight listings, each taken apart into its map key by slicing and held by
   building it again through `storageKey`, every length from the builder, the hashers from the
   reviewed shape file with the file and the field named. A listing is refused when its count asked
@@ -507,13 +507,13 @@ building and testing decoders against real data. It is evidence, never proof of 
   hasher name is no storage hasher or hides the key, a key does not start with the prefix, is listed
   twice, or does not build again (a key of two parts at exactly one split). The fixture's reader
   and the miner list each take their texts (`recordedBatchOf`, `minerListOf`), and one function
-  of each reads the committed files, so every guard is held by a test with made input. `test/miner-list.test.ts` holds the file byte for byte, every refusal with made answers,
+  of each reads the committed files, so every guard was held by a test with made input. `test/miner-list.test.ts` (not in this repository) held the file byte for byte, every refusal with made answers,
   the whole rule both ways, and each agreement between the listings to the sentence of the folder's
-  README that states it; the check runs the script and compares the bytes.
-- What the seventh recording adds to the batch's run is `devnet-run.recorded.json`,
-  beside the run folder, which it never writes: `scripts/fill-batch-recorded.mjs --out <file>`
-  fills it through `src/scale/block.ts` (`test/helpers/batch-fill.ts`, reading the fixture through
-  `test/helpers/recorded-batch.ts`). For each step's parent and block, in the tape's order: the height
+  README that states it.
+- What the seventh recording added to the batch's run in the lab is `devnet-run.recorded.json`,
+  beside the run folder, which it never wrote: `scripts/fill-batch-recorded.mjs` (`--out <file>`, not in this repository)
+  filled it through `src/scale/block.ts` (`test/helpers/batch-fill.ts`, not in this repository, reading the fixture through
+  `test/helpers/recorded-batch.ts`, not in this repository). For each step's parent and block, in the tape's order: the height
   and hash, the runtime its `LastRuntimeUpgrade` names, the owner's and the device's accounts whole,
   the session, its nonce, the breaker, the device's session list, the owner's `SessionCount` and
   `RotationHistory` decoded, and each key with the node's answer; for each step the extrinsic found
@@ -528,10 +528,10 @@ building and testing decoders against real data. It is evidence, never proof of 
   parent is unknown. A value the door decoded in another form than its field's text knows is
   unknown, in the field's own unknown word, with its reason in `reads_not_decoded`. Nothing stored is `{ "absent": true }` for an account,
   the session and `RotationHistory`, `"absent"` for the session nonce, the breaker, `SessionCount` and
-  the device's list; a stored empty list is `"empty"`; null is unknown. `test/batch-results.test.ts`
-  holds the file byte for byte, to the run time record in every field the run time record has, the owner's balance step by
+  the device's list; a stored empty list is `"empty"`; null is unknown. `test/batch-results.test.ts` (not in this repository)
+  held the file byte for byte, to the run time record in every field the run time record has, the owner's balance step by
   step (the free balance fell by the fee, and nothing else of the account changed but the nonce), and
-  each word and refusal with made answers; the check runs the script and compares the bytes. Whether
+  each word and refusal with made answers. Whether
   the batch folder's `check.mjs` judges the balance is unchanged: it does not.
 - The fourth list read the session rerun at spec 1014020, 23 transactions in blocks 3552721 to 3553566, 48
   calls. It asks the finalized head and the genesis hash, then for each step, in the order of the
@@ -551,12 +551,12 @@ building and testing decoders against real data. It is evidence, never proof of 
   nothing in src changed. How such an answer is read (exactly one set, the block asked, every key
   asked once and nothing else, or the read is refused) is `test/helpers/batch-answer.ts`.
 - Its recording is `fixtures/recording-20261112132634-0a472f1b49f7b661` (kept in the lab, not in this repository), 48 of 48 answered, which
-  keeps that list and its inputs byte for byte. `test/rerun-recording.test.ts` holds it to the
+  keeps that list and its inputs byte for byte. `test/rerun-recording.test.ts` (not in this repository) held it to the
   rerun's `results.json`: every hash by height, the genesis, the sha256 of every `System.Events`
   value against the one computed at run time, and every block's `LastRuntimeUpgrade`
-  naming spec 1014020 through `runtimeOfBlock`. `scripts/fill-rerun-results.mjs --out <file>`
-  fills `results.json` from it through `src/scale/block.ts` (`test/helpers/rerun-fill.ts`), and
-  `test/rerun-results.test.ts` holds the committed file to that fill byte for byte and pins the
+  naming spec 1014020 through `runtimeOfBlock`. In the lab, `scripts/fill-rerun-results.mjs` (`--out <file>`, not in this repository)
+  filled `results.json` from it through `src/scale/block.ts` (`test/helpers/rerun-fill.ts`, not in this repository), and
+  `test/rerun-results.test.ts` (not in this repository) held the committed file to that fill byte for byte and pinned the
   verdict of the rerun's `check.mjs`: all 23 steps pass. Until `decoder-shape@3` A10 was
   incomplete for its one read of `FlopSessionKeys.DelegateSessions`, an entry the shape did not
   state; `decoder-shape@3` states it, the fill ran again, and A10's read is an empty list (the node's bytes
@@ -575,15 +575,14 @@ building and testing decoders against real data. It is evidence, never proof of 
   it from its inputs, now frozen in its recording's fixture folder, where each account, height and block hash names the file and
   field it was taken from (the rerun's `results.json`, and the deny list test's record for the
   named account), and from the 1014020 metadata, found on the third recording's tape by the sha256
-  its `REVIEWED` line gives. `test/rerun-requests.test.ts` holds the frozen file to that plan byte for
+  its `REVIEWED` line gives. `test/rerun-requests.test.ts` (not in this repository) held the frozen file to that plan byte for
   byte, reads its design a second way from `steps.json` and `results.json`, builds every key again
   with the reference decoder, and holds every input to the record it names. A storage value a node does not hold is
   answered as null, and that is an answer too.
 - Which list is where: `recordings/requests.json` and `recordings/requests-inputs.json` (the batch record, kept in the lab and not in this repository) are the
   seventh list. When a list was replaced, its request list and its inputs were already frozen in its
-  recording's fixture folder. Each `fixtures/recording-*/meta.json` keeps `recordings/requests.json` and `recordings/requests-inputs.json` as provenance of the revision it was recorded from while holding its own frozen copy beside `meta.json`. Changing `recordings/requests.json` starts a public recording only in the lab repository, which holds `.github/workflows/observatory-record.yml`; this repository holds no recording workflow. Each list has one plan module in `test/helpers/requests/`
-  (`list-2.ts` to `list-7.ts`) over one core (`core.ts`) that knows no list, and
-  `test/helpers/requests-list.ts` (not in this repository) names the seventh. The first list was not derived (it
+  recording's fixture folder. Each `fixtures/recording-*/meta.json` keeps `recordings/requests.json` and `recordings/requests-inputs.json` as provenance of the revision it was recorded from while holding its own frozen copy beside `meta.json`. Changing `recordings/requests.json` starts a public recording only in the lab repository, which holds `.github/workflows/observatory-record.yml`; this repository holds no recording workflow. (`.github/workflows/observatory-record.yml` is not in this repository.) `test/helpers/requests/` in this repository holds `core.ts` and the five shipped plan modules `list-2.ts` to `list-6.ts` (`test/helpers/requests/list-7.ts` and
+  `test/helpers/requests-list.ts` are not in this repository). The first list was not derived (it
   predates this) and stays as its fixture keeps it.
 - The third list read FLOP devnet's runtime upgrade from spec 1014014 to spec 1014020
   the storage records of the devnet session tests on both sides of it, and
@@ -601,7 +600,7 @@ building and testing decoders against real data. It is evidence, never proof of 
   block, so at 3528528 they already answered for the new one. Its recording is
   `fixtures/recording-20261112080132-05842a6db1e9c890` (kept in the lab, not in this repository), which keeps that list and the inputs it was
   derived from byte for byte. `test/helpers/requests/list-3.ts` is its plan, and
-  `test/upgrade-requests.test.ts` holds the frozen list to it byte for byte.
+  `test/upgrade-requests.test.ts` (not in this repository) held the frozen list to it byte for byte.
 - The second list read the storage two devnet session tests left behind, 56 calls: the
   finalized head and the genesis hash, then for each of twelve blocks (ten of those tests, and two
   for one gateway channel to compare with ours) its hash by height, `System.LastRuntimeUpgrade` at
@@ -610,7 +609,7 @@ building and testing decoders against real data. It is evidence, never proof of 
   call was sent, then the runtime version and the metadata at block 3498313, the last block of the
   second test. Its recording is `fixtures/recording-20261112004113-0b2b505d2d4b703b` (kept in the lab, not in this repository), which keeps
   that list (`requests.json`) and the inputs it was derived from (`requests-inputs.json`) byte for
-  byte. `test/helpers/requests/list-2.ts` is its plan, and `test/storage-requests.test.ts` holds the
+  byte. `test/helpers/requests/list-2.ts` is its plan, and `test/storage-requests.test.ts` (not in this repository) held the
   frozen list to it byte for byte, with every key built again and every input held to its record.
 - The first list asked the finalized head and the genesis hash, then for each of twelve blocks
   with compute channel events its hash by height, its header, `System.Events` and
@@ -622,7 +621,7 @@ building and testing decoders against real data. It is evidence, never proof of 
   before anything is sent: nothing is read from the network, and the run says why.
 - Each call is made once, in order, one at a time, on one socket, through the same transport and
   guard as the live run (`src/net-root.ts`, `src/net.ts`), and recorded on a tape by the same code. The next call is
-  asked only once the one before has its answer, which `test/record-run.test.ts` holds with a fake
+  asked only once the one before has its answer, which `test/record-run.test.ts` (not in this repository) held with a fake
   transport that counts the calls in flight: four `state_getMetadata` calls sent at once over one
   socket failed with a socket error where one at a time answered. A call that
   failed on the way (an RPC error, its time limit, an answer over its limit, a socket that failed)
@@ -647,9 +646,9 @@ building and testing decoders against real data. It is evidence, never proof of 
   host of the list among them, is refused as wrong flags where the flags are read: exit 2, before
   any folder or transport is made, so no socket is made and nothing is sent. The transport holds its
   address to the same rule when it is built, and refuses and records any other. A host joins the
-  list only by a reviewed change of `src/net.ts`, never from a file, an argument or the environment
+  list only by a reviewed change of `ALLOWED_HOSTS` in `src/rpc-address.ts` (re-exported by `src/net.ts`), never from a file, an argument or the environment
   alone. `run.json`'s endpoint is `rpc ` and the address called, as it was given. The live command
-  reads no `--rpc`: it calls devnet's node alone, as before.
+  reads no `--rpc`: it selects its listed RPC endpoint from `--network <devnet|testnet>` (defaulting to `devnet`, or calling `wss://testnet.flop.network` for `testnet`).
 - It writes `tape.jsonl`, `run.json` (start, end, the revision if given, the endpoint, the sha256 of
   the request list as read, how many calls were asked, answered and failed, how it ended) and
   `SHA256SUMS` into a new folder, prints one notice line with the counts and the byte length and
@@ -688,9 +687,9 @@ the transport, and the reader on doctored copies, its endpoint among them.
 
 `src/scale/` and `src/hash/` turn the bytes of a recording into values: the runtime metadata, any
 value by its type, storage keys, the events of a block, and the value of a storage entry at a
-block. One door is used: the upgrade watch reads `System.LastRuntimeUpgrade` through `runtimeOfBlock`, in
-the live run and in the snapshot command's `--upgrade` ([The upgrade watch](#the-upgrade-watch));
-nothing else of the decoder reaches an output. They parse bytes that came from the network, so every input is treated as hostile. They
+block. Every command that decodes chain data enters through `src/scale/block.ts`: the upgrade watch reads `System.LastRuntimeUpgrade` through `runtimeOfBlock` in
+the live run and in the snapshot command's `--upgrade` ([The upgrade watch](#the-upgrade-watch)), and
+`check-payment`, `record-payment`, `channel-cost`, `miner-board` and `fee-level` decode recorded blocks, events, storage values, constants, storage keys and channel escrow accounts through the same module. They parse bytes that came from the network, so every input is treated as hostile. They
 are pure: no file, network, clock or random access, which the source scan holds them to.
 
 | Module | What |
@@ -702,7 +701,7 @@ are pure: no file, network, clock or random access, which the source scan holds 
 | `src/scale/storage-key.ts` | a storage key from a pallet, an entry and its map keys, with the hashers the metadata states |
 | `src/scale/events.ts` | System.Events by the type the metadata gives it: each event with its pallet name and index, its name and variant index, its fields and its phase |
 | `src/scale/shape.ts`, `shapes/` | the shape pin: the reviewed shapes, the shape with its table of types, and the one function that refuses any other |
-| `src/scale/block.ts` | the one way real chain data is decoded, only once the block's shape is pinned: which reviewed runtime reads a block (`runtimeOfBlock`), a block's events (`decodeBlockEvents`), the value of a storage entry the shape states (`decodeStorageValue`), and the value of a constant the shape states (`decodeConstantValue`) |
+| `src/scale/block.ts` | the one entry module outside `src/scale/` for decoding chain data once the block's shape is pinned, exporting eight functions (`hasExactExtrinsicLength`, `runtimeOfBlock`, `decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf`, `decodeConstantValue`, `escrowAccountOf` and `reviewedGenesisOf`) plus three runtime-scope predicates (`isStatedEntryFor`, `isStatedConstantFor` and `statesTestnetVoucher`) |
 
 What this package exports to another package (`package.json` `exports`, held by
 `test/package-exports.test.ts`): exactly four entries: `flop-observatory/channel-cost`, `flop-observatory/recording`, `flop-observatory/scale/block` and `flop-observatory/shapes/*.json`. `flop-observatory/scale/block` is the decoder door,
@@ -725,7 +724,7 @@ bytes at that spec, and the sha256 of the shape file. The first is `tzkv-runtime
 the file a second way, from the reference decoder's own parse. The shape file is derived from that metadata. One frozen table,
 `STATED_TABLE` in `src/scale/shape.ts`, names the stated pallets and their entries, and the file
 has one section for each pallet (its name in snake case) with the pallet's index, its storage
-prefix and one part for each stated entry (the entry's name in snake case). The 25 stated entries:
+prefix and one part for each stated entry (the entry's name in snake case). The base table `STATED_TABLE` holds 25 stated entries:
 System Events, LastRuntimeUpgrade and Account; ComputeChannel Channels, FailedAcks,
 ChannelAuthoredOpenedAt, MinerCapacityReservationRate, MinerCapacityReservations,
 ChannelCalibrationSnapshots and ChannelDecodePolicies; FlopSessionKeys Sessions, SessionNonces,
@@ -747,7 +746,7 @@ before. A stated entry or constant a runtime's metadata does not hold is written
 `{ "absent": true }` (`ABSENT`), which says it is absent and nothing else and adds no type: at
 1014014 the entries MinerCapacityReservationRate and MinerCapacityReservations and the constants
 UnconsentedReservationTariff, MaxUnconsentedSessionBlocks and MaxCapacityReservationsPerMiner, which
-the upgrade to 1014020 added. No line of either table names a spec version. A stated pallet a
+the upgrade to 1014020 added. No line of base `STATED_TABLE` or `STATED_CONSTANT_TABLE` names a spec version; beside them, frozen `SCOPED_TABLES` defines four runtime-scoped rules merged in order by `tablesFor(specName, specVersion)` under the same `flop-observatory/decoder-shape@5` schema (`devnet-1014038-market-state` adding `ModelRegistry.MarketStates` for `tzkv-runtime` `1014038` for `26` entries total, plus `testnet-1014042-fee-multiplier` adding `TransactionPayment.NextFeeMultiplier`, `testnet-1014042-existential-deposit` adding `Balances.ExistentialDeposit`, and `testnet-1014042-voucher` adding 13 voucher, asset, hold, ledger, campaign, bootstrap, mint, timestamp and pause entries and `Ledger.MaxInstruments` for `flop-testnet >= 1014042`, giving `39` stated storage entries and `13` stated constants on `flop-testnet` `1014042`, `1014047` and `1014049`). A stated pallet a
 runtime does not hold refuses the whole shape, and so does a stated pallet with no storage part: the
 absent form is for an entry or a constant, never for a pallet's whole storage. Beside them the file states
 the System.Version type, the ComputeChannel events with each field's name and type, the fields of
@@ -756,9 +755,9 @@ types (491 at 1014020) reachable from the stated entries' keys and values, the s
 types and the Version type, each with its kind,
 path and what the kind holds. Each entry is stated with its modifier, hashers, key type, value type
 and the default bytes the metadata gives it, and each pallet with the storage prefix every key of
-it starts from, so a changed prefix changes the file. `STATED_ENTRIES` lists the 25 entries and is
-derived from the table, so the list and the file cannot differ; `STATED_CONSTANTS` lists the 11
-constants and is derived from the constant table the same way. Version 3 added
+it starts from, so a changed prefix changes the file. `STATED_ENTRIES` lists the 25 base entries and is
+derived from `STATED_TABLE`, while `STATED_CONSTANTS` lists the 11
+base constants from `STATED_CONSTANT_TABLE`; `isStatedEntryFor` and `isStatedConstantFor` combine those base lists with the matching `SCOPED_TABLES` rules for `(specName, specVersion)`. Version 3 added
 System.Account, FailedAcks, ChannelAuthoredOpenedAt, DelegateSessions and the three pallets
 ModelRegistry, MinerStaking and HwCalibration with theirs; every part version 2 held is where it
 was. Version 4 added the eight entries ModelsByMiner, BenchmarkBurstCaps,
@@ -766,18 +765,17 @@ MinerCapacityReservationRate, MinerCapacityReservations, ChannelCalibrationSnaps
 ChannelDecodePolicies, SessionCount and RotationHistory, the constants, and the absent form; every
 part version 3 held is where it was. Version 5 added the pallet Aleph with its one entry LastFinalized,
 the chain's own last finalized head as a pair of a u32 height and an H256 hash, which imd-flop's reclaim
-reads; every part version 4 held is where it was. To add an entry: one line in `STATED_TABLE` after its pallet's
+reads; every part version 4 held is where it was. To add a base entry across all runtimes: one line in `STATED_TABLE` after its pallet's
 lines, every shape file written again, every `shapeSha256` value of `REVIEWED`, the hand list of
-`test/helpers/reference-shape.ts`, and the entry list of `scripts/shape-diff.mjs`; a new pallet
-also needs its section in the diff. An entry's key is never a part name of its section:
+`test/helpers/reference-shape.ts`, and the entry list of `scripts/shape-diff.mjs` (a new pallet
+also needs its section in the diff); to add a runtime-scoped entry without rewriting earlier runtimes' shape files, add or extend a rule in `SCOPED_TABLES` under `decoder-shape@5` and update the matching shape files, `REVIEWED` digests, `test/helpers/reference-shape.ts` and `scripts/shape-diff.mjs`. An entry's key is never a part name of its section:
 `SECTION_PARTS` in `src/scale/shape.ts` is the one list of the parts a section holds beside its
 entries (`index`, `storage_prefix` and `constants` in every section, `version` in the system
 section, `events` and `channel_states` in the compute channel section), `deriveShape` sets each
 part only through `setPart`, which refuses a name not on its section's list, and `checkTables`,
-run when the module loads, refuses an entry keyed by one of them, naming the pallet, the entry and
+run when the module loads on both the base tables and every merged `SCOPED_TABLES` rule, refuses an entry keyed by one of them, naming the pallet, the entry and
 the key. A part set inside an entry, such as the event record's fields under the system section's
-`events` entry, is not a part of the section. To add a constant: one line in `STATED_CONSTANT_TABLE`, and the
-same files. Either is a new shape version, reviewed as one. The value of a stated constant is read
+`events` entry, is not a part of the section. To add a constant: one line in `STATED_CONSTANT_TABLE` across all shapes (a new shape version, reviewed as one) or a runtime-scoped constant in `SCOPED_TABLES` under `decoder-shape@5`, updating the same files. The value of a stated constant is read
 only through `decodeConstantValue` in `src/scale/block.ts`: the same pin a stored value's read
 passes, then the constant in the pinned metadata decoded by its type with the decoder the stored
 values use. A name the shape does not state is refused before any other field is read. A read of
@@ -786,12 +784,12 @@ an absent entry or constant, by either door, is refused in words that name the s
 reviewed shape states it absent, so it has no value at this runtime, not even a default`; the spec
 name is JSON in every refusal that prints one, lineFor's refusal of another chain too); it is
 never an answer of nothing stored. A record filled through the door keeps the shape name of
-its day: `test/helpers/shape-of-its-day.ts` is the one place each filled record's shape name is
-stated, and the fills take it from there, so a new shape version writes no committed record again. The
-miner list is a record of its day too:
-its writer takes its shape name from there, `decoder-shape@4`, while it reads the hashers from the
-reviewed file of today. A shape file is written by `scripts/write-shape.mjs` and by nothing else: `node
-scripts/write-shape.mjs --spec <version> [--spec-name <name>] [--genesis <0x hash>]` finds the reviewed line by
+its day: `test/helpers/shape-of-its-day.ts` (not in this repository) was the one place each filled record's shape name was
+stated in the lab, and the fills took it from there, so a new shape version wrote no committed record again. The
+miner list was a record of its day too:
+its writer took its shape name from there, `decoder-shape@4`, while reading the hashers from the
+reviewed file of today. In the lab, a shape file was written by `scripts/write-shape.mjs` (not in this repository):
+`scripts/write-shape.mjs` (`--spec <version> [--spec-name <name>] [--genesis <0x hash>]`, not in this repository) found the reviewed line by
 the one lookup, `lineFor`, by spec name, spec version and genesis: `--genesis` is required
 whenever two reviewed lines have the version, `--spec-name` whenever the lines of the version hold
 more than one spec name, a flag that names no line is refused in `lineFor`'s words, and when one line
@@ -803,8 +801,8 @@ the recording of 2026-11-19, for 1014031 call 00 of the set of
 recording of 2026-11-24, or for 1014038 the try `metadata` of the runtime
 move's recordings of 2026-11-26, or for `flop-testnet` 1014039 call 64 of the
 recorded boundary `fixtures/testnet-1014039-boundary-try-1/`, or for `flop-testnet` 1014040 the run
-`meta-304224` of the recorded window `fixtures/testnet-1014040-window/`), read through the one reader `test/helpers/recorded-facts.ts`, and says whether the committed file is that, exit 0 or
-1, and with `--write` writes it. It refuses with exit 2 and one line a `--spec` with a leading zero and a tape that does not hold the metadata. `scripts/cli-checks.mjs` runs the compare for each of the nine lines. A file
+`meta-304224` of the recorded window `fixtures/testnet-1014040-window/`), read through `test/helpers/recorded-facts.ts` (not in this repository), and reported whether the committed file matched, exit 0 or
+1, or with `--write` wrote it. It refused with exit 2 and one line a `--spec` with a leading zero and a tape that did not hold the metadata. In the lab, `scripts/cli-checks.mjs` (not in this repository) ran that compare across the earlier nine lines; `REVIEWED` in this repository now holds twelve reviewed lines (`12` shape files in `shapes/*.json` and `11` diff files in `shapes/diff-*.txt`). A file
 of another format (the two `decoder-shape@2` files are kept in `fixtures/shapes-at-2`) is refused
 by the pin, the diff and the writer's compare, each naming both formats. `pinShape` refuses, and says why, when the spec is not reviewed, the
 chain's genesis is not the one its line was reviewed for, the metadata bytes or the shape file are
@@ -818,10 +816,9 @@ recording of 2026-11-19 for 1014027 and 1014029, at call 02 of the set of 2026-1
 1014031, and in the genesis try of the runtime move's recordings of 2026-11-26 for 1014038, equal to `DEVNET_GENESIS` of `src/status.ts`; the line of testnet, flop-testnet 1014035:
 `0x918abd58...d800`, at p1 of the testnet recording of 2026-11-24; the second line of testnet, flop-testnet 1014039:
 `0x918abd58...d800`, at call 01 of the recorded boundary `fixtures/testnet-1014039-boundary-try-1/`; the third line of testnet, flop-testnet 1014040:
-`0x918abd58...d800`, at anchor 0 of the recorded window `fixtures/testnet-1014040-window/`; `test/genesis-pin.test.ts` holds
-each, asking the one reader of what a recording answered, never a seq). Every pin input carries `genesisHash`, the
-chain's block 0 hash as the node the block was read from answered it, and `pinShape` and the three
-decoding doors refuse any other, right after the spec is found and before any byte is hashed or
+`0x918abd58...d800`, at anchor 0 of the recorded window `fixtures/testnet-1014040-window/`; and the fourth, fifth and sixth lines of testnet, flop-testnet 1014042, 1014047 and 1014049, all on `0x918abd58...d800`, making twelve reviewed lines in all, six of devnet and six of testnet; `test/genesis-pin.test.ts`, not in this repository, held the earlier lines, while `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts` and `test/runtime-testnet-1014049-review.test.ts` hold the later three). Every pin input carries `genesisHash`, the
+chain's block 0 hash as the node the block was read from answered it, and `pinShape` together with the five pin-input doors in `src/scale/block.ts` (`decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf`, `decodeConstantValue` and `escrowAccountOf`)
+refuse any other, right after the spec is found and before any byte is hashed or
 parsed: a reset devnet or a testnet running the same runtime answers the same spec, metadata and
 LastRuntimeUpgrade, and only block 0 tells them apart. A node that lies can lie about block 0 too,
 so this guards against a wrong network, not a lying one. A line holds the facts of the pin it is
@@ -839,7 +836,7 @@ added to `REVIEWED`. Outside `src/scale/`, only `block.ts` may be imported from 
 Two reviewed runtimes. The second line of `REVIEWED` is `tzkv-runtime` 1014020, metadata
 `91294eb6...8238` of 487100 bytes, and `shapes/tzkv-runtime-1014020.json` (sha256 `59ff2f5a...a0f2`,
 491 types), derived by the same `deriveShape` from the metadata the third recording holds at block
-3528528 and a second way from the reference's parse (`test/upgrade-shape.test.ts`). What differs
+3528528 and a second way from the reference's parse (`test/upgrade-shape.test.ts`, not in this repository). What differs
 from 1014014 is `shapes/diff-tzkv-runtime-1014014-1014020.txt`, written by `scripts/shape-diff.mjs`,
 which compares types by structure and never by id: ComputeChannel adds the events
 CapacityReservationRateSet and CapacityReservationDropped, Aleph adds CommitteeSeedFallback to the
@@ -861,7 +858,7 @@ Four reviewed runtimes. The third and fourth lines of `REVIEWED` are `tzkv-runti
 `shapes/tzkv-runtime-1014029.json` (sha256 `11203cea...e587`, 492 types). Both are derived by the same
 `deriveShape`, which needed no change, from the metadata on the tape of the recording of 2026-11-19
 (one node's answers, 16 of 34 calls answered), and a second way from the reference's parse
-(`test/runtime-1014029.test.ts`). The 1014027 metadata is the recorded bytes, checked by sha256.
+(`test/runtime-1014029.test.ts`, not in this repository). The 1014027 metadata is the recorded bytes, checked by sha256.
 What differs from 1014020 is `shapes/diff-tzkv-runtime-1014020-1014027.txt`:
 ComputeChannel adds the events ChannelFeeProfilePinned (index 62) and ValidatorFeeAccrued (index
 63), both also in the outer event enum, which gains new variants of DaRegistry, HasStation and
@@ -875,11 +872,11 @@ Five reviewed runtimes. The fifth line of `REVIEWED` is `tzkv-runtime` 1014031, 
 517 types), derived by the same `deriveShape`, which needed no change, from call 00 of a set of one
 call recordings of 2026-11-20
 (one node's answers, six calls each answered on its first try, two not run), and a second way
-from the reference's parse (`test/runtime-1014031.test.ts`). The metadata is the recorded bytes,
-checked by sha256. The set is read by one reader, `test/helpers/recorded-facts.ts`: it judges each
-call's list and tries, and gives every recording's genesis, metadata, version and
-LastRuntimeUpgrade by what was asked, never by a seq; the helpers of the other recordings ask it too,
-and each reads its recording byte for byte as before (`test/recorded-facts.test.ts`). What differs
+from the reference's parse (`test/runtime-1014031.test.ts`, not in this repository). The metadata is the recorded bytes,
+checked by sha256. In the lab, the set was read by `test/helpers/recorded-facts.ts` (not in this repository): it judged each
+call's list and tries, and gave every recording's genesis, metadata, version and
+LastRuntimeUpgrade by what was asked, never by a seq; the helpers of the other recordings asked it too,
+and each read its recording byte for byte as before (`test/recorded-facts.test.ts`, not in this repository). What differs
 from 1014029 is `shapes/diff-tzkv-runtime-1014029-1014031.txt`: nothing the shapes state of
 Aleph, ComputeChannel, FlopSessionKeys, ModelRegistry, MinerStaking and HwCalibration; the outer event enum
 gains six variants, Assets, Holder, Ledger, Campaign, RetainedBootstrap and RetainedIssuer, each a
@@ -887,18 +884,18 @@ pallet the 1014029 metadata does not hold, at its index in the 1014031 metadata 
 is why the type table grows from 492 to 517: the new pallets' event types are reachable from
 System.Events. No block of 1014031 is decoded yet: the set holds none.
 
-Six reviewed runtimes, one of testnet. The sixth line of `REVIEWED` is `flop-testnet`
-1014035, testnet's runtime, on testnet's genesis `0x918abd58...d800`, the one line not reviewed for
+Six reviewed runtimes at that step, the first of testnet. The sixth line of `REVIEWED` is `flop-testnet`
+1014035, testnet's runtime, on testnet's genesis `0x918abd58...d800`, the first of the six lines reviewed for testnet's genesis rather than
 devnet's: metadata `6f6edec0...d1c0` of 480345 bytes, and `shapes/flop-testnet-1014035.json` (sha256
 `99c388da...7578`, 464 types), derived by the same `deriveShape`, which needed no change, from the
 one answer of `p3-testnet/try-1` in the testnet recording of 2026-11-24
 (two tries, one node's answers, each call answered), and a second way from
-the reference's parse (`test/runtime-1014035.test.ts`). Its genesis is the answer of
+the reference's parse (`test/runtime-1014035.test.ts`, not in this repository). Its genesis is the answer of
 `p1-testnet/try-1` to `chain_getBlockHash [0]`, and its spec the metadata's own `System.Version`.
 The one reader judges each try on its own files (`judgeTries` in `test/helpers/answered-facts.ts`, which reads no file),
 and refuses tries whose `run.json` endpoints differ, so the facts it merges were all asked of one
 endpoint. A devnet head is refused by this line, and a testnet head by each line of devnet, by the pin's check
-6, in words that name the genesis that did not match (`test/genesis-pin.test.ts`). What differs
+6, in words that name the genesis that did not match (`test/genesis-pin.test.ts`, not in this repository). What differs
 from 1014031 is `shapes/diff-tzkv-runtime-1014031-flop-testnet-1014035.txt`: nothing the shapes
 state of Aleph, ComputeChannel, FlopSessionKeys, HwCalibration, MinerStaking and ModelRegistry;
 the outer event enum loses seven variants, Assets, Holder, Ledger, Campaign, RetainedBootstrap,
@@ -910,11 +907,11 @@ of a call does not show in it; the differ that follows params is a later batch. 
 464 types (517 at 1014031). ComputeChannel's
 error enum gains ChannelPriceMissing and ZeroChannelPrice at 142 and 143, which the shape does not
 state: a test names a Module error at either by 1014035's own error enum and finds it unknown at
-1014031 (`test/runtime-1014035-events.test.ts`). It names an error only when bytes 1 to 3 of its
+1014031 (`test/runtime-1014035-events.test.ts`, not in this repository). It names an error only when bytes 1 to 3 of its
 four bytes are zero; else it gives no name, and the door's event shows the bytes as they are.
-No recorded testnet block, event, extrinsic or
-storage value is decoded: the recording reads no `System.LastRuntimeUpgrade`, so the tests pin the
-line with a record they make of its spec name and version, and decode only events they make.
+No recorded `1014035` block, event, extrinsic or
+storage value is decoded from that recording: it reads no `System.LastRuntimeUpgrade`, so its historical tests pinned the
+line with a record they made of its spec name and version and decoded only events they made (later testnet fixtures in `fixtures/testnet-1014039-boundary-try-1/`, `fixtures/testnet-1014040-window/`, `fixtures/payment-*-with-channel/`, `fixtures/testnet-1014047-candidate/`, `fixtures/testnet-1014049-candidate/` and `fixtures/testnet-1014049-note/` decode recorded testnet blocks, events and storage values).
 
 Seven reviewed runtimes, the runtime move. The seventh line of `REVIEWED` is `tzkv-runtime`
 1014038 on devnet's genesis, after testnet's line, so testnet's is still the sixth: metadata
@@ -922,7 +919,7 @@ Seven reviewed runtimes, the runtime move. The seventh line of `REVIEWED` is `tz
 `40d339fa...a28c`, 520 types), derived by `deriveShape` from the
 one answer of the try `metadata` in the five recordings of 2026-11-26
 (one or two calls each, one node's answers, each call answered), and a second way from the reference's parse
-(`test/runtime-1014038-move.test.ts`). The try `metadata` was asked at the finalized head the try
+(`test/runtime-1014038-move.test.ts`, not in this repository). The try `metadata` was asked at the finalized head the try
 `head` answered, and so was the try `pinned`, whose `System.LastRuntimeUpgrade` names the line.
 Its genesis is the answer of the try `genesis` to `chain_getBlockHash [0]`. The one reader judges
 the five tries on their own files (`recordedMove`, through `judgeTries`). The line and the file are
@@ -961,7 +958,7 @@ parent, a header that hashes to the hash asked, the hash asked at its own height
 LastRuntimeUpgrade that names the line; it is pinned with its parent's metadata. RULES.md section 10
 names this line as its recorded boundary exception.
 
-Nine reviewed runtimes, three of testnet. The ninth line of `REVIEWED` is `flop-testnet`
+Nine reviewed runtimes at that step, three of testnet (twelve reviewed runtimes in all once lines ten through twelve, `flop-testnet` `1014042`, `1014047` and `1014049` below, are included: six of devnet and six of testnet). The ninth line of `REVIEWED` is `flop-testnet`
 1014040 on testnet's genesis `0x918abd58...d800`: metadata `0014d425...d9d4` of 483008 bytes, and
 `shapes/flop-testnet-1014040.json` (sha256 `40bd7ea5...b36e`, 466 types), derived by `deriveShape`,
 which needed no change, from the run `meta-304224` of the recorded window
@@ -984,12 +981,12 @@ settlement events the window holds are settlements without their proof. The bloc
 began is not known. RULES.md section 10 names this line as its recorded window exception.
 
 No caller can change what was reviewed. `REVIEWED` and each line, `STATED_TABLE` with each pallet,
-entry list and entry, `STATED_ENTRIES` and each pair, `STATED_CONSTANT_TABLE` and `STATED_CONSTANTS`
-the same way, `ABSENT`,
+entry list and entry, `STATED_ENTRIES` and each pair, `STATED_CONSTANT_TABLE` and `STATED_CONSTANTS`,
+`SCOPED_TABLES` with each scoped rule, pallet, entry and constant, `ABSENT`,
 `PRIMITIVES` and `HASHERS` are frozen when their module loads, and `pinShape`, `decodeBlockEvents`,
-`decodeStorageValue`, `decodeConstantValue` and `runtimeOfBlock` each answer a fresh copy of the line
+`decodeStorageValue`, `storageKeyOf`, `decodeConstantValue` and `runtimeOfBlock` each answer a fresh copy of the line
 (`reviewedCopy`), so a write to an answer changes nothing a later call pins
-(`test/reviewed-frozen.test.ts`).
+(`test/reviewed-frozen.test.ts`, not in this repository).
 
 Which runtime reads a block. A block is in the encoding of the runtime that executed it, and
 `System.LastRuntimeUpgrade` at the block names that runtime. `runtimeOfBlock` in
@@ -1005,7 +1002,7 @@ block itself: those answer for the next block, so at a block that carries an upg
 new runtime though the old one executed it. On the third recording
 (`fixtures/recording-20261112080132-05842a6db1e9c890` (kept in the lab, not in this repository)) block 3528528 decodes under 1014014 with the
 metadata recorded at its parent, to its 64 events, and 3528529 and 3530299 under 1014020, event by
-event as the reference reads them (`test/upgrade-decode.test.ts`).
+event as the reference reads them (`test/upgrade-decode.test.ts`, not in this repository).
 
 Storage values. `decodeStorageValue` in `src/scale/block.ts` takes the pin input, the pallet and
 entry names, the SCALE bytes of each key part, the storage key that was asked (as the tape holds
@@ -1018,7 +1015,7 @@ asked, refused when its length is not the length of the key `src/scale/storage-k
 that entry and those parts (never turned into text) or when a byte differs, so a value is never
 read under another entry or account, and no refusal prints it; then the answer, refused when it is
 not null and not one whole value of the entry's type, a byte after it included, or undefined. The
-three doors (`decodeStorageValue`, `decodeBlockEvents`, `pinShape`) trust no object they are
+six object-input pin doors (`decodeStorageValue`, `decodeBlockEvents`, `storageKeyOf`, `decodeConstantValue` and `escrowAccountOf` in `src/scale/block.ts`, together with `pinShape` in `src/scale/shape.ts`) trust no object they are
 handed: an input that is not an object is a refusal; anything thrown while a field is read (a
 getter, a Proxy trap) is a refusal with a fixed text, never the foreign error's message; bytes are
 taken only from a real Uint8Array, known by its internal slot and never by its prototype (another
@@ -1033,8 +1030,8 @@ from a default. Numbers and accounts come in the decoder's forms: every integer 
 string, an account 0x and 32 bytes of hex.
 
 Bounds on hostile input, the metadata included. Every exported function of `src/scale/` ends in a
-value or a `ScaleError` (the three doors in a value that may be a refusal), for the inputs its
-types allow, and the three doors for any input at all. Metadata or a value of more than 16 MiB is refused unread. A count is
+value or a `ScaleError` (`pinShape`, `runtimeOfBlock`, `decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf` and `decodeConstantValue` in a value that may be a refusal, and `escrowAccountOf` in an account hex string or `null`), for the inputs its
+types allow, and the six object-input pin doors (`pinShape`, `decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf`, `decodeConstantValue` and `escrowAccountOf`) for any input at all. Metadata or a value of more than 16 MiB is refused unread. A count is
 refused when it claims more than the bytes left, before anything is read or built for it, so
 nothing is sized from an untrusted length. A type nests at most 32 levels (`MAX_DEPTH`). One decode
 takes at most `1024 + 8 * bytes` steps (`valueBudget`), one step for each type it visits, and a
@@ -1058,10 +1055,10 @@ the reference, the metadata parser on every kind and every refusal, the decoder'
 the three storage keys read by hand, all twelve recorded blocks of events with the numbers read by
 hand at block 3479299, the shape pin and its refusals, the type closure, the reference, hostile
 bytes, and the review's defects, gaps and held attacks. On the third recording,
-`test/upgrade-storage.test.ts` decodes our twelve records at 3528527 and at 3530299 under each
+`test/upgrade-storage.test.ts` (not in this repository) decoded our twelve records at 3528527 and at 3530299 under each
 block's own runtime (the same bytes and values both sides, each the reference's), and the deny list
 test's reads at 1014014 held to its results file. On the second recording
-(`fixtures/recording-20261112004113-0b2b505d2d4b703b` (kept in the lab, not in this repository)), `test/storage-values.test.ts` decodes all 28
+(`fixtures/recording-20261112004113-0b2b505d2d4b703b` (kept in the lab, not in this repository)), `test/storage-values.test.ts` (not in this repository) decoded all 28
 storage reads through `decodeStorageValue` (22 of the session, nonce, breaker and channel entries,
 6 of System.Events) and holds each of the 22 to what two devnet session tests recorded in
 their `results.json` files. Every field of every one of the 21 stored entry values has a source,
@@ -1147,23 +1144,26 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `src/tape.ts` | the recording of a live run, and its replay, which refuses any request that is not next |
 | `src/rpc-head.ts`, `src/live-source.ts` | the RPC answers turned into a head, and the Source over a transport |
 | `src/upgrade-watch.ts` | the two reads at the finalized head turned into the upgrade watch, and its comparison with the one before |
+| `src/network-profile.ts` | network profile definitions (`devnet` and `testnet`) for live runs and static live-page rendering |
 | `src/live-run.ts`, `src/live-bin.ts` | one live run and its files, and the command |
-| `src/net-root.ts` | the one module that names the real socket class and HTTP call: the live command and the recorder take their transport from it |
+| `src/live-page.ts`, `src/live-page-bin.ts` | offline public static site builder from a verified live reading folder (and optional `--board-recording`) with withheld-account enforcement |
+| `src/payment-check.ts`, `src/record-payment.ts`, `src/fee-level.ts`, `src/miner-board.ts` | offline testnet settlement verification, read-only payment bundle recorder, recorded block fee-level reader, and recorded miner participation board |
+| `src/net-root.ts` | the one module that names the real socket class and HTTP call: the live command (`src/live-bin.ts`), the recorder (`src/record-bin.ts`) and `record-payment` in `src/cli.ts` take their transport from it |
 | `src/sums.ts` | the one form of `SHA256SUMS`, and the check of a folder against it, for the runs that write it and the readers that check it |
 | `src/run-command.ts` | what the live run and the recorder share: exit codes, flags, `SHA256SUMS` over the folder, how the command ends |
 | `src/requests.ts`, `recordings/requests.json` | the request list's form, and the lab's list to be recorded next (`recordings/requests.json` is not in this repository) |
-| `recordings/requests-inputs.json`, `test/helpers/requests/` | the inputs of the seventh list (`recordings/requests-inputs.json` is not in this repository), each with the file and field it comes from; the core that turns a plan into calls (`core.ts`), and one plan module per list (`list-2.ts` to `list-7.ts`) |
-| `scripts/fill-rerun-results.mjs`, `test/helpers/rerun-fill.ts`, `test/helpers/batch-answer.ts` | the fill of the session rerun's `results.json` from the fourth recording (`--out <file>`), through `src/scale/block.ts` and the reader of a batch answer, which refuses and never guesses |
-| `scripts/fill-encoder-results.mjs`, `test/helpers/encoder-fill.ts`, `test/helpers/recorded-encoder.ts`, `test/helpers/block-fill.ts` | the fill of the encoder test's final record, `results.final.json`, from the fifth recording (`--out <file>`), through `src/scale/block.ts`; and what it shares with the rerun's fill |
-| `scripts/fill-batch-recorded.mjs`, `test/helpers/batch-fill.ts` | the fill of the batch's recorded file, `devnet-run.recorded.json`, from the seventh recording (`--out <file>`), through `src/scale/block.ts` |
-| `scripts/write-miner-list.mjs`, `test/helpers/miner-list.ts`, `test/helpers/recorded-batch.ts` | the writer of the miner list, `listed.json` (`--out <file>`), from the seventh recording's key listings, each key built again through `storageKey`; and the one reader of that recording |
-| `scripts/write-requests.mjs`, `scripts/ts-resolve.mjs`, `test/helpers/requests-list.ts` | the writer of `recordings/requests.json` in the lab (`--out <file>`, not in this repository), through the current list's plan, the same the tests use, run under Node's own type stripping with a hook that resolves a relative .js import from a .ts module to the .ts file |
+| `recordings/requests-inputs.json`, `test/helpers/requests/` | the inputs of the seventh list (`recordings/requests-inputs.json` is not in this repository); `core.ts` and the five shipped plan modules `list-2.ts` to `list-6.ts` (`test/helpers/requests/list-7.ts` is not in this repository) |
+| `test/helpers/batch-answer.ts`, `scripts/fill-rerun-results.mjs`, `test/helpers/rerun-fill.ts` | strict `state_queryStorageAt` batch-answer reader (`test/helpers/batch-answer.ts`, shipped here), and the lab fill of the session rerun's `results.json` from the fourth recording (`scripts/fill-rerun-results.mjs` and `test/helpers/rerun-fill.ts` are not in this repository) |
+| `scripts/fill-encoder-results.mjs`, `test/helpers/encoder-fill.ts`, `test/helpers/recorded-encoder.ts`, `test/helpers/block-fill.ts` | lab fill helpers for the encoder test's `results.final.json` from the fifth recording (all four files are not in this repository) |
+| `scripts/fill-batch-recorded.mjs`, `test/helpers/batch-fill.ts` | lab fill of `devnet-run.recorded.json` from the seventh recording (both files are not in this repository) |
+| `scripts/write-miner-list.mjs`, `test/helpers/miner-list.ts`, `test/helpers/recorded-batch.ts` | lab writer of `listed.json` from the seventh recording's key listings and its recording reader (all three files are not in this repository) |
+| `scripts/ts-resolve.mjs`, `scripts/write-requests.mjs`, `test/helpers/requests-list.ts` | Node type-stripping `.js`-to-`.ts` import hook (`scripts/ts-resolve.mjs`, shipped here), and the lab writer of `recordings/requests.json` (`scripts/write-requests.mjs` and `test/helpers/requests-list.ts` are not in this repository) |
 | `src/record-run.ts`, `src/record-bin.ts` | one record run and its files, and the command |
 | `src/recording.ts` | the reader contract for a recording |
-| `src/scale/`, `src/hash/` | the decoder, pure: reader, hashes, metadata, decode by type, storage keys, events, the shape pin and the one entry point for a block's events ([Decoder](#decoder)) |
+| `src/scale/`, `src/hash/` | the decoder, pure: reader, hashes, metadata, decode by type, storage keys, events, the shape pin and the `src/scale/block.ts` entry module ([Decoder](#decoder)) |
 | `shapes/` | the reviewed shape files, one for each runtime spec the decoder may read, and the diff of each against the one before |
 | `scripts/shape-diff.mjs` | what differs between two shape files for the fields the script follows: types compared by structure, but a type reached only through a type parameter is not followed (see the header of the script) |
-| `scripts/write-shape.mjs`, `test/helpers/shape-file.ts` | the writer of a reviewed shape file (`--spec <version>`, with `--spec-name` and `--genesis` where two lines share a version, `--write` to write), from the metadata found by the line's sha256 on the tape that holds it (`test/helpers/recorded-upgrade.ts` `reviewedMetadata`); without `--write` it compares, exit 0 or 1 |
+| `scripts/write-shape.mjs`, `test/helpers/shape-file.ts` | lab writer and compare tool for a reviewed shape file from recorded metadata via `test/helpers/recorded-upgrade.ts` (`scripts/write-shape.mjs`, `test/helpers/shape-file.ts` and `test/helpers/recorded-upgrade.ts` are not in this repository) |
 | `src/published.ts` | the reader contract for a `latest/` folder ([Published readings](#published-readings)) |
 | `src/snapshot.ts`, `src/cli.ts` | one pass and the command line |
 | `src/snapshot-check.ts`, `src/mcp-bin.ts` | every check a snapshot must pass before the MCP binary serves it, each by name, and the binary that reads, checks and serves it |
@@ -1172,11 +1172,11 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `tools/recount.py` | independent census recount, written from RULES.md alone |
 | `fixtures/` | saved scenarios; `meta.json` says which values are real and which are made up; `live-*` and `memory-*` are synthetic tapes; `published-*` are real published readings, with their provenance; `recording-*` are real recordings, byte for byte, each with the request list it was made from: this repository holds the first (compute channel events) and the sixth (the two channel settles); the second, third, fourth, fifth and seventh stay in the lab and are not in this repository |
 | `mutants/` | the injected bugs and the tests that must catch them |
-| `test/setup.ts` | the runtime block on every network and process path, its one exemption (`runShell`, for `test/publish-shell.test.ts` only, a file that is gone, so no file uses it), the leftover attempt check, and the attempts journal |
+| `test/setup.ts` | the runtime block on every network and process path, its one exemption (`runShell`, for `test/publish-shell.test.ts` only, a file that is gone and not in this repository, so no file uses it), the leftover attempt check, and the attempts journal |
 | `test/global-setup.ts`, `scripts/attempts-check.mjs` | the journal check once every test file has ended, and again after the run |
 | `scripts/tracked.mjs` | the copy of exactly the tracked files that the mutation runner and the canary work in |
 | `package.json` scripts | `npm run check` typechecks, builds, and runs the tests; the former `scripts/check.sh` is not shipped |
-| `scripts/mutate.mjs`, `scripts/mutate-why.mjs`, `scripts/mutate-canary.mjs` | the mutation runner, the lines it writes to stderr when its result is not a pass, and its self-test |
+| `scripts/mutate.mjs`, `scripts/mutate-why.mjs`, `scripts/mutate-canary.mjs` | the mutation runner and its stderr formatter (`scripts/mutate.mjs` and `scripts/mutate-why.mjs`), plus its lab self-test (`scripts/mutate-canary.mjs` is not in this repository) |
 | `test/helpers/interleaved-fastest.ts` | the timing ratio of the wall clock tests: the fastest of 15 interleaved samples of each case, never decided early, its clock an argument (`test/interleaved-fastest.test.ts`) |
 | `tsconfig.json`, `tsconfig.check.json` | the build (`src` only, with declarations) and the typecheck (`src` and `test`) |
 | `package.json` `exports`, `test/package-exports.test.ts` | what another package may import: `channel-cost`, `recording`, `scale/block` and the shape files ([Decoder](#decoder)) |
@@ -1184,11 +1184,15 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `scripts/check-lib.sh`, `scripts/check-canary.mjs` | the step runner, signal handling and finalize of the check, and the canary that cuts it on a driver of its own |
 | `scripts/fee-inventory.mjs` | after building, run `node scripts/fee-inventory.mjs ROOT [ROOT ...]` to list fees from saved recordings and summarize fee-rule replay by runtime |
 | `scripts/compare-recount.mjs` | TypeScript census against the Python recount, per fixture |
-| `scripts/cli-checks.mjs` | the command line wiring, end to end |
+| `scripts/cli-checks.mjs` | historical lab end-to-end command-line check script (not in this repository) |
 | `scripts/source-scan.mjs` | the syntax tree scan of src and its self-test |
-| `scripts/consistency.mjs`, `scripts/consistency-canary.mjs` | page, feeds and MCP against the snapshot, and the tampers that prove it bites |
+| `scripts/consistency.mjs`, `scripts/consistency-canary.mjs` | page, feeds and MCP against the snapshot (`scripts/consistency.mjs`), and its lab tamper canary (`scripts/consistency-canary.mjs` is not in this repository) |
 | `scripts/mcp-transcript.mjs`, `scripts/mcp-exchanges.mjs` | drives the real MCP binary over stdio, and the exact list of exchanges the output check holds the transcript to |
-| `scripts/test-report-check.mjs`, `test/test-counts.json` | the test report read again: every file ran its pinned number of tests, nothing skipped but the invalid UTF-8 page filename test outside Linux |
+| `scripts/check-release-cut.mjs` | plain-filesystem standalone release-cut and package hygiene check (no `.git`, `node_modules` or unpinned symlinks) |
+| `scripts/replay-1014049-note.mjs`, `scripts/note-fees.mjs`, `scripts/note-recordings.mjs` | offline replay and helper modules for the `flop-testnet` `1014049` runtime switch, fee examples, evidence totals and multiplier bundles |
+| `scripts/test-cost-reader.mjs`, `scripts/test-first-five-minutes.mjs`, `scripts/test-package-description.mjs`, `scripts/test-payment-contract.mjs`, `scripts/test-payment-example.mjs`, `scripts/test-payment-quickstart.mjs`, `scripts/test-payment-refusal-guide.mjs` | Node `--test` integration and documentation suites covering `channel-cost`, the top quickstart guides, package metadata, `check-payment`, `fee-level`, `replay-1014049-note.mjs` and `PAYMENT-REFUSALS.md` |
+| `scripts/timings.mjs` | per-step timing summary formatter for check runs |
+| `scripts/test-report-check.mjs`, `test/test-counts.json` | historical lab test-count report checker and count pin file (both not in this repository) |
 
 ## Offline recording reader
 
@@ -1354,10 +1358,7 @@ To see FLOP beside each exact native amount, run `node dist/cli.js check-payment
 
 What it does, in order:
 
-- Reads the folder as a recording through `readAnsweredRecording`: its `SHA256SUMS`, `run.json`,
-  `tape.jsonl` and the request list `requests.json` in the same folder, from the endpoint
-  `rpc wss://testnet.flop.network`. A recording with a failed call or a file that does not match its
-  sums is refused.
+- Reads `--recording` (`paymentCalls` in `src/payment-check.ts`) as either a multi-run payment bundle (`lists/<name>.json` paired with `runs/<name>/{run.json,tape.jsonl,SHA256SUMS}`, as written by `record-payment` and used by every passing payment fixture including `fixtures/payment-318078` and `fixtures/payment-456258-with-channel`) or a single-run recording folder (`requests.json`, `run.json`, `tape.jsonl` and `SHA256SUMS` in the same folder, as in the refusal fixture `fixtures/payment-396572`), checking each run through `readAnsweredRecording` against the endpoint `rpc wss://testnet.flop.network`. A run with a failed call or a file that does not match its sums is refused.
 - Needs exactly one `System.Events` read in it, and takes that block's hash, header and height from
   the same recording.
 - Names the runtime that executed the block from `System.LastRuntimeUpgrade` at that hash, through
@@ -1435,11 +1436,13 @@ node dist/live-page-bin.js \
   --ours /path/to/withheld-accounts.txt \
   --now 2026-12-04T03:00:00Z \
   --network testnet \
-  --max-age 3600
+  --max-age 3600 \
+  [--board-recording /path/to/miner-board-window]
 ```
 
 - `--ours` is required (one SS58 or 64-hex account per line; comments start with `#`); any malformed entry exits `2`, and any matching account found in `index.html` or any JSON artifact exits `4` before writing `site/`.
-- Every figure cites its verified source (`status.json`, `upgrade.json`, `snapshot.json`, `run.json`, optional `board.json`), unknown or unconfigured reads stay blank grey (`unknown`, never `ok` or `0`), and `SHA256SUMS` covers every emitted file.
+- Optional `--board-recording <dir>` supplies a recorded testnet window for `miner-board` and is the input that causes `buildPublicSite` (`src/live-page.ts`) to emit `board.json` (omitted when `--board-recording` is not passed).
+- Every figure cites its verified source (`status.json`, `upgrade.json`, `snapshot.json`, `run.json`, and `board.json` when `--board-recording` is supplied), unknown or unconfigured reads stay blank grey (`unknown`, never `ok` or `0`), and `SHA256SUMS` covers every emitted file.
 
 ## Compare a settlement with the recorded fee split
 
@@ -1532,8 +1535,6 @@ The earlier sample contains three blocks. The later window has one runtime marke
 
 Append `multipliers` to replay the five switch and lifecycle bundles. The carrier (1024892) has a header and events only. For 1024893, settlement at 1064136, and opening and timeout at 1064137, the replay prints the reviewed fee-level reader's multiplier at the exact parent and cites the tape sequence. The two bundles at 1064137 observe the same block. These values describe recorded blocks.
 
-# Release 11 draft
-
 ## Read the cost of a complete recorded channel path
 
 A channel opening that accepts an offer counts as one opening step, alongside its recorded fee and escrow. If an opening acknowledges an earlier force-open request, the additional escrow at acknowledgement stays UNKNOWN.
@@ -1548,4 +1549,3 @@ The checker reads each folder independently and names the recording that supplie
 
 To ask about a different recorded fee level, add `--fee-at TARGET_DIR`. The observed wallet answer stays visible. Even when the target multiplier is known, the projected fee and wallet answer stay UNKNOWN on the recorded testnet runtimes because their fee rule has yet to pass replay.
 
-The root README updates the observatory test count and labels the unmeasured imd-hire results. The observatory README names the `text`, `human` and `json` formats for payment fee splits, explains how to join wallet recordings, and points to the offline fee inventory.

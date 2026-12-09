@@ -512,12 +512,12 @@ Tests fail if any attempt is left in the log.
   `src` passes it; the runtime block in the tests covers that.
 - One exemption, for the composition root of every network read. `src/net-root.ts` may name
   `WebSocket` and `fetch`, each once, and only as the values of the plain properties of the one
-  object literal it hands to `new NetTransport(...)`. The live command (`src/live-bin.ts`) and the
-  recorder (`src/record-bin.ts`) both take their one transport from it. The syntax tree scan holds it to that form: no shorthand,
+  object literal it hands to `new NetTransport(...)`. The live command (`src/live-bin.ts`), the
+  recorder (`src/record-bin.ts`) and `record-payment` in `src/cli.ts` all take their real transport from it. The syntax tree scan holds it to that form: no shorthand,
   computed, method or getter property, no other callee, no second argument, no second use of either
   name, and every other rule still applies there. The historical independent text check in
-  `test/guard.test.ts` is not in this repository. No other module gets the exemption, the two
-  commands included, nor a `net-root.ts` in a subfolder. The syntax-tree scan tests the
+  `test/guard.test.ts` is not in this repository. No other module gets the exemption, those three
+  entry modules included, nor a `net-root.ts` in a subfolder. The syntax-tree scan tests the
   restriction on samples before scanning. Every other module reaches the network only through
   the transport it is handed, so a test hands it fakes.
 - `tools/recount.py` has its own source restriction tests in `tools/test_recount.py`: they walk
@@ -660,7 +660,7 @@ blank on the page and `null` in JSON and MCP.
     browser keeps the first of two with one name and another reader may keep the last;
   - only the renderer's own stylesheet, which sets no property that can hide a value, shrink it
     to nothing or paint it invisible (`test/page.test.ts` reviews each property it sets).
-- Every table carries `data-section` (`status`, `escrow`, `census` or `drift`), holds only keys
+- Every table carries `data-section` (`status`, `upgrade`, `escrow`, `census` or `drift`), holds only keys
   of that section, and sits under that section's heading. The headings are Network status,
   Runtime upgrade, Escrows, Census and Spec drift, in that order. The upgrade watch's two states are
   words like a health: `unknown` is a blank grey cell with `data-v="unknown"`, and a null watch is one
@@ -1042,8 +1042,8 @@ for everything it reads.
   keys in one fixed order, built from the 1014020 metadata; each step's block whole by
   `chain_getBlock` at its hash; and for each step signed with a mortal era the hash at the era's
   birth height, which the step's signature binds. 32 calls. It reads `System.Account`, which
-  `decoder-shape@3` states. Its recording is a fixture; the encoder test's final record is
-  filled from it through the door, beside the run time record, which is never rewritten. A read the
+  `decoder-shape@3` states. It is recorded in the lab (`fixtures/recording-20261113182100-8769e8d2841bf49a`, not in this repository); the encoder test's final record was
+  filled from it in the lab through the door, beside the run time record, which is never rewritten. A read the
   node holds nothing for is written as not stored, never as the entry's default: an account, the
   session and the channel `{ "absent": true }`, the session nonce and the breaker `"absent"`; null is
   unknown. No observatory test or script imports the research folders' checkers that need imd-flop.
@@ -1075,7 +1075,7 @@ for everything it reads.
   and the live run uses the selected profile's RPC address. Any other
   address, an https host of the list among them, is refused as wrong flags where the flags are
   read: exit 2, before any folder or transport is made, so no socket is made and nothing is sent.
-  The list is in source: a host joins it only by a reviewed change of `src/net.ts`, never from a
+  The list is in source: a host joins it only by a reviewed change of `ALLOWED_HOSTS` in `src/rpc-address.ts` (re-exported by `src/net.ts`), never from a
   file, an argument or the environment alone. The composition root hands the address to the one
   transport (`realTransport(answerLimits, timeLimits, rpcUrl)`), which holds it to `offRpcList`
   when it is built (it refuses, records the attempt and makes no socket) and to its allow list
@@ -1160,8 +1160,8 @@ below.
   entry the reviewed shape states, at a pinned block; and the value of a constant the reviewed
   shape states, for a pinned runtime. Each event gets its pallet name and index,
   its name and variant index, its fields and its phase. The storage it reads: the 25 stated
-  entries listed below (`STATED_ENTRIES`). The constants it reads: the 11 listed below
-  (`STATED_CONSTANTS`).
+  entries in the base table listed below (`STATED_ENTRIES`), plus the runtime-scoped entries `SCOPED_TABLES` merges through `tablesFor(specName, specVersion)` (`26` entries on `tzkv-runtime` `1014038`; `39` entries on `flop-testnet` `1014042`, `1014047` and `1014049`). The constants it reads: the 11 base constants listed below
+  (`STATED_CONSTANTS`), plus the 2 runtime-scoped constants `SCOPED_TABLES` merges for `flop-testnet >= 1014042` (`13` constants on `1014042`, `1014047` and `1014049`).
 - Absent from a runtime is not absent from storage. A stated entry or constant the pinned
   runtime's metadata does not hold (the shape states it `{ "absent": true }`) is refused by either
   door in words that name the spec and the entry or constant. It is never answered as nothing
@@ -1188,7 +1188,7 @@ below.
   stated; (3) the pin; (4) the key parts, read by index once the list holds exactly as many as the
   entry takes, then the key asked; (5) the answer, bytes or null, and undefined is refused. Each
   field is read once, when its step comes.
-- The doors trust no input object. `decodeStorageValue`, `decodeBlockEvents` and `pinShape` refuse
+- The doors trust no input object. `decodeStorageValue`, `decodeBlockEvents`, `storageKeyOf`, `decodeConstantValue` and `escrowAccountOf` in `src/scale/block.ts`, together with `pinShape` in `src/scale/shape.ts`, refuse
   an input that is not an object; anything thrown while a field is read (a getter, a Proxy trap)
   is a refusal with a fixed text of ours, never the foreign error's message; bytes are taken only
   from a real Uint8Array, known by its internal slot and never by its prototype (a Uint16Array or a
@@ -1220,11 +1220,9 @@ below.
   (`PURE_GLOBALS`), declares no name of a global, and takes no `.random`, by a member or by
   destructuring. The source scan holds it to this (section 4), and refuses TypeScript runtime
   constructs it does not analyze in the pure-folder free-name pass.
-- The shape pin. Real chain data is decoded only through `decodeBlockEvents` and
-  `decodeStorageValue` in `src/scale/block.ts`, and only when `pinShape` in `src/scale/shape.ts`
-  pins the block. Outside
-  `src/scale/`, a src module may import from it only `block.ts`, which the source scan checks. Both
-  functions read each field of their input exactly once and copy every byte array, then hash,
+- The shape pin. Real chain data is decoded and derived outside `src/scale/` only through `src/scale/block.ts` (`runtimeOfBlock`, `decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf`, `decodeConstantValue`, `escrowAccountOf`, `hasExactExtrinsicLength` and `reviewedGenesisOf`), with block, storage, key, constant and escrow operations gated by `pinLine` / `pinShape` in `src/scale/shape.ts`. Outside
+  `src/scale/`, a src module may import from it only `block.ts`, which the source scan checks. The pinned doors
+  read each field of their input once and copy every byte array, then hash,
   measure, parse and decode that one copy. `pinShape` refuses, and names the reason, when:
   1. the spec name and version are not in `REVIEWED`,
   2. the metadata bytes differ in length or sha256 from the reviewed bytes for that spec,
@@ -1250,8 +1248,8 @@ below.
   reviewed for: the answer to `chain_getBlockHash [0]` on the recording whose tape holds the
   line's metadata. Every pin input carries the chain's genesis hash, `genesisHash`: the hash of
   block 0 of the chain the block was read from, as the node answered `chain_getBlockHash [0]`,
-  handed in by the caller. `pinShape`, `decodeBlockEvents`, `decodeStorageValue` and
-  `decodeConstantValue` all take it. A genesis that is not a string of at most 256 characters,
+  handed in by the caller. `pinShape`, `decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf`,
+  `decodeConstantValue` and `escrowAccountOf` all take it (and `runtimeOfBlock` takes `genesisHash` alongside `LastRuntimeUpgrade`). A genesis that is not a string of at most 256 characters,
   or is missing, is refused when the input is read, before the spec is looked up. Check 6 runs
   right after check 1 and before any byte is hashed or parsed: a genesis not in its one form, 0x
   and 64 lower case hex, is refused in words that do not echo it, and one no line of the spec was
@@ -1262,7 +1260,7 @@ below.
   about block 0 too. `runtimeOfBlock` takes the genesis too: it names a line only
   for the chain that line was reviewed for, by the same check 6, and the pin checks it again.
 - The shape file, `flop-observatory/decoder-shape@5`, holds the spec and one section for each
-  pallet of `STATED_TABLE` in `src/scale/shape.ts`, the one frozen table of what the shape states:
+  pallet of the runtime's merged stated table (`tablesFor(specName, specVersion)` in `src/scale/shape.ts`, combining base `STATED_TABLE` with any matching rules of frozen `SCOPED_TABLES`):
   each pallet by its name and its section (the name in snake case), each entry by its name and its
   key (the name in snake case). A section holds the pallet's index, its storage prefix (so a
   changed prefix changes the file) and each stated entry with its modifier, hashers, key type,
@@ -1283,7 +1281,7 @@ below.
   the file's sorted order: `shapeText` sorts a section's keys, so the part sits among the
   section's entries where its name sorts. Each constant in it has its type's name and its value
   bytes as hex; a section with no stated constant has no such part. `STATED_CONSTANTS` is derived
-  from that table. No line of either table names a spec version: a stated entry or constant a
+  from that table. No line of base `STATED_TABLE` or `STATED_CONSTANT_TABLE` names a spec version, while `SCOPED_TABLES` adds four frozen runtime-scoped rules gated by `specName` and `specVersion` (`devnet-1014038-market-state` adding `ModelRegistry.MarketStates` for `tzkv-runtime` `1014038`; `testnet-1014042-fee-multiplier` adding `TransactionPayment.NextFeeMultiplier`, `testnet-1014042-existential-deposit` adding `Balances.ExistentialDeposit`, and `testnet-1014042-voucher` adding 13 voucher, asset, hold, ledger, campaign, bootstrap, mint, timestamp and pause entries plus `Ledger.MaxInstruments` for `flop-testnet >= 1014042`, enforced by `isStatedEntryFor` and `isStatedConstantFor`). Within a runtime's merged table, a stated entry or constant that
   runtime's metadata does not hold is written `{ "absent": true }`, the one absent form, and adds
   no type. `deriveShape` refuses metadata that lacks a stated pallet, or whose stated pallet has no
   storage part: the absent form is for an entry or a constant, never for a pallet's whole storage.
@@ -1363,7 +1361,7 @@ below.
   been decoded yet. Steps 3 to 6 were.
 - The sixth line is `flop-testnet` 1014035 on the chain of genesis
   `0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800`: testnet's chain,
-  the one line not reviewed for devnet's genesis, with metadata sha256
+  the first of six lines reviewed for testnet's genesis rather than devnet's, with metadata sha256
   `6f6edec085d80a4a886a89012990caa7c5b8a7f487dd51e494ea4ef7c32bd1c0` of 480345 bytes and
   `shapes/flop-testnet-1014035.json`. Its metadata is the one answer of `p3-testnet/try-1`, asked at
   the finalized head `p1-testnet/try-1` answered, and its genesis is the answer of `p1-testnet/try-1`
@@ -1373,10 +1371,10 @@ below.
   refuses tries whose `run.json` endpoints differ. The
   line's spec name and version are the metadata's own `System.Version`: no call asked the runtime
   version. No call read `System.LastRuntimeUpgrade`, and nothing in this repository decodes a recorded
-  testnet block, event, extrinsic or storage value: the tests pin the line with a record of its
-  spec name and version that they make (`reviewedRuntime`, which makes one only for a recording that
-  read no LastRuntimeUpgrade at all), and they decode only events they make. A block of devnet is
-  refused by this line, and a block of testnet by every other line, each by check 6 in words that
+  `1014035` block, event, extrinsic or storage value: its historical tests pinned the line with a record of its
+  spec name and version that they made (`reviewedRuntime`, which makes one only for a recording that
+  read no LastRuntimeUpgrade at all), and decoded only events they made. A block of devnet is
+  refused by this line, and a block of testnet by every devnet line, each by check 6 in words that
   name the genesis that did not match. So section 10's steps 1 and 2 were not followed for it: the
   recording holds no blocks and no events, and no block of 1014035 has been decoded. Steps 3 to 5
   were.
@@ -1446,9 +1444,9 @@ below.
   The version and the metadata read at the block itself are never used to choose: they answer for
   the next block.
 - No caller can change what the decoder has reviewed. `REVIEWED` and each of its lines,
-  `STATED_TABLE` with each pallet, entry list and entry in it, `STATED_ENTRIES` and each pair in it, `STATED_CONSTANT_TABLE` and `STATED_CONSTANTS` the same way, `ABSENT`, and the parser's `PRIMITIVES` and `HASHERS` are frozen when
+  `STATED_TABLE` with each pallet, entry list and entry in it, `STATED_ENTRIES` and each pair in it, `STATED_CONSTANT_TABLE` and `STATED_CONSTANTS`, `SCOPED_TABLES` with each scoped rule, pallet, entry and constant in it, `ABSENT`, and the parser's `PRIMITIVES` and `HASHERS` are frozen when
   their module loads. No reference to a line ever leaves `src/scale`: `pinShape`,
-  `decodeBlockEvents`, `decodeStorageValue`, `decodeConstantValue` and `runtimeOfBlock` each answer a fresh copy, made by
+  `decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf`, `decodeConstantValue` and `runtimeOfBlock` each answer a fresh copy, made by
   `reviewedCopy` in `src/scale/shape.ts`. The parsed metadata a pin holds is parsed again on every
   call and never kept.
 - Bounds on hostile input, each a refusal with a `ScaleError`, never another exception:
@@ -1517,7 +1515,7 @@ runtime until these steps are done, in this order:
    pallet's Call and the RuntimeCall are), so a change there does not show in the diff. Each pair of types is followed once, and its output is committed beside the
    shape file and held to a fresh run by a test. Its first line names both specs. It refuses a file
    that cannot be read, is not JSON, is not `decoder-shape@5`, or lacks or adds a part it reads,
-   with one line on stderr and exit code 2. It knows the 25 entries, the 11 constants and the
+   with one line on stderr and exit code 2. It knows the 25 base entries and 11 base constants, the runtime-scoped extensions (`ModelRegistry.MarketStates`, `TransactionPayment.NextFeeMultiplier`, the 13 voucher entries of `VOUCHER_ENTRIES`, `Balances.ExistentialDeposit` and `Ledger.MaxInstruments`: 40 distinct entries and 13 distinct constants in all), and the
    absent form: an entry or constant stated on one side and absent on the other is one line. Exit code 0 means it compared, whether or not something
    differs: the diff is a report, and the test that holds the committed diff to a fresh run is the
    check.
@@ -1549,12 +1547,12 @@ its first block that is not known, since no call asked where 1014031 began; and 
 values were not read before and after that upgrade. The metadata of `flop-testnet` 1014035 came
 from two tries recorded for testnet; steps 3 to 5 were followed. Its line is the line of another chain, not of an upgrade of devnet's. What
 that leaves unproved: no real block of 1014035 has been decoded,
-and nothing in this repository decodes a recorded testnet block, event, extrinsic or storage value; its
+and nothing in this repository decodes a recorded `1014035` block, event, extrinsic or storage value; its
 metadata was read at the finalized head one node answered, whose height no call asked; no call
 read `System.LastRuntimeUpgrade` or the runtime version, so that 1014035 executed that block is
-read from the metadata's own `System.Version` alone, and the tests pin the line with a record they
-make; whether 1014035 is the runtime testnet's chain began with is not measured; and this repository holds
-no stored value of testnet. The metadata of 1014038 came from five recordings, all at the one finalized head
+read from the metadata's own `System.Version` alone, and its historical tests pinned the line with a record they
+made; whether 1014035 is the runtime testnet's chain began with is not measured; and that `1014035` recording holds
+no stored value of testnet (later `1014042`, `1014047` and `1014049` payment and note fixtures decode recorded testnet storage values). The metadata of 1014038 came from five recordings, all at the one finalized head
 the try `head` answered; steps 3 to 5 were followed. What that leaves unproved: no real block of 1014038 has been decoded;
 its metadata was read at that head, at a distance after its first block that is not known, since no
 call asked where 1014038 began; no block, event or stored value around the upgrade was read, so the
@@ -1577,7 +1575,7 @@ the workflow that publishes what it asks; no block body or extrinsic of testnet 
 is decoded by its events alone; the boundary asks no metadata at 144105, so 144106 is pinned with
 the line's metadata, the one answered at 144104; testnet 1014036 and 1014037 are refused by name
 and version from records the tests make, and whether testnet ever ran either is not measured; and
-this repository holds no stored value of testnet, so none is read before and after the upgrade.
+the `1014039` boundary and witness fixtures hold no stored value of testnet beyond `System.LastRuntimeUpgrade` and `System.Events`, so no other entry is read before and after that upgrade.
 
 The recorded window exception: the line of `flop-testnet`
 1014040 was made from a window recorded by the observatory's recorder on 2026-11-28, not by the
@@ -1598,7 +1596,7 @@ own parent, and a change of the runtime's code that names no new spec inside the
 measured; no block body, extrinsic or channel is read, so each of the 72
 `ComputeChannel.Settled` events the window's events hold is a settlement without its proof; what
 the permission ValidatorActivation allows is not read from the metadata, and its name grants
-nothing; and this repository holds no stored value of testnet. Any other new runtime takes every step.
+nothing; and the `1014040` window fixture holds no stored value of testnet beyond `System.LastRuntimeUpgrade` and `System.Events` (later `1014042`, `1014047` and `1014049` payment and note fixtures hold recorded testnet `ComputeChannel.Channels` and `TransactionPayment.NextFeeMultiplier` reads). Any other new runtime takes every step.
 
 The later reviewed switch fixtures for 1014047 and 1014049 carry their recorded block and runtime
 identities in `fixtures/testnet-1014047-candidate/` and `fixtures/testnet-1014049-candidate/`.
