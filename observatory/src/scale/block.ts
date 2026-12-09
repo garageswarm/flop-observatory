@@ -29,7 +29,7 @@ import {
   statedEntryIn,
   statesTestnetVoucher,
 } from "./shape.js";
-import { storageKey } from "./storage-key.js";
+import { storageEntryOf, storageKey, twox128 } from "./storage-key.js";
 
 export { isStatedConstantFor, isStatedEntryFor, statesTestnetVoucher };
 
@@ -270,6 +270,50 @@ export function storageKeyOf(input: StorageKeyInput): DerivedStorageKey {
     }
     const built = storageKey(md, pallet, entry, keys);
     return { derived: true, reviewed: reviewedCopy(pin.reviewed), key: built };
+  } catch (e) {
+    if (e instanceof ScaleError) return { derived: false, refused: `not derived: ${e.message}` };
+    throw e;
+  }
+}
+
+/** What storagePrefixOf requires: the pin input, pallet, and entry name of a stated map. */
+export interface StoragePrefixInput extends PinInput {
+  pallet: string;
+  entry: string;
+}
+
+/** A derived 32-byte map prefix and its metadata hashers under a pinned runtime, or the reason derivation was refused. */
+export type DerivedStoragePrefix =
+  | { derived: true; reviewed: ReviewedShape; prefix: Uint8Array; hashers: readonly string[] }
+  | { derived: false; refused: string };
+
+/** Derives the 32-byte storage map prefix and hashers of a stated map entry under a pinned runtime, or refuses. */
+export function storagePrefixOf(input: StoragePrefixInput): DerivedStoragePrefix {
+  try {
+    const i = inputObject(input) as StoragePrefixInput;
+    const [pallet, entry] = namesOf(i, () => i.entry, "entry");
+    const scoped = isScopedEntry(pallet, entry);
+    if (!scoped && !STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) {
+      throw new InputRefusal(`${JSON.stringify(pallet)}.${JSON.stringify(entry)} is not a storage entry the reviewed shape states`);
+    }
+    const pin = pinLine(copyPinInput(i));
+    if (!pin.pinned) throw new InputRefusal(pin.refused);
+    if (!isStatedEntryFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, entry)) {
+      throw new InputRefusal(`${pallet}.${entry} is outside this runtime’s reviewed shape`);
+    }
+    const md = pin.metadata;
+    const name = `${pallet}.${entry}`;
+    const e = statedEntryIn(md, pallet, entry);
+    if (e === null) throw absent(pin.reviewed, "storage entry", name);
+    if (e.key === null || e.hashers.length === 0) {
+      return { derived: false, refused: `${name}: storage ${name} is a plain value, not a map` };
+    }
+    const info = storageEntryOf(md, pallet, entry);
+    const enc = new TextEncoder();
+    const out = new Uint8Array(32);
+    out.set(twox128(enc.encode(info.prefix)), 0);
+    out.set(twox128(enc.encode(info.entry.name)), 16);
+    return { derived: true, reviewed: reviewedCopy(pin.reviewed), prefix: out, hashers: Object.freeze([...e.hashers]) };
   } catch (e) {
     if (e instanceof ScaleError) return { derived: false, refused: `not derived: ${e.message}` };
     throw e;

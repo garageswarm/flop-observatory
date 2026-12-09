@@ -841,7 +841,7 @@ export function renderPayment(p: ReturnType<typeof checkPayment>, format: "text"
     "Runtime "+p.runtime.specName+" "+p.runtime.specVersion+" ("+p.fieldEvidence.runtime+")"
   ];
   rows.push("Escrow account "+(p.escrowAccount??"UNKNOWN (PalletId unavailable)")+" (ComputeChannel.PalletId in "+p.metadataSource+")",
-    "Reported miner amount "+(p.reportedMinerRaw==null ? "UNKNOWN (no ComputeChannel.Settled event for this channel in the recorded block)" : amount(p.reportedMinerRaw)+" (ComputeChannel.Settled.miner_paid)"),
+    "Reported miner amount "+(p.reportedMinerRaw==null ? (p.status === "not seen" ? "UNKNOWN (No ComputeChannel.Settled event for this channel was found in this recorded block; the payment may have settled here through an event this check does not read, in another block, or not at all.)" : "UNKNOWN (no ComputeChannel.Settled event for this channel in the recorded block)") : amount(p.reportedMinerRaw)+" (ComputeChannel.Settled.miner_paid)"),
     "Reported refund amount "+(p.reportedRefundRaw == null ? "UNKNOWN" : amount(p.reportedRefundRaw))+" ("+p.fieldEvidence.reportedRefundRaw+")",
     "Reported finalized head "+(p.reportedFinalizedHead==null ? "UNKNOWN (no chain_getFinalizedHead answer in the recording)" : p.reportedFinalizedHead+" (chain_getFinalizedHead)"));
   function detail(label:string, value:unknown, evidence:string, nativeAmount = false) {

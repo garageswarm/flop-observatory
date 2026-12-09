@@ -143,7 +143,7 @@ const commandRows = [...cliSource.matchAll(/\["([\w-]+)", \{ one: \[([^\]]*)\], 
 const optionNames = (list: string) => list.match(/--[\w-]+/g) ?? [];
 
 test('root help lists every command and returns before parsing trailing arguments', async () => {
-  assert.equal(commandRows.length, 11);
+  assert.equal(commandRows.length, 13);
   for (const alias of ['--help', '-h']) {
     const result = await cli(alias, '--extra');
     assert.deepEqual(result.exits, []);
@@ -154,7 +154,7 @@ test('root help lists every command and returns before parsing trailing argument
     assert.equal(sections[3], "Run these commands from observatory after the build.\nStart with node dist/cli.js self-check to check the two saved examples offline.\nTestnet payment commands read recorded payment evidence; they cannot explain why an inference failed.\nDevnet commands work with saved monitoring readings, not your testnet payment.\nRun node dist/cli.js check-payment --help to see its options.");
     assert.match(result.out, /^[\x20-\x7e\n]+$/);
     const groups = [
-      ['Testnet', ['self-check', 'channel-cost', 'check-payment', 'fee-level', 'record-payment', 'miner-board']],
+      ['Testnet', ['self-check', 'channel-cost', 'check-payment', 'fee-level', 'record-payment', 'miner-board', 'record-stuck-escrow', 'check-stuck-escrow']],
       ['Devnet', ['status', 'escrow', 'census', 'drift', 'snapshot']],
     ] as const;
     const columns = new Set<number>();
@@ -222,6 +222,22 @@ const helpDetails: Record<string, {intro: string; rows: string[]}> = {
       "  --ours <value> (required, local text file of public miner accounts, one per line; no keys or wallet credentials)",
       "  --sources <value> (optional, show recorded source references for a miner account; give --sources or --fact-sources, not both)",
       "  --fact-sources <value> (optional, choices: settledMinerUnknown | timedOutMinerUnknown | askedNoOutcomeDeadlinePassed, show recorded source references for the selected fact; give --sources or --fact-sources, not both)"
+    ]
+  },
+  "record-stuck-escrow": {
+    "intro": "Save finalized ComputeChannel.Channels keys (single page, max 1000) and records from a public testnet node to disk. No wallet or signing is needed.",
+    "rows": [
+      "  --out <value> (required, new local recording bundle folder; use a new folder when retrying)",
+      "  --rpc <value> (optional, choices: wss://testnet.flop.network, default: wss://testnet.flop.network)",
+      "  --count <value> (optional, default: 1000, maximum keys requested in the single-page listing (1..1000; full count marks scan truncated))"
+    ]
+  },
+  "check-stuck-escrow": {
+    "intro": "Read one saved stuck-escrow recording bundle offline. Excludes Closed channels from held sums and leaves truncated or unproven aggregates UNKNOWN.",
+    "rows": [
+      "  --recording <value> (required, local bundle folder created by record-stuck-escrow --out)",
+      "  --format <value> (optional, choices: text | json, default: json)",
+      "  --network <value> (optional, choices: testnet, default: testnet)"
     ]
   },
   "status": {
@@ -314,6 +330,7 @@ test('command help distinguishes every required flag from its optional flags', a
   const required: Record<string, string[]> = {
     'self-check': [], 'channel-cost': ['--recordings', '--channel'], 'check-payment': ['--recording', '--channel'],
     'fee-level': ['--recording'], 'record-payment': ['--height', '--out'], 'miner-board': ['--recordings', '--ours'],
+    'record-stuck-escrow': ['--out'], 'check-stuck-escrow': ['--recording'],
     status: ['--fixtures'], escrow: ['--fixtures'], census: ['--fixtures'], drift: ['--fixtures'], snapshot: ['--status', '--out'],
   };
   for (const [, name, one, many] of commandRows) {
@@ -340,6 +357,8 @@ test('help lists the choices belonging to each command and the miner-board exclu
     ['record-payment', {'--voucher': 'yes | no', '--rpc': 'wss://testnet.flop.network'}],
     ['miner-board', {'--format': 'text | json', '--network': 'testnet',
       '--fact-sources': 'settledMinerUnknown | timedOutMinerUnknown | askedNoOutcomeDeadlinePassed'}],
+    ['record-stuck-escrow', {'--rpc': 'wss://testnet.flop.network', '--events': 'yes | no'}],
+    ['check-stuck-escrow', {'--format': 'text | json', '--network': 'testnet'}],
   ];
   for (const [name, choices] of cases) {
     const result = await cli(name, '--help');

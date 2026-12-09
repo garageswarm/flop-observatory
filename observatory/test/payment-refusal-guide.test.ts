@@ -952,7 +952,7 @@ function extractSourceCatalog(): {
   }
   const unknownLines: string[] = [
     "Escrow account UNKNOWN (PalletId unavailable) (ComputeChannel.PalletId in <slot>)",
-    "Reported miner amount UNKNOWN (no ComputeChannel.Settled event for this channel in the recorded block)",
+    "Reported miner amount UNKNOWN (No ComputeChannel.Settled event for this channel was found in this recorded block; the payment may have settled here through an event this check does not read, in another block, or not at all.)",
     "Reported refund amount UNKNOWN (<slot>)",
     "Reported finalized head UNKNOWN (no chain_getFinalizedHead answer in the recording)",
     "Buyer UNKNOWN (<slot>)",

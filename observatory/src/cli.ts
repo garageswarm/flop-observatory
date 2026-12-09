@@ -41,7 +41,13 @@ import { realTransport } from "./net-root.js";
 import { FEE_BASELINE } from "./fee-split.js";
 import { feeLevel, renderFeeLevel } from "./fee-level.js";
 import { parseRecordPaymentArgs, runRecordPayment, TESTNET_RPC_URL, VOUCHER_CHOICES } from "./record-payment.js";
+import {
+  parseRecordStuckEscrowArgs,
+  runRecordStuckEscrow,
+  STUCK_ESCROW_EVENTS_CHOICES,
+} from "./record-stuck-escrow.js";
 import { RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS } from "./record-run.js";
+import { checkStuckEscrow, renderStuckEscrow } from "./stuck-escrow.js";
 import { EXIT } from "./run-command.js";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -122,6 +128,29 @@ const COMMANDS = new Map<string, Command>([
       ["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION,
       ["--sources", { note: "show recorded source references for a miner account; give --sources or --fact-sources, not both" }],
       ["--fact-sources", { choices: FACTS, note: "show recorded source references for the selected fact; give --sources or --fact-sources, not both" }]],
+  }),
+  command(["record-stuck-escrow", { one: ["--out", "--rpc", "--count", "--chunk-size", "--events", "--source-sha"], many: [] }], {
+    group: "Testnet", summary: "Read a testnet node and save a single-page channel escrow snapshot.",
+    helpText: "Save finalized ComputeChannel.Channels keys (single page, max 1000) and records from a public testnet node to disk. No wallet or signing is needed.",
+    required: ["--out"],
+    details: [
+      ["--out", { note: "new local recording bundle folder; use a new folder when retrying" }],
+      ["--rpc", { choices: [TESTNET_RPC_URL], note: "default: wss://testnet.flop.network" }],
+      ["--count", { note: "default: 1000, maximum keys requested in the single-page listing (1..1000; full count marks scan truncated)" }],
+      ["--chunk-size", { note: "default: 32, keys per state_queryStorageAt batch (1..64)" }],
+      ["--events", { choices: STUCK_ESCROW_EVENTS_CHOICES, note: "default: no, yes records System.Events at the finalized head" }],
+      ["--source-sha", { note: "source revision label recorded as provenance" }],
+    ],
+  }),
+  command(["check-stuck-escrow", { one: ["--recording", "--format", "--network"], many: [] }], {
+    group: "Testnet", summary: "Summarize unrefunded channel escrow buckets from a saved recording bundle.",
+    helpText: "Read one saved stuck-escrow recording bundle offline. Excludes Closed channels from held sums and leaves truncated or unproven aggregates UNKNOWN.",
+    required: ["--recording"],
+    details: [
+      ["--recording", { note: "local bundle folder created by record-stuck-escrow --out" }],
+      ["--format", { choices: FORMATS, note: "default: json" }],
+      NETWORK_OPTION,
+    ],
   }),
   command(["status", { one: ["--fixtures", "--now"], many: [] }], {
     group: "Devnet", summary: "Show network health from saved readings.",
@@ -425,6 +454,30 @@ async function main(): Promise<void> {
       process.exit(res.code);
     }
     print(res.summary);
+    return;
+  }
+  if (cmd === "record-stuck-escrow") {
+    const parsed = parseRecordStuckEscrowArgs(process.argv.slice(3));
+    if (typeof parsed === "string") fail(parsed);
+    const res = await runRecordStuckEscrow(
+      (rpcUrl) => realTransport(RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS, rpcUrl),
+      { ...parsed, clock: () => new Date().toISOString() },
+    );
+    if (res.code !== EXIT.ok) {
+      process.stderr.write(`flop-observatory: ${res.reason}\n`);
+      process.exit(res.code);
+    }
+    print(res.summary);
+    return;
+  }
+  if (cmd === "check-stuck-escrow") {
+    const network = a.flags.get("--network")?.at(0) ?? TESTNET;
+    if (network !== TESTNET) fail("check-stuck-escrow requires a testnet recording");
+    const format = a.flags.get("--format")?.at(0) ?? "json";
+    if (!isFormat(format, FORMATS)) fail("expected text or json output");
+    const report = checkStuckEscrow(need(a, "--recording"));
+    if (format === "json") print(report);
+    else process.stdout.write(renderStuckEscrow(report) + "\n");
     return;
   }
   if (cmd === "status") {

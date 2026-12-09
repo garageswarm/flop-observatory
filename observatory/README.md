@@ -1549,3 +1549,22 @@ The checker reads each folder independently and names the recording that supplie
 
 To ask about a different recorded fee level, add `--fee-at TARGET_DIR`. The observed wallet answer stays visible. Even when the target multiplier is known, the projected fee and wallet answer stay UNKNOWN on the recorded testnet runtimes because their fee rule has yet to pass replay.
 
+## Offline dashboard snapshot comparison
+
+The standalone offline entry point `dist/compare-page-bin.js` reads one committed third-party dashboard snapshot stored strictly outside every exported root (under `dashboard-snapshots/<YYYYMMDDTHHMMSSZ>/`), checks `SHA256SUMS`, `dashboard-snapshot.json`, `raw/*` digests, and `raw_text` locators, and compares `fee_multiplier`, `evidence_cost` (`src/evidence-fee.ts`), `expired_channel_refunds`, and `stuck_escrow` like-for-like against verified FLOP Observatory recordings (`SAME`, `DIFFERENT`, or `UNKNOWN`, never `0`). Targeted mutants live in `mutants/compare-dashboard.json`.
+
+## Phase 1 stuck-escrow snapshot recorder and offline reader
+
+`record-stuck-escrow` reads one single-page key listing (`state_getKeysPaged([prefix, count, null, F])`, `count` up to `1000`, `null` start key per `RULES.md` section 8), batches `ComputeChannel.Channels` via `state_queryStorageAt` only when the listing is complete (`keys.length < count`), reads `System.Account(ComputeChannel.PalletId)`, and seals the nested bundle with `sumsOf` (`src/sums.ts`). Each dependent RPC stage opens its own fresh `runRecord` transport.
+
+`check-stuck-escrow` verifies every checksum (`SHA256SUMS`, `run.json`, `tape.jsonl`) and every `bundle.json` provenance field, accepts cut listings with no `channels` stage, excludes `Closed` channels from held sums, keeps `PendingAck` and `Settling` deadlines separate from unproven `Open` timeout rules, and leaves all aggregates `null` (`UNKNOWN`) if the listing hits `count`, any listed key is absent at `F`, or any decode fails. `mutants/stuck-escrow.json` holds the injected bugs that `test/stuck-escrow.test.ts` catches.
+
+## Comparing recorded evidence (Release 14)
+
+Compare a saved dashboard snapshot with Observatory recordings offline. The comparison verifies the saved figures against their source text and reports SAME, DIFFERENT or UNKNOWN. Window refund totals and deposits outside the recorded expiry buckets always stay UNKNOWN because the measures differ.
+
+The voucher estimate view accepts a price and cutoff block for a hypothetical calculation of the lower of escrow and processed compute value. It counts sessions where the recorded miner and agent are the same account. Missing inputs stay UNKNOWN, and the view does not establish official voucher totals.
+
+The stuck escrow recorder saves a bounded Testnet snapshot for the offline checker. The checker excludes closed channels, keeps pending acknowledgement and settling deadlines separate, and leaves incomplete or unproved aggregates UNKNOWN.
+
+When a payment check finds no ComputeChannel.Settled event for the supplied channel in the recorded block, the text and human output explain that the payment may have settled through another event, in another block, or not at all. The JSON status stays unchanged.

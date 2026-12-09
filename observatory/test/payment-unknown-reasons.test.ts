@@ -17,8 +17,8 @@ afterAll(() => {
 const line = (text: string, start: string) => text.split("\n").find((l) => l.startsWith(start));
 
 it("an unseen channel's reported miner amount says why it is UNKNOWN", () => {
-  expect(line(renderPayment(checkPayment(dirs[0]!, unseen)), "Reported miner amount "))
-    .toBe("Reported miner amount UNKNOWN (no ComputeChannel.Settled event for this channel in the recorded block)");
+  for (const format of ["text", "human"] as const) expect(line(renderPayment(checkPayment(dirs[0]!, unseen), format), "Reported miner amount "))
+    .toBe("Reported miner amount UNKNOWN (No ComputeChannel.Settled event for this channel was found in this recorded block; the payment may have settled here through an event this check does not read, in another block, or not at all.)");
 });
 
 // The next two values are UNKNOWN only in recordings that none of the samples is: no finalized head answer, and a fee

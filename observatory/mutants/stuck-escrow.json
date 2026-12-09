@@ -1,0 +1,346 @@
+[
+  {
+    "id": "storage-prefix-allows-plain-entry",
+    "file": "src/scale/block.ts",
+    "find": "    if (e.key === null || e.hashers.length === 0) {\n      return { derived: false, refused: `${name}: storage ${name} is a plain value, not a map` };\n    }",
+    "replace": "    if (false && e.key === null) {\n      return { derived: false, refused: `${name}: storage ${name} is a plain value, not a map` };\n    }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "storagePrefixOf must refuse plain storage entries rather than deriving a map prefix for them."
+  },
+  {
+    "id": "storage-prefix-allows-unstated-entry",
+    "file": "src/scale/block.ts",
+    "find": "export function storagePrefixOf(input: StoragePrefixInput): DerivedStoragePrefix {\n  try {\n    const i = inputObject(input) as StoragePrefixInput;\n    const [pallet, entry] = namesOf(i, () => i.entry, \"entry\");\n    const scoped = isScopedEntry(pallet, entry);\n    if (!scoped && !STATED_ENTRIES.some(([p, e]) => p === pallet && e === entry)) {",
+    "replace": "export function storagePrefixOf(input: StoragePrefixInput): DerivedStoragePrefix {\n  try {\n    const i = inputObject(input) as StoragePrefixInput;\n    const [pallet, entry] = namesOf(i, () => i.entry, \"entry\");\n    const scoped = isScopedEntry(pallet, entry);\n    if (false && !scoped) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "storagePrefixOf must refuse storage entries outside the reviewed shape tables."
+  },
+  {
+    "id": "storage-prefix-skips-pin-check",
+    "file": "src/scale/block.ts",
+    "find": "    const pin = pinLine(copyPinInput(i));\n    if (!pin.pinned) throw new InputRefusal(pin.refused);\n    if (!isStatedEntryFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, entry)) {\n      throw new InputRefusal(`${pallet}.${entry} is outside this runtime\u2019s reviewed shape`);\n    }\n    const md = pin.metadata;\n    const name = `${pallet}.${entry}`;\n    const e = statedEntryIn(md, pallet, entry);\n    if (e === null) throw absent(pin.reviewed, \"storage entry\", name);\n    if (e.key === null || e.hashers.length === 0) {",
+    "replace": "    const pin = pinLine(copyPinInput(i));\n    if (!pin.pinned && false) throw new InputRefusal(\"unused\");\n    if (!isStatedEntryFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, entry)) {\n      throw new InputRefusal(`${pallet}.${entry} is outside this runtime\u2019s reviewed shape`);\n    }\n    const md = pin.metadata;\n    const name = `${pallet}.${entry}`;\n    const e = statedEntryIn(md, pallet, entry);\n    if (e === null) throw absent(pin.reviewed, \"storage entry\", name);\n    if (e.key === null || e.hashers.length === 0) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "storagePrefixOf must refuse when pinLine rejects the runtime pin."
+  },
+  {
+    "id": "storage-prefix-skips-runtime-scope",
+    "file": "src/scale/block.ts",
+    "find": "    if (!isStatedEntryFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, entry)) {\n      throw new InputRefusal(`${pallet}.${entry} is outside this runtime\u2019s reviewed shape`);\n    }\n    const md = pin.metadata;\n    const name = `${pallet}.${entry}`;\n    const e = statedEntryIn(md, pallet, entry);\n    if (e === null) throw absent(pin.reviewed, \"storage entry\", name);\n    if (e.key === null || e.hashers.length === 0) {\n      return { derived: false, refused: `${name}: storage ${name} is a plain value, not a map` };",
+    "replace": "    if (false && !isStatedEntryFor(pin.reviewed.specName, pin.reviewed.specVersion, pallet, entry)) {\n      throw new InputRefusal(`${pallet}.${entry} is outside this runtime\u2019s reviewed shape`);\n    }\n    const md = pin.metadata;\n    const name = `${pallet}.${entry}`;\n    const e = statedEntryIn(md, pallet, entry);\n    if (e === null) throw absent(pin.reviewed, \"storage entry\", name);\n    if (e.key === null || e.hashers.length === 0) {\n      return { derived: false, refused: `${name}: storage ${name} is a plain value, not a map` };",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "storagePrefixOf must reject entries scoped only to a different runtime."
+  },
+  {
+    "id": "closed-escrow-included-in-held",
+    "file": "src/stuck-escrow.ts",
+    "find": "    if (variant === \"Closed\") {\n      closedCount++;\n      closedRaw += escrow;\n      continue;\n    }",
+    "replace": "    if (variant === \"Closed\") {\n      closedCount++;\n      closedRaw += escrow;\n      openCount++;\n      openRaw += escrow;\n      continue;\n    }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Closed channel opening deposits must never inflate open/held escrow sums (Closed escrow trap)."
+  },
+  {
+    "id": "full-count-treated-as-complete",
+    "file": "src/stuck-escrow.ts",
+    "find": "  const complete = channelKeys.length < countLimit;",
+    "replace": "  const complete = channelKeys.length <= countLimit;",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Per RULES.md:984-985, a key listing returning exact count may be cut and must stay truncated (UNKNOWN)."
+  },
+  {
+    "id": "undecodable-channel-keeps-complete",
+    "file": "src/stuck-escrow.ts",
+    "find": "  const effectiveComplete = complete && keysUndecodable === 0 && keysAbsent === 0;",
+    "replace": "  const effectiveComplete = complete && keysAbsent === 0;",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Any undecodable channel record must force scan.complete=false and UNKNOWN aggregates."
+  },
+  {
+    "id": "absent-key-keeps-complete",
+    "file": "src/stuck-escrow.ts",
+    "find": "  const effectiveComplete = complete && keysUndecodable === 0 && keysAbsent === 0;\n  const effectiveReason = !complete",
+    "replace": "  const effectiveComplete = complete && keysUndecodable === 0;\n  const effectiveReason = !complete",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Any listed key returning null (absent) at the same finalized block F must fail closed to UNKNOWN."
+  },
+  {
+    "id": "skip-listed-key-rebuild",
+    "file": "src/stuck-escrow.ts",
+    "find": "    if (!rebuilt.derived || bytesToHex(rebuilt.key) !== rawKey) {\n      throw new Error(`listed key failed byte-for-byte storageKeyOf rebuild: ${rawKey}`);\n    }",
+    "replace": "    if (false && !rebuilt.derived) {\n      throw new Error(`listed key failed byte-for-byte storageKeyOf rebuild: ${rawKey}`);\n    }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Per RULES.md:1001-1003, every listed key must round-trip byte-for-byte through storageKeyOf."
+  },
+  {
+    "id": "read-batch-answer-ignores-block-mismatch",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (set.block !== blockHash) return refuse(`the set is for block ${JSON.stringify(set.block)}, not the block asked`);",
+    "replace": "  if (false && set.block !== blockHash) return refuse(`the set is for block ${JSON.stringify(set.block)}, not the block asked`);",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "state_queryStorageAt answers for another block hash must be refused cleanly."
+  },
+  {
+    "id": "read-batch-answer-allows-duplicate-asked",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (new Set(asked).size !== asked.length) return refuse(\"the keys asked hold one twice\");",
+    "replace": "  if (false && asked.length > 0) return refuse(\"the keys asked hold one twice\");",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "readBatchAnswer must reject duplicate asked keys."
+  },
+  {
+    "id": "read-batch-answer-allows-duplicate-returned",
+    "file": "src/stuck-escrow.ts",
+    "find": "    if (values.has(key)) return refuse(`change ${idx} lists the key ${key} twice`);",
+    "replace": "    if (false && values.has(key)) return refuse(`change ${idx} lists the key ${key} twice`);",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "readBatchAnswer must reject duplicate keys returned inside changes."
+  },
+  {
+    "id": "read-batch-answer-allows-unlisted-returned",
+    "file": "src/stuck-escrow.ts",
+    "find": "    if (typeof key !== \"string\" || !wanted.has(key)) return refuse(`change ${idx} lists a key not asked`);",
+    "replace": "    if (typeof key !== \"string\") return refuse(`change ${idx} lists a key not asked`);",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "readBatchAnswer must reject keys returned that were not asked."
+  },
+  {
+    "id": "read-batch-answer-allows-missing-asked",
+    "file": "src/stuck-escrow.ts",
+    "find": "  for (const k of asked) if (!values.has(k)) return refuse(`the answer lacks the key asked ${k}`);",
+    "replace": "  for (const k of asked) if (false && !values.has(k)) return refuse(`the answer lacks the key asked ${k}`);",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "readBatchAnswer must reject answers omitting an asked key."
+  },
+  {
+    "id": "keys-stage-allows-non-null-start-key",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (startKey !== null) throw new Error(\"keys stage start key must be null (RULES.md single-page listing)\");",
+    "replace": "  if (false && startKey !== null) throw new Error(\"keys stage start key must be null (RULES.md single-page listing)\");",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "RULES.md:977-985 forbids non-null start keys in Phase 1 single-page listings."
+  },
+  {
+    "id": "keys-stage-allows-count-over-1000",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (typeof countLimit !== \"number\" || !Number.isSafeInteger(countLimit) || countLimit < 1 || countLimit > 1000) {\n    throw new Error(`keys stage count must be integer 1..1000, got ${String(countLimit)}`);\n  }",
+    "replace": "  if (typeof countLimit !== \"number\" || !Number.isSafeInteger(countLimit) || countLimit < 1) {\n    throw new Error(`keys stage count must be integer 1..1000, got ${String(countLimit)}`);\n  }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "RULES.md bounds single-page state_getKeysPaged count to 1..1000."
+  },
+  {
+    "id": "keys-stage-allows-wrong-prefix",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (askedPrefix !== expectedPrefixHex) throw new Error(`keys stage asked wrong prefix ${String(askedPrefix)}`);",
+    "replace": "  if (false && askedPrefix !== expectedPrefixHex) throw new Error(`keys stage asked wrong prefix ${String(askedPrefix)}`);",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "keys stage must verify the asked storage prefix matches ComputeChannel.Channels."
+  },
+  {
+    "id": "keys-stage-allows-wrong-block",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (askedBlock !== finalizedHash) throw new Error(`keys stage block hash disagrees with finalized head ${finalizedHash}`);",
+    "replace": "  if (false && askedBlock !== finalizedHash) throw new Error(`keys stage block hash disagrees with finalized head ${finalizedHash}`);",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "keys stage must anchor at the finalized block hash F."
+  },
+  {
+    "id": "keys-stage-allows-duplicate-listed-key",
+    "file": "src/stuck-escrow.ts",
+    "find": "    if (seenKeys.has(rawKey)) throw new Error(`duplicate key in listing: ${rawKey}`);",
+    "replace": "    if (false && seenKeys.has(rawKey)) throw new Error(`duplicate key in listing: ${rawKey}`);",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Listed storage keys must be deduplicated/refused if duplicated."
+  },
+  {
+    "id": "channels-stage-missing-on-complete-allowed",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (complete && channelKeys.length > 0 && channelStageNames.length === 0) {\n    throw new Error(\"missing channels stage for non-empty keys listing\");\n  }",
+    "replace": "  if (false && complete && channelKeys.length > 0) {\n    throw new Error(\"missing channels stage for non-empty keys listing\");\n  }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Complete non-empty listings must require recorded channels stages."
+  },
+  {
+    "id": "channels-stage-extra-unlisted-keys-allowed",
+    "file": "src/stuck-escrow.ts",
+    "find": "    if (valueByKey.size !== channelKeys.length) {\n      throw new Error(`channels stage queried ${valueByKey.size} keys, expected ${channelKeys.length} listed keys`);\n    }",
+    "replace": "    if (false && valueByKey.size !== channelKeys.length) {\n      throw new Error(`channels stage queried ${valueByKey.size} keys, expected ${channelKeys.length} listed keys`);\n    }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "channels stages must not carry extra unlisted keys beyond the verified key listing."
+  },
+  {
+    "id": "pending-ack-ignores-deadline-boundary",
+    "file": "src/stuck-escrow.ts",
+    "find": "      if (fHeight > BigInt(ackDeadline)) {",
+    "replace": "      if (fHeight >= BigInt(ackDeadline)) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "PendingAck expiry uses strict finalized_height > state.ack_deadline."
+  },
+  {
+    "id": "settling-challenge-end-ge",
+    "file": "src/stuck-escrow.ts",
+    "find": "      if (fHeight > BigInt(challengeEnd)) {",
+    "replace": "      if (fHeight >= BigInt(challengeEnd)) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Settling expiry uses strict finalized_height > state.challenge_end."
+  },
+  {
+    "id": "open-sla-max-duration-ignores-zero-or-ge",
+    "file": "src/stuck-escrow.ts",
+    "find": "      if (maxDuration > 0 && fHeight > BigInt(openedAt) + BigInt(maxDuration)) {",
+    "replace": "      if (fHeight >= BigInt(openedAt) + BigInt(maxDuration)) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Open sla.max_duration bucket must treat maxDuration===0 as disabled and equality as not expired."
+  },
+  {
+    "id": "open-reattest-every-ignores-zero-or-ge",
+    "file": "src/stuck-escrow.ts",
+    "find": "      if (reattestEvery > 0 && fHeight > BigInt(lastAttestedAt) + BigInt(reattestEvery)) {",
+    "replace": "      if (fHeight >= BigInt(lastAttestedAt) + BigInt(reattestEvery)) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Open sla.reattest_every bucket must treat reattestEvery===0 as disabled and equality as not expired."
+  },
+  {
+    "id": "open-max-unconsented-ge",
+    "file": "src/stuck-escrow.ts",
+    "find": "      if (fHeight > BigInt(openedAt) + maxUnconsented) {",
+    "replace": "      if (fHeight >= BigInt(openedAt) + maxUnconsented) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Open MaxUnconsentedSessionBlocks bucket must keep equality at the boundary un-expired."
+  },
+  {
+    "id": "bundle-sums-tamper-ignored",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (actual !== expected) throw new Error(\"top-level SHA256SUMS mismatch in stuck-escrow bundle\");",
+    "replace": "  if (false && actual !== expected) throw new Error(\"top-level SHA256SUMS mismatch in stuck-escrow bundle\");",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Reader must verify nested top-level SHA256SUMS written by sumsOf before accepting bundle.json."
+  },
+  {
+    "id": "bundle-provenance-height-unchecked",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (own(bundle, \"finalized_height\") !== finalizedHeight) {\n    throw new Error(\"bundle.json finalized_height disagrees with head-header stage\");\n  }",
+    "replace": "  if (false && own(bundle, \"finalized_height\") !== finalizedHeight) {\n    throw new Error(\"bundle.json finalized_height disagrees with head-header stage\");\n  }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Reader must reject a bundle.json whose finalized_height contradicts the head-header tape."
+  },
+  {
+    "id": "bundle-provenance-complete-unchecked",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (own(bundle, \"complete\") !== complete) {\n    throw new Error(\"bundle.json complete disagrees with keys stage\");\n  }",
+    "replace": "  if (false && own(bundle, \"complete\") !== complete) {\n    throw new Error(\"bundle.json complete disagrees with keys stage\");\n  }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Reader must reject a bundle.json whose complete flag contradicts the keys listing."
+  },
+  {
+    "id": "collect-bundle-allows-symlink",
+    "file": "src/stuck-escrow.ts",
+    "find": "    if (st.isSymbolicLink() || !st.isFile()) throw new Error(`bundle entry ${rel} must be a regular non-symlink file`);",
+    "replace": "    if (!st.isFile() && false) throw new Error(`bundle entry ${rel} must be a regular non-symlink file`);",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "collectBundleFiles must refuse symlinks inside the bundle folder."
+  },
+  {
+    "id": "list-expired-ids-always-emitted",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (opts?.listExpiredIds === true && effectiveComplete) {",
+    "replace": "  if (effectiveComplete) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "Default report must omit per-channel IDs unless opts.listExpiredIds is explicitly true."
+  },
+  {
+    "id": "recorder-channels-not-gated-on-complete",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "    if (complete && keys.length > 0) {",
+    "replace": "    if (keys.length > 0) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "The recorder must skip the channels stage when the key listing is cut."
+  },
+  {
+    "id": "recorder-allows-count-over-1000",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "    const parsed = parseBoundedInt(rawCount, 1, 1000);\n    if (parsed === null) return \"--count must be an integer between 1 and 1000\";",
+    "replace": "    const parsed = parseBoundedInt(rawCount, 1, 999999);\n    if (parsed === null) return \"--count must be an integer between 1 and 1000\";",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "parseRecordStuckEscrowArgs must enforce RULES.md single-page count ceiling of 1000."
+  },
+  {
+    "id": "recorder-allows-chunk-size-over-64",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "    const parsed = parseBoundedInt(rawChunk, 1, 64);\n    if (parsed === null) return \"--chunk-size must be an integer between 1 and 64\";",
+    "replace": "    const parsed = parseBoundedInt(rawChunk, 1, 9999);\n    if (parsed === null) return \"--chunk-size must be an integer between 1 and 64\";",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "parseRecordStuckEscrowArgs must bound --chunk-size to 1..64."
+  },
+  {
+    "id": "recorder-allows-devnet-rpc",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "  if (off !== null || rpc !== TESTNET_RPC_URL) {\n    return `--rpc ${JSON.stringify(rpc)} is not the testnet rpc address record-stuck-escrow calls (${TESTNET_RPC_URL})`;\n  }",
+    "replace": "  if (off !== null && rpc === TESTNET_RPC_URL) {\n    return `--rpc ${JSON.stringify(rpc)} is not the testnet rpc address record-stuck-escrow calls (${TESTNET_RPC_URL})`;\n  }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "parseRecordStuckEscrowArgs must refuse devnet and off-list RPC URLs."
+  },
+  {
+    "id": "recorder-allows-bad-events-flag",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "  if (rawEvents !== undefined && !STUCK_ESCROW_EVENTS_CHOICES.includes(rawEvents)) {\n    return \"--events must be yes or no\";\n  }",
+    "replace": "  if (false && rawEvents !== undefined) {\n    return \"--events must be yes or no\";\n  }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "parseRecordStuckEscrowArgs must validate --events yes|no."
+  },
+  {
+    "id": "recorder-run-allows-count-over-1000",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "  if (!Number.isSafeInteger(opts.count) || opts.count < 1 || opts.count > 1000) {\n    return { code: EXIT.usage, reason: \"--count must be an integer between 1 and 1000\", summary: null };\n  }",
+    "replace": "  if (!Number.isSafeInteger(opts.count) || opts.count < 1) {\n    return { code: EXIT.usage, reason: \"--count must be an integer between 1 and 1000\", summary: null };\n  }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "runRecordStuckEscrow must independently enforce the count<=1000 guard."
+  },
+  {
+    "id": "recorder-run-allows-off-rpc",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "  if (off !== null || opts.rpc !== TESTNET_RPC_URL) {",
+    "replace": "  if (false && opts.rpc !== TESTNET_RPC_URL) {",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "runRecordStuckEscrow must refuse non-testnet or off-list RPC URLs."
+  },
+  {
+    "id": "recorder-skips-height-hash-check",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "    if (heightHash !== finalizedHash) {\n      return fail(EXIT.crashed, \"head block hash for finalized height disagrees with finalized head\");\n    }",
+    "replace": "    if (false && heightHash !== finalizedHash) {\n      return fail(EXIT.crashed, \"head block hash for finalized height disagrees with finalized head\");\n    }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "runRecordStuckEscrow must confirm chain_getBlockHash(height) equals finalizedHash."
+  },
+  {
+    "id": "recorder-skips-multi-stage-split",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "      const needMultiStage = batchCalls.length > 64;",
+    "replace": "      const needMultiStage = false;",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "runRecordStuckEscrow must split >64 batch calls into channels-000..channels-NNN stages."
+  },
+  {
+    "id": "cli-check-stuck-escrow-allows-devnet",
+    "file": "src/cli.ts",
+    "find": "    if (network !== TESTNET) fail(\"check-stuck-escrow requires a testnet recording\");",
+    "replace": "    if (false && network !== TESTNET) fail(\"check-stuck-escrow requires a testnet recording\");",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "cli check-stuck-escrow must reject non-testnet networks."
+  },
+  {
+    "id": "cli-check-stuck-escrow-allows-bad-format",
+    "file": "src/cli.ts",
+    "find": "    if (!isFormat(format, FORMATS)) fail(\"expected text or json output\");\n    const report = checkStuckEscrow(need(a, \"--recording\"));",
+    "replace": "    if (false && !isFormat(format, FORMATS)) fail(\"expected text or json output\");\n    const report = checkStuckEscrow(need(a, \"--recording\"));",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "cli check-stuck-escrow must reject unknown output formats."
+  },
+  {
+    "id": "cli-record-stuck-escrow-ignores-error-code",
+    "file": "src/cli.ts",
+    "find": "    const res = await runRecordStuckEscrow(\n      (rpcUrl) => realTransport(RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS, rpcUrl),\n      { ...parsed, clock: () => new Date().toISOString() },\n    );\n    if (res.code !== EXIT.ok) {\n      process.stderr.write(`flop-observatory: ${res.reason}\\n`);\n      process.exit(res.code);\n    }",
+    "replace": "    const res = await runRecordStuckEscrow(\n      (rpcUrl) => realTransport(RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS, rpcUrl),\n      { ...parsed, clock: () => new Date().toISOString() },\n    );\n    if (false && res.code !== EXIT.ok) {\n      process.stderr.write(`flop-observatory: ${res.reason}\\n`);\n      process.exit(res.code);\n    }",
+    "test": "test/stuck-escrow.test.ts",
+    "why": "cli record-stuck-escrow must propagate non-ok exit codes and reasons."
+  }
+]

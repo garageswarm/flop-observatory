@@ -1,0 +1,210 @@
+[
+  {
+    "id": "evidence-fee-accepts-non-evidence-extrinsics",
+    "file": "src/evidence-fee.ts",
+    "find": "  return domain.length === 2 && domain.at(0) === \"DaRegistry.BlobRegistered\" && domain.at(1) === \"ComputeChannel.SessionEvidenceRegistered\";",
+    "replace": "  return domain.length >= 1;",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Only DaRegistry.BlobRegistered + ComputeChannel.SessionEvidenceRegistered extrinsics may be classified as evidence fees."
+  },
+  {
+    "id": "evidence-fee-skips-withdrawal-refund-equality",
+    "file": "src/evidence-fee.ts",
+    "find": "    if (withdrawn - refunded !== actual) {\n      throw Error(`${context}: withdrawal minus refund differs from actual fee`);\n    }",
+    "replace": "    if (false && withdrawn - refunded !== actual) {\n      throw Error(`${context}: withdrawal minus refund differs from actual fee`);\n    }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Withdrawn minus refunded amount must equal TransactionFeePaid.actual_fee."
+  },
+  {
+    "id": "evidence-fee-collapses-distinct-rows",
+    "file": "src/evidence-fee.ts",
+    "find": "    uniqueFinalExcludingTipRaw: uniqueFinal.size === 1 ? [...uniqueFinal].at(0)! : null,",
+    "replace": "    uniqueFinalExcludingTipRaw: uniqueFinal.size >= 1 ? [...uniqueFinal].at(0)! : null,",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Multiple distinct evidence fees in one block must stay UNKNOWN (null), never pick arbitrarily."
+  },
+  {
+    "id": "compare-allows-snapshot-inside-exported-path",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (isInsideExportedPath(dir)) {\n    refuse(`dashboard snapshot folder ${dir} must stay outside every exported path`);\n  }",
+    "replace": "  if (false && isInsideExportedPath(dir)) {\n    refuse(`dashboard snapshot folder ${dir} must stay outside every exported path`);\n  }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Committed dashboard snapshots must stay outside every exported repository root."
+  },
+  {
+    "id": "compare-ignores-snapshot-sha256sums-mismatch",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (actualSums !== sumsTextVal) refuse(\"dashboard snapshot SHA256SUMS mismatch\");",
+    "replace": "  if (false && actualSums !== sumsTextVal) refuse(\"dashboard snapshot SHA256SUMS mismatch\");",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Tampered snapshot SHA256SUMS must refuse before reading figures."
+  },
+  {
+    "id": "compare-allows-symlink-in-snapshot",
+    "file": "src/compare-dashboard.ts",
+    "find": "          if (childStat.isSymbolicLink()) refuse(`${label} contains symlink ${childRel}`);",
+    "replace": "          if (false && childStat.isSymbolicLink()) refuse(`${label} contains symlink ${childRel}`);",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Symlinks inside snapshot raw/ folders must be refused."
+  },
+  {
+    "id": "compare-allows-unexpected-top-entry-in-snapshot",
+    "file": "src/compare-dashboard.ts",
+    "find": "    refuse(`${label} contains unexpected entry ${name}`);",
+    "replace": "    if (false) refuse(`${label} contains unexpected entry ${name}`);",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Unexpected files such as snapshot.json in a dashboard snapshot folder must be refused."
+  },
+  {
+    "id": "compare-ignores-artifact-byte-length",
+    "file": "src/compare-dashboard.ts",
+    "find": "    if (declaredBytes !== bytesOnDisk.length) {\n      refuse(`byte length mismatch for ${file}: declared ${declaredBytes}, actual ${bytesOnDisk.length}`);\n    }",
+    "replace": "    if (false && declaredBytes !== bytesOnDisk.length) {\n      refuse(`byte length mismatch for ${file}: declared ${declaredBytes}, actual ${bytesOnDisk.length}`);\n    }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Declared artifact byte lengths must match the raw response file sizes."
+  },
+  {
+    "id": "compare-ignores-artifact-sha256",
+    "file": "src/compare-dashboard.ts",
+    "find": "    if (!SHA256_HEX.test(declaredSha) || declaredSha !== sha256Hex(bytesOnDisk)) {\n      refuse(`sha256 mismatch for ${file}`);\n    }",
+    "replace": "    if (false && !SHA256_HEX.test(declaredSha)) {\n      refuse(`sha256 mismatch for ${file}`);\n    }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Declared artifact SHA-256 digests must match the raw response bytes."
+  },
+  {
+    "id": "compare-ignores-raw-text-locator-crosscheck",
+    "file": "src/compare-dashboard.ts",
+    "find": "    if (extracted !== rawText) {\n      refuse(`${figureId}.raw_text disagrees with extracted value at ${artifactFile} ${locator}`);\n    }",
+    "replace": "    if (false && extracted !== rawText) {\n      refuse(`${figureId}.raw_text disagrees with extracted value at ${artifactFile} ${locator}`);\n    }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Each figure's raw_text must match the substring extracted at its raw locator."
+  },
+  {
+    "id": "compare-allows-local-path-in-captured-by",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (LOCAL_PATH_RE.test(capturedBy)) refuse(\"captured_by must not disclose local machine paths\");",
+    "replace": "  if (false && LOCAL_PATH_RE.test(capturedBy)) refuse(\"captured_by must not disclose local machine paths\");",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "captured_by must never leak local host paths."
+  },
+  {
+    "id": "compare-allows-non-200-http-status",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (!art || art.http_status !== 200) {\n    return unknownRow(figureId, fig, `snapshot artifact http_status is ${art ? art.http_status : \"missing\"}, not 200`);\n  }",
+    "replace": "  if (!art) {\n    return unknownRow(figureId, fig, `snapshot artifact http_status is missing, not 200`);\n  }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Non-200 HTTP artifacts must stay UNKNOWN and never be compared."
+  },
+  {
+    "id": "compare-ignores-rounded-display-lossless-rule",
+    "file": "src/compare-dashboard.ts",
+    "find": "    if (fig.rounding_tolerance_raw === null) {\n      return { verdict: \"UNKNOWN\", reason: \"rounded display cannot be compared losslessly\" };\n    }",
+    "replace": "    if (false && fig.rounding_tolerance_raw === null) {\n      return { verdict: \"UNKNOWN\", reason: \"rounded display cannot be compared losslessly\" };\n    }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Rounded displays (<18 decimals) without explicit tolerance must stay UNKNOWN."
+  },
+  {
+    "id": "compare-multiplier-ignores-block-height-mismatch",
+    "file": "src/compare-dashboard.ts",
+    "find": "  const matchesBlock =\n    activeFig.block_height === rep.height ||\n    (activeFig.block_height === rep.height - 1 && activeFig.definition === \"next_block_multiplier_at_parent\");",
+    "replace": "  const matchesBlock = true;",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "fee_multiplier must return UNKNOWN when snapshot block_height disagrees with feeLevel.height."
+  },
+  {
+    "id": "compare-evidence-ignores-unstated-definition",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (def !== \"final_post_refund_fee\" && def !== \"upfront_withdrawal\") {\n    rowBase.reason = \"snapshot does not state whether evidence_cost is final_post_refund_fee or upfront_withdrawal\";\n    return rowBase;\n  }",
+    "replace": "  if (false && def !== \"final_post_refund_fee\") {\n    rowBase.reason = \"snapshot does not state whether evidence_cost is final_post_refund_fee or upfront_withdrawal\";\n    return rowBase;\n  }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Unstated evidence_cost definition must stay UNKNOWN so 0.012 FLOP is never conflated with 208.5 FLOP."
+  },
+  {
+    "id": "compare-evidence-ignores-height-mismatch",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (!heightOk && !specConstantOk) {",
+    "replace": "  if (false && !heightOk && !specConstantOk) {",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "evidence_cost must check matching block_height or runtime_spec constant."
+  },
+  {
+    "id": "compare-refund-single-block-ignores-height",
+    "file": "src/compare-dashboard.ts",
+    "find": "    if (activeFig.block_height !== pay.height) {\n      rowBase.reason = `block mismatch: our recording is height ${pay.height}, snapshot names height ${activeFig.block_height}`;\n      return rowBase;\n    }",
+    "replace": "    if (false && activeFig.block_height !== pay.height) {\n      rowBase.reason = `block mismatch: our recording is height ${pay.height}, snapshot names height ${activeFig.block_height}`;\n      return rowBase;\n    }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Single-block executed refunds must match block height."
+  },
+  {
+    "id": "compare-refund-window-ignores-span-mismatch",
+    "file": "src/compare-dashboard.ts",
+    "find": "    if (activeFig.block_span.at(0) !== first || activeFig.block_span.at(1) !== last) {",
+    "replace": "    if (false && (activeFig.block_span.at(0) !== first || activeFig.block_span.at(1) !== last)) {",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Window executed refunds must require identical contiguous block span [first, last]."
+  },
+  {
+    "id": "compare-escrow-ignores-truncated-scan",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (!escData.complete) {\n    rowBase.reason = `our stuck-escrow recording is truncated/UNKNOWN: ${escData.truncationReason ?? \"incomplete scan\"}`;\n    return rowBase;\n  }",
+    "replace": "  if (false && !escData.complete) {\n    rowBase.reason = `our stuck-escrow recording is truncated/UNKNOWN: ${escData.truncationReason ?? \"incomplete scan\"}`;\n    return rowBase;\n  }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Truncated stuck-escrow scans (scan.complete === false) must stay UNKNOWN, never 0."
+  },
+  {
+    "id": "compare-escrow-bundle-treats-full-page-complete",
+    "file": "src/compare-dashboard.ts",
+    "find": "  const bundleComplete = own(bundle, \"complete\") === true && returned < countLimit;",
+    "replace": "  const bundleComplete = returned <= countLimit;",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "A full-count keys listing in stuck-escrow-bundle@0 must remain truncated/UNKNOWN."
+  },
+  {
+    "id": "compare-escrow-compares-open-expiry-definition",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (def === null || !STUCK_ESCROW_DEFINITIONS.has(def)) {",
+    "replace": "  if (def === null) {",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Unverified Open expiry definitions and TotalEscrowReserved must remain UNKNOWN."
+  },
+  {
+    "id": "compare-escrow-ignores-finalized-height-mismatch",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (activeFig.block_height === null || activeFig.block_height !== escData.finalizedHeight) {",
+    "replace": "  if (activeFig.block_height === null && false) {",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "stuck_escrow comparisons must enforce exact finalized block_height match."
+  },
+  {
+    "id": "compare-html-renders-zero-instead-of-blank-unk",
+    "file": "src/compare-dashboard.ts",
+    "find": "        cell(`${rRow.figure_id}.our_value`, rRow.our_value) +",
+    "replace": "        cell(`${rRow.figure_id}.our_value`, rRow.our_value ?? \"0\") +",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Unknown values in index.html must render as blank grey td.unk cells, never 0."
+  },
+  {
+    "id": "compare-allows-ours-account-leak",
+    "file": "src/compare-dashboard.ts",
+    "find": "  if (hits.length > 0) {\n    return {\n      code: EXIT.refused,\n      reason: \"refused: an account from --ours appeared in generated comparison output\",\n      report: null,\n    };\n  }",
+    "replace": "  if (hits.length > 0 && false) {\n    return {\n      code: EXIT.refused,\n      reason: \"refused: an account from --ours appeared in generated comparison output\",\n      report: null,\n    };\n  }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Any --ours account appearing in compare.json or index.html must refuse before creating --out."
+  },
+  {
+    "id": "compare-skips-ready-out-folder-guard",
+    "file": "src/compare-dashboard.ts",
+    "find": "  const unusable = readyOutFolder(opts.out);\n  if (unusable !== null) {\n    return { code: EXIT.usage, reason: unusable, report: null };\n  }",
+    "replace": "  const unusable = null;\n  if (unusable !== null) {\n    return { code: EXIT.usage, reason: unusable, report: null };\n  }",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "compare-page must refuse non-empty or symlink --out folders."
+  },
+  {
+    "id": "compare-skips-sums-text-write",
+    "file": "src/compare-dashboard.ts",
+    "find": "  writeFileSync(join(opts.out, \"SHA256SUMS\"), sumsText(opts.out), \"utf8\");",
+    "replace": "  writeFileSync(join(opts.out, \"SHA256SUMS\"), \"\", \"utf8\");",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "Generated compare output folder must be sealed with exact SHA256SUMS."
+  }
+]
