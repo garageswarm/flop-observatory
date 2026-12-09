@@ -7,6 +7,7 @@ import { REVIEWED } from "../src/scale/shape.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { NEXT_FEE_MULTIPLIER_KEY } from "../src/channel-cost/recordings.js";
 import { feeLevel, feeRows, multiplierRead, renderFeeLevel, units } from "../src/fee-level.js";
+import { eventsInBlock } from "../src/extrinsic-events.js";
 import * as bundles from "../src/payment-check.js";
 import * as scale from "../src/scale/block.js";
 import { twox128 } from "../src/scale/storage-key.js";
@@ -191,4 +192,28 @@ it("keeps interleaved miner lifecycle events in tape order across all phases", (
     expect([row.opened, row.timedOutRefunded, row.openAtEnd]).toEqual([2, 1, 1]);
     expect(row.sources.opened.map(s => s.event)).toEqual([0, 2]);
   }
+});
+
+it("ignores array phases and inherited variant properties when reading applied extrinsic indices", () => {
+  expect(Array.from(eventsInBlock([{ phase: { variant: "ApplyExtrinsic", fields: 0 } }], 417))[0]!.index).toBe(0);
+  for (const phase of [
+    Object.assign([], { variant: "ApplyExtrinsic", fields: 0 }),
+    Object.create({ variant: "ApplyExtrinsic", fields: 0 }),
+    Object.assign(Object.create({ variant: "ApplyExtrinsic" }), { fields: 0 }),
+  ]) {
+    expect(Array.from(eventsInBlock([{ phase }], 417))[0]!.index).toBeNull();
+  }
+});
+
+it("names the recorded block height when feeLevel rejects a malformed extrinsic index", () => {
+  const decode = scale.decodeBlockEvents;
+  vi.spyOn(scale, "decodeBlockEvents").mockImplementationOnce(input => {
+    const result = decode(input);
+    if (!result.decoded) throw Error(result.refused);
+    return {
+      ...result,
+      events: result.events.map((e, i) => i === 0 ? { ...e, phase: { variant: "ApplyExtrinsic", fields: -1 } } : e),
+    };
+  });
+  expect(() => feeLevel(fixture)).toThrow(/block 456258: invalid ApplyExtrinsic index -1/);
 });

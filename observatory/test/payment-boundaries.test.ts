@@ -268,3 +268,28 @@ it("gives the documented settlement refusal for a Finalization settlement", () =
   });
   expect(check).toThrowError(new Error("settlement phase unknown"));
 });
+
+it("rejects non-extrinsic top-ups and refuses to match null-index refund transfers", () => {
+  const escrowAccount = check().escrowAccount!;
+  changeEvents(es => [
+    ...es,
+    { ...opening(es), index: 20 },
+    { ...opening(es), index: 21, phase: "Finalization", pallet: "ComputeChannel", event: "EscrowToppedUp",
+      fields: { channel_id: channel, added: "50", total: "150" } },
+  ]);
+  const topUpPayment = check();
+  expect(topUpPayment.escrowRaw).toBeNull();
+  expect(topUpPayment.fieldEvidence.escrowRaw).toContain("Inconsistent opening and top-up evidence.");
+
+  changeEvents(es => {
+    const base = opening(es);
+    const refundEv: BlockEvent = { ...base, index: 998, phase: "Finalization", pallet: "ComputeChannel", event: "TimedOutRefunded",
+      fields: { channel_id: channel, refunded: "100" } };
+    const transferEv: BlockEvent = { ...base, index: 999, phase: "Finalization", pallet: "Balances", event: "Transfer",
+      fields: { from: escrowAccount, to: agent, amount: "100" } };
+    return [...es.filter(e => e.event !== "Transfer"), { ...base, index: 20 }, refundEv, transferEv];
+  });
+  const refundPayment = check();
+  expect(refundPayment.reportedRefundRaw).toBe("100");
+  expect(refundPayment.refundRaw).toBeNull();
+});

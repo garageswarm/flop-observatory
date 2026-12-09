@@ -66,6 +66,12 @@ it("the command takes --network testnet and a channel id with no --amount", asyn
   expect([json.exits, JSON.parse(json.out).expectedMinerRaw]).toEqual([[], null]);
 });
 
+it("check-payment refuses a non-testnet --network with exit 2", async () => {
+  const r = await cli("check-payment", "--recording", dir, "--channel", channel, "--network", "devnet");
+  expect(r.exits[0]).toBe(2);
+  expect(r.err.split("\n")[0]).toMatch(/check-payment requires a testnet recording/);
+});
+
 it("check-payment with --receipt and no --amount keeps every receipt claim unchanged", async () => {
   const bundle = new URL("../fixtures/payment-456258-with-channel", import.meta.url).pathname;
   const finalitySrc = readFileSync(new URL("./payment-finality.test.ts", import.meta.url), "utf8");

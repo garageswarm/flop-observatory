@@ -1,7 +1,7 @@
 import {test,onTestFinished,vi} from 'vitest';
 import assert from 'node:assert/strict';
-import {cpSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {copyFileSync,cpSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {join,relative,resolve} from 'node:path';
 import {feedText} from '../src/feed.js';
 import {canonicalJson} from '../src/store.js';
 import {DEVNET_GENESIS} from '../src/status.js';
@@ -10,6 +10,9 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {readBlocks,readJoinedWalletBlocks,view,render} from '../src/channel-cost/index.js';
 import { readFeeTarget } from "../src/channel-cost/recordings.js";
+import * as scaleBlock from "../src/scale/block.js";
+import { analyzeFees } from "../scripts/note-fees.mjs";
+import { readEvidence } from "../scripts/note-recordings.mjs";
 const root=new URL('../fixtures/issue-1987-first',import.meta.url).pathname;
 const run='block-317951';
 const channel='0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179';
@@ -1018,4 +1021,782 @@ test("runtime inventory reports coverage and withholds replay status without a r
     vi.doUnmock(modulePath);
     vi.resetModules();
   }
+});
+
+test("rejects non-canonical and overflowing decoded wallet terms", () => {
+  const realConst = scaleBlock.decodeConstantValue;
+  const realStorage = scaleBlock.decodeStorageValue;
+  const overU128 = String(1n << 128n);
+  const maxU128 = String((1n << 128n) - 1n);
+  try {
+    for (const [bad, good] of [["01", "0"], [overU128, maxU128]] as const) {
+      vi.spyOn(scaleBlock, "decodeConstantValue").mockReturnValueOnce({
+        decoded: true, value: bad, reviewed: {} as never,
+      });
+      vi.spyOn(scaleBlock, "decodeStorageValue").mockReturnValueOnce({
+        decoded: true, stored: true, value: bad, reviewed: {} as never,
+      });
+      const rejected = readBlocks(openBundle, true)[0]!.walletTerms!;
+      assert.deepEqual(rejected.deposit.raw, null);
+      assert.equal(rejected.deposit.reason, "invalid decoded u128");
+      assert.deepEqual(rejected.multiplier.raw, null);
+      assert.equal(rejected.multiplier.reason, "invalid decoded u128");
+
+      vi.spyOn(scaleBlock, "decodeConstantValue").mockReturnValueOnce({
+        decoded: true, value: good, reviewed: {} as never,
+      });
+      vi.spyOn(scaleBlock, "decodeStorageValue").mockReturnValueOnce({
+        decoded: true, stored: true, value: good, reviewed: {} as never,
+      });
+      const accepted = readBlocks(openBundle, true)[0]!.walletTerms!;
+      assert.equal(accepted.deposit.raw, good);
+      assert.equal(accepted.multiplier.raw, good);
+    }
+    assert.equal(typeof realConst, "function");
+    assert.equal(typeof realStorage, "function");
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test("exposes recorded FLOP units only for integer decimals in range", () => {
+  const dir = copyBundle(openBundle);
+  const props = (result: object) => fixtureRun(dir, "properties", [{ method: "system_properties", params: [], result }]);
+  for (const bad of [
+    { tokenSymbol: "OTHER", tokenDecimals: 18 },
+    { tokenSymbol: "FLOP", tokenDecimals: 18.5 },
+    { tokenSymbol: "FLOP", tokenDecimals: -1 },
+    { tokenSymbol: "FLOP", tokenDecimals: 256 },
+  ]) {
+    props(bad);
+    const terms = readBlocks(dir, true)[0]!.walletTerms!;
+    assert.deepEqual([terms.decimals, terms.unitSource], [null, null]);
+  }
+  for (const good of [0, 255]) {
+    props({ tokenSymbol: "FLOP", tokenDecimals: good });
+    const terms = readBlocks(dir, true)[0]!.walletTerms!;
+    assert.equal(terms.decimals, good);
+    assert.equal(terms.unitSource, "properties/tape.jsonl seq 0");
+  }
+});
+
+test("reports null missing-metadata and wrong-length multipliers and flags wallet parent mismatches", () => {
+  const nullMult = copyBundle(openBundle);
+  copiedAnswer(nullMult, "parent-metadata", 2, () => null);
+  const nullTerms = readBlocks(nullMult, true)[0]!.walletTerms!;
+  assert.deepEqual([nullTerms.multiplier.raw, nullTerms.multiplier.reason], [null, "null multiplier read"]);
+
+  const noExactMeta = copyBundle(openBundle);
+  const pmCalls = fixtureCalls(noExactMeta, "parent-metadata");
+  const blkCalls = fixtureCalls(noExactMeta, "block");
+  const blockHash = blkCalls[0]!.params[0];
+  fixtureRun(noExactMeta, "parent-metadata", pmCalls.map((c) =>
+    c.method === "state_getMetadata" ? { ...c, params: [blockHash] } : c,
+  ));
+  fixtureRun(noExactMeta, "block", blkCalls.map((c) =>
+    c.method === "state_getRuntimeVersion" ? c : c,
+  ).concat(pmCalls.filter((c) => c.method === "state_getRuntimeVersion").map((c) => ({ ...c, params: [blockHash] }))));
+  const noMetaTerms = readBlocks(noExactMeta, true)[0]!.walletTerms!;
+  assert.deepEqual([noMetaTerms.multiplier.raw, noMetaTerms.multiplier.reason], [null, "no exact-parent metadata"]);
+
+  const shortMult = copyBundle(openBundle);
+  copiedAnswer(shortMult, "parent-metadata", 2, () => "0x01");
+  const shortTerms = readBlocks(shortMult, true)[0]!.walletTerms!;
+  assert.deepEqual([shortTerms.multiplier.raw, shortTerms.multiplier.reason], [null, "multiplier needs exactly 16 recorded bytes"]);
+
+  const badAnchor = copyBundle(openBundle);
+  copiedAnswer(badAnchor, "anchor", 3, () => "0x" + "11".repeat(32));
+  assert.throws(() => readBlocks(badAnchor, true), /; wallet path UNKNOWN/);
+});
+
+const obsRoot = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+const noteRecordingsPath = new URL("../scripts/note-recordings.mjs", import.meta.url).pathname;
+const replayNotePath = new URL("../scripts/replay-1014049-note.mjs", import.meta.url).pathname;
+const distRecordingPath = new URL("../dist/recording.js", import.meta.url).pathname;
+const distFilesPath = new URL("../dist/files.js", import.meta.url).pathname;
+const distScaleBlockPath = new URL("../dist/scale/block.js", import.meta.url).pathname;
+const distFeeLevelPath = new URL("../dist/fee-level.js", import.meta.url).pathname;
+
+type NoteCall = { method: string; params: unknown[]; value: unknown; seq: number; tape: string; answer?: { result: unknown } };
+type EvidenceStore = { files: Map<string, Buffer>; runs: Map<string, NoteCall[]> };
+let cachedEvidenceStore: EvidenceStore | null = null;
+function loadEvidenceStore(): EvidenceStore {
+  if (cachedEvidenceStore) return cachedEvidenceStore;
+  const real = readEvidence(obsRoot);
+  const runs = new Map<string, NoteCall[]>();
+  cachedEvidenceStore = {
+    files: new Map(real.files),
+    runs,
+  };
+  const origRun = real.run;
+  // Populate lazily via a wrapper stored on first use.
+  void origRun;
+  const wrapped = (base: string, stage: string, directory: string) => {
+    const key = `${base}\0${stage}\0${directory}`;
+    let hit = runs.get(key);
+    if (!hit) {
+      hit = real.run(base, stage, directory) as NoteCall[];
+      runs.set(key, hit);
+    }
+    return structuredClone(hit);
+  };
+  cachedRunReader = wrapped;
+  return cachedEvidenceStore;
+}
+let cachedRunReader: ((base: string, stage: string, directory: string) => NoteCall[]) | null = null;
+function getCachedEvidence() {
+  const store = loadEvidenceStore();
+  return {
+    files: new Map(store.files),
+    run: cachedRunReader!,
+  };
+}
+
+const cachedDecodedEvents = new Map<string, unknown>();
+const cachedFeeLevels = new Map<string, unknown>();
+const bufDigestCache = new WeakMap<Uint8Array, string>();
+function bytesDigest(bytes: unknown): string {
+  if (!(bytes instanceof Uint8Array)) return String(bytes);
+  let hit = bufDigestCache.get(bytes);
+  if (!hit) {
+    hit = createHash("sha256").update(bytes).digest("hex");
+    bufDigestCache.set(bytes, hit);
+  }
+  return hit;
+}
+function cachedFeeLevel(dir: string, orig: (d: string) => unknown) {
+  let hit = cachedFeeLevels.get(dir);
+  if (hit === undefined) {
+    hit = orig(dir);
+    cachedFeeLevels.set(dir, hit);
+  }
+  return structuredClone(hit);
+}
+
+async function runNoteReplayProcess(
+  args: string[],
+  hooks?: {
+    files?: (files: Map<string, Buffer>) => void;
+    bytes?: (path: string, buf: Buffer, orig: (p: string) => Buffer) => Buffer;
+    run?: (base: string, stage: string, directory: string, orig: (b: string, s: string, d: string) => NoteCall[]) => NoteCall[];
+    mockModules?: () => void;
+    unmockModules?: () => void;
+  },
+) {
+  const prevArgv = process.argv;
+  const prevExitCode = process.exitCode;
+  let stdout = "";
+  let stderr = "";
+  const outSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+    stdout += String(chunk);
+    return true;
+  });
+  const errSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+    stderr += String(chunk);
+    return true;
+  });
+  try {
+    const base = getCachedEvidence();
+    const files = new Map(base.files);
+    if (hooks?.files) hooks.files(files);
+    const origBytes = (p: string) => {
+      if (!files.has(p)) throw Error(p + ": missing from inventory");
+      return Buffer.from(files.get(p)!);
+    };
+    const origRun = base.run;
+    vi.doMock(noteRecordingsPath, async (origMod) => {
+      const mod = await origMod<Record<string, unknown>>();
+      return {
+        ...mod,
+        readEvidence: () => ({
+          files,
+          bytes: (p: string) => {
+            const buf = origBytes(p);
+            return hooks?.bytes ? hooks.bytes(p, buf, origBytes) : buf;
+          },
+          run: (b: string, s: string, d: string) => (hooks?.run ? hooks.run(b, s, d, origRun) : origRun(b, s, d)),
+        }),
+      };
+    });
+    vi.doMock(distScaleBlockPath, async (origMod) => {
+      const mod = await origMod<typeof import("../src/scale/block.js")>();
+      return {
+        ...mod,
+        decodeBlockEvents: (input: Parameters<typeof mod.decodeBlockEvents>[0]) => {
+          const rec = input as unknown as Record<string, unknown>;
+          const key = [
+            String(rec.specName ?? ""),
+            String(rec.specVersion ?? ""),
+            String(rec.genesisHash ?? ""),
+            bytesDigest(rec.metadata),
+            bytesDigest(rec.lastRuntimeUpgrade),
+            bytesDigest(rec.events),
+            String(rec.shapeText ?? ""),
+          ].join("\0");
+          let hit = cachedDecodedEvents.get(key);
+          if (hit === undefined) {
+            hit = mod.decodeBlockEvents(input);
+            cachedDecodedEvents.set(key, hit);
+          }
+          return structuredClone(hit) as ReturnType<typeof mod.decodeBlockEvents>;
+        },
+      };
+    });
+    vi.doMock(distFeeLevelPath, async (origMod) => {
+      const mod = await origMod<typeof import("../src/fee-level.js")>();
+      return {
+        ...mod,
+        feeLevel: (dir: string) => cachedFeeLevel(dir, mod.feeLevel) as ReturnType<typeof mod.feeLevel>,
+      };
+    });
+    hooks?.mockModules?.();
+    process.argv = [prevArgv[0]!, replayNotePath, ...args];
+    process.exitCode = undefined;
+    vi.resetModules();
+    await import(/* @vite-ignore */ `${replayNotePath}?t=${Date.now()}-${Math.random()}`);
+    return { stdout, stderr, exitCode: process.exitCode ?? 0 };
+  } finally {
+    process.argv = prevArgv;
+    process.exitCode = prevExitCode;
+    outSpy.mockRestore();
+    errSpy.mockRestore();
+    hooks?.unmockModules?.();
+    vi.doUnmock(noteRecordingsPath);
+    vi.doUnmock(distScaleBlockPath);
+    vi.doUnmock(distFeeLevelPath);
+    vi.resetModules();
+  }
+}
+
+function syntheticFeeBlocks() {
+  const ok = (index: number, phase: number, pallet: string, event: string, fields: Record<string, unknown> = {}) => ({
+    index, phase: { variant: "ApplyExtrinsic", fields: phase }, pallet, event, fields,
+  });
+  const payer = "0x" + "11".repeat(32);
+  const feeGroup = (ext: number, domain: Array<[string, string]>, actual = "100", tip = "5", withdraw?: [string, string]) => {
+    const out = domain.map(([p, e], i) => ok(ext * 10 + i, ext, p, e, {}));
+    if (withdraw) {
+      out.push(ok(ext * 10 + 6, ext, "Balances", "Withdraw", { who: payer, amount: withdraw[0] }));
+      out.push(ok(ext * 10 + 7, ext, "Balances", "Deposit", { who: payer, amount: withdraw[1] }));
+    }
+    out.push(ok(ext * 10 + 8, ext, "TransactionPayment", "TransactionFeePaid", { who: payer, actual_fee: actual, tip }));
+    out.push(ok(ext * 10 + 9, ext, "System", "ExtrinsicSuccess", {}));
+    return out;
+  };
+  const makeSide = (side: "before" | "after", height: number) => ({
+    height,
+    hash: "0x" + (side === "before" ? "aa" : "bb").repeat(32),
+    side,
+    callCount: 10,
+    source: `${side}/tape.jsonl`,
+    seq: 1,
+    events: [
+      ...feeGroup(0, [["ComputeChannel", "ChannelOpened"], ["ComputeChannel", "CalibrationSnapshotted"]]),
+      ...feeGroup(1, [["ComputeChannel", "TimedOutRefunded"]]),
+      ...feeGroup(2, [["ComputeChannel", "ValidatorFeeAccrued"], ["ComputeChannel", "AuditFeeEarmarked"], ["ComputeChannel", "Settled"]]),
+      ...feeGroup(3, [["DaRegistry", "BlobRegistered"], ["ComputeChannel", "SessionEvidenceRegistered"]], "100", "5", ["150", "50"]),
+      ...feeGroup(4, [["Balances", "Transfer"]]),
+    ],
+  });
+  return [makeSide("before", 10), makeSide("after", 20)];
+}
+
+test("refuses note evidence byte reads for paths absent from the verified inventory", () => {
+  const evidence = readEvidence(obsRoot);
+  assert.throws(
+    () => evidence.bytes("fixtures/testnet-1014049-note/not-in-manifest.json"),
+    /missing from inventory/,
+  );
+});
+
+test("classifies session evidence fees only when paired with a blob registration", () => {
+  const blocks = syntheticFeeBlocks();
+  blocks[0]!.events.push(
+    { index: 90, phase: { variant: "ApplyExtrinsic", fields: 5 }, pallet: "ComputeChannel", event: "ChannelClosed", fields: {} },
+    { index: 91, phase: { variant: "ApplyExtrinsic", fields: 5 }, pallet: "ComputeChannel", event: "SessionEvidenceRegistered", fields: {} },
+    { index: 92, phase: { variant: "ApplyExtrinsic", fields: 5 }, pallet: "TransactionPayment", event: "TransactionFeePaid", fields: { who: "0x" + "11".repeat(32), actual_fee: "999", tip: "0" } },
+    { index: 93, phase: { variant: "ApplyExtrinsic", fields: 5 }, pallet: "System", event: "ExtrinsicSuccess", fields: {} },
+  );
+  const report = analyzeFees(blocks);
+  assert.equal(report.evidence.before.count, 1);
+  assert.equal((report.fees as unknown as Record<string, { before: { actualFee: { raw: string } } }>).evidence!.before.actualFee.raw, "100");
+});
+
+test("enforces call-count bounds failed-extrinsic skipping unique fee events and tip bounds in note fees", () => {
+  const outOfRange = syntheticFeeBlocks();
+  outOfRange[0]!.events[0]!.phase = { variant: "ApplyExtrinsic", fields: outOfRange[0]!.callCount };
+  assert.throws(() => analyzeFees(outOfRange), /invalid ApplyExtrinsic index/);
+
+  const failedSkipped = syntheticFeeBlocks();
+  failedSkipped[0]!.events.push(
+    { index: 90, phase: { variant: "ApplyExtrinsic", fields: 5 }, pallet: "ComputeChannel", event: "ChannelOpened", fields: {} },
+    { index: 91, phase: { variant: "ApplyExtrinsic", fields: 5 }, pallet: "ComputeChannel", event: "CalibrationSnapshotted", fields: {} },
+    { index: 92, phase: { variant: "ApplyExtrinsic", fields: 5 }, pallet: "System", event: "ExtrinsicFailed", fields: {} },
+  );
+  assert.equal((analyzeFees(failedSkipped).fees as unknown as Record<string, { before: { actualFee: { raw: string } } }>).opened!.before.actualFee.raw, "100");
+
+  const dupFee = syntheticFeeBlocks();
+  const feeEv = dupFee[0]!.events.find((e) => e.event === "TransactionFeePaid" && e.phase.fields === 0)!;
+  dupFee[0]!.events.push({ ...feeEv, index: 99 });
+  assert.throws(() => analyzeFees(dupFee), /expected one fee event/);
+
+  const noSuccess = syntheticFeeBlocks();
+  noSuccess[0]!.events = noSuccess[0]!.events.filter((e) => !(e.event === "ExtrinsicSuccess" && e.phase.fields === 0));
+  assert.throws(() => analyzeFees(noSuccess), /expected one successful outcome/);
+
+  const badTip = syntheticFeeBlocks();
+  badTip[0]!.events.find((e) => e.event === "TransactionFeePaid" && e.phase.fields === 0)!.fields.tip = "101";
+  assert.throws(() => analyzeFees(badTip), /fee below tip/);
+});
+
+test("requires net payer withdrawal to match actual fee in note fee analysis", () => {
+  const mismatch = syntheticFeeBlocks();
+  mismatch[0]!.events.find((e) => e.pallet === "Balances" && e.event === "Deposit" && e.phase.fields === 3 && e.fields.amount === "50")!.fields.amount = "49";
+  assert.throws(() => analyzeFees(mismatch), /withdrawal minus refund differs from fee/);
+});
+
+test("refuses note fee analysis when any required kind lacks a before or after example", () => {
+  const missingPair = syntheticFeeBlocks();
+  missingPair[1]!.events = missingPair[1]!.events.filter((e) => e.phase.fields !== 4);
+  assert.throws(() => analyzeFees(missingPair), /no matching successful before\/after pair for transfer/);
+});
+
+test("checks metadata digests on-disk reviewed shapes and decoded event status during note replay", async () => {
+  const badMeta = await runNoteReplayProcess(["switch"], {
+    bytes: (path, buf) => {
+      if (path.endsWith("metadata.scale")) {
+        const copy = Buffer.from(buf);
+        copy[copy.length - 1] = (copy[copy.length - 1] ?? 0) ^ 0xff;
+        return copy;
+      }
+      return buf;
+    },
+  });
+  assert.equal(badMeta.exitCode, 1);
+  assert.match(badMeta.stderr, /unreviewed metadata/);
+
+  const badShape = await runNoteReplayProcess(["switch"], {
+    mockModules: () => {
+      vi.doMock(distFilesPath, async (origMod) => {
+        const mod = await origMod<typeof import("../src/files.js")>();
+        return {
+          ...mod,
+          readRegularFile: (p: string) => {
+            const raw = mod.readRegularFile(p);
+            return p.endsWith("shapes/flop-testnet-1014049.json") ? Buffer.from("{}\n") : raw;
+          },
+        };
+      });
+    },
+    unmockModules: () => vi.doUnmock(distFilesPath),
+  });
+  assert.equal(badShape.exitCode, 1);
+  assert.match(badShape.stderr, /reviewed shape mismatch/);
+
+  const badDecode = await runNoteReplayProcess(["switch"], {
+    mockModules: () => {
+      vi.doMock(distScaleBlockPath, async (origMod) => {
+        const mod = await origMod<typeof import("../src/scale/block.js")>();
+        return {
+          ...mod,
+          decodeBlockEvents: () => ({ decoded: false, refused: "corrupt event bytes" }),
+        };
+      });
+    },
+    unmockModules: () => vi.doUnmock(distScaleBlockPath),
+  });
+  assert.equal(badDecode.exitCode, 1);
+  assert.match(badDecode.stderr, /corrupt event bytes/);
+}, 60000);
+
+test("prints each named note-replay section and refuses unknown CLI selectors", async () => {
+  const switchRes = await runNoteReplayProcess(["switch"]);
+  assert.equal(switchRes.exitCode, 0);
+  const sw = JSON.parse(switchRes.stdout);
+  assert.ok(sw.carrier && sw.firstNew);
+
+  const metaRes = await runNoteReplayProcess(["metadata"]);
+  assert.equal(metaRes.exitCode, 0);
+  const md = JSON.parse(metaRes.stdout);
+  assert.ok(md.before && md.after && Array.isArray(md.changes));
+
+  const sampleRes = await runNoteReplayProcess(["sample"]);
+  assert.equal(sampleRes.exitCode, 0);
+  const sm = JSON.parse(sampleRes.stdout);
+  assert.equal(sm.symbol, "FLOP");
+
+  const evRes = await runNoteReplayProcess(["evidence"]);
+  assert.equal(evRes.exitCode, 0);
+  assert.ok(JSON.parse(evRes.stdout).before);
+
+  const multRes = await runNoteReplayProcess(["multipliers"]);
+  assert.equal(multRes.exitCode, 0);
+  assert.equal(JSON.parse(multRes.stdout).length, 5);
+
+  const feeRes = await runNoteReplayProcess(["fee", "opened"]);
+  assert.equal(feeRes.exitCode, 0);
+  assert.ok(JSON.parse(feeRes.stdout).before && JSON.parse(feeRes.stdout).after);
+
+  const badRes = await runNoteReplayProcess(["unknown-section"]);
+  assert.equal(badRes.exitCode, 1);
+  assert.match(badRes.stderr, /usage: node scripts\/replay-1014049-note\.mjs/);
+}, 60000);
+
+test("refuses unusable wrong-endpoint and partially failed note recordings", async () => {
+  let judged: Record<string, unknown> = {};
+  vi.doMock(distRecordingPath, async (origMod) => {
+    const mod = await origMod<Record<string, unknown>>();
+    return { ...mod, judgeRecording: () => judged };
+  });
+  try {
+    vi.resetModules();
+    const { readEvidence: mockedRead } = await import(/* @vite-ignore */ `${noteRecordingsPath}?m=${Date.now()}`);
+    const ev = mockedRead(obsRoot);
+
+    judged = { usable: false, refused: ["tampered tape"], run: { endpoint: "rpc wss://testnet.flop.network", calls: { failed: 0 } } };
+    assert.throws(() => ev.run("fixtures/testnet-1014049-note/fees", "anchor", "fixtures/testnet-1014049-note/fees/anchor"), /tampered tape/);
+
+    judged = { usable: true, refused: [], run: { endpoint: "rpc wss://wrong.example", calls: { failed: 0 } } };
+    assert.throws(() => ev.run("fixtures/testnet-1014049-note/fees", "anchor", "fixtures/testnet-1014049-note/fees/anchor"), /incomplete testnet recording/);
+
+    judged = { usable: true, refused: [], run: { endpoint: "rpc wss://testnet.flop.network", calls: { failed: 1 } } };
+    assert.throws(() => ev.run("fixtures/testnet-1014049-note/fees", "anchor", "fixtures/testnet-1014049-note/fees/anchor"), /incomplete testnet recording/);
+  } finally {
+    vi.doUnmock(distRecordingPath);
+    vi.resetModules();
+  }
+});
+
+test("enforces unique RPC answers valid hex bytes and reviewed runtimes in note replay", async () => {
+  const dup = await runNoteReplayProcess(["switch"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      return d.endsWith("fees/anchor") ? [...calls, calls[0]!] : calls;
+    },
+  });
+  assert.equal(dup.exitCode, 1);
+  assert.match(dup.stderr, /expected one chain_getBlockHash/);
+
+  const badHex = await runNoteReplayProcess(["switch"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (d.endsWith("/p01-h1044045-lru")) calls[0]!.value = "0xzz";
+      return calls;
+    },
+  });
+  assert.equal(badHex.exitCode, 1);
+  assert.match(badHex.stderr, /invalid hex/);
+
+  const unreviewed = await runNoteReplayProcess(["switch"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (d.endsWith("/p01-h1044045-lru")) calls[0]!.value = "0x00";
+      return calls;
+    },
+  });
+  assert.equal(unreviewed.exitCode, 1);
+  assert.match(unreviewed.stderr, /no reviewed runtime/);
+}, 60000);
+
+test("requires nineteen adjacent switch probes with a matching post-state runtime", async () => {
+  const missingProbe = await runNoteReplayProcess(["switch"], {
+    files: (files) => { files.delete("fixtures/testnet-1014049-note/switch/lists/p01-h1044045-hash.json"); },
+  });
+  assert.equal(missingProbe.exitCode, 1);
+  assert.match(missingProbe.stderr, /incomplete or ambiguous transition/);
+
+  const nonAdjacent = await runNoteReplayProcess(["switch"], {
+    files: (files) => {
+      const listKey = "fixtures/testnet-1014049-note/switch/lists/p19-h1024893-hash.json";
+      const buf = files.get(listKey)!;
+      files.delete(listKey);
+      files.set("fixtures/testnet-1014049-note/switch/lists/p19-h1024894-hash.json", buf);
+    },
+    run: (b, s, d, orig) => {
+      if (s === "p19-h1024894-hash") {
+        const calls = orig(b, "p19-h1024893-hash", "fixtures/testnet-1014049-note/switch/probes/p19-h1024893-hash");
+        calls[0]!.params = [1024894];
+        return calls;
+      }
+      if (s === "p19-h1024894-lru") {
+        return orig(b, "p19-h1024893-lru", "fixtures/testnet-1014049-note/switch/probes/p19-h1024893-lru");
+      }
+      return orig(b, s, d);
+    },
+  });
+  assert.equal(nonAdjacent.exitCode, 1);
+  assert.match(nonAdjacent.stderr, /do not bound adjacent blocks/);
+
+  const badRtv = await runNoteReplayProcess(["switch"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (s === "corroborate-h1024892-rtv") (calls[0]!.value as { specVersion: number }).specVersion = 1;
+      return calls;
+    },
+  });
+  assert.equal(badRtv.exitCode, 1);
+  assert.match(badRtv.stderr, /post-state version disagrees/);
+}, 60000);
+
+test("verifies carrier headers fee levels first-block parent linkage and lifecycle anchors in note multipliers", async () => {
+  const badCarrier = await runNoteReplayProcess(["multipliers"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (b.endsWith("bundles/fixed-1024892") && s === "header-events") {
+        const hdr = calls.find((c) => c.method === "chain_getHeader")!;
+        (hdr.value as { number: string }).number = "0x1";
+      }
+      return calls;
+    },
+  });
+  assert.equal(badCarrier.exitCode, 1);
+  assert.match(badCarrier.stderr, /carrier header disagrees with switch/);
+
+  const badFirstLevel = await runNoteReplayProcess(["multipliers"], {
+    mockModules: () => {
+      vi.doMock(distFeeLevelPath, async (origMod) => {
+        const mod = await origMod<typeof import("../src/fee-level.js")>();
+        return {
+          ...mod,
+          feeLevel: (dir: string) => {
+            const rep = cachedFeeLevel(dir, mod.feeLevel) as ReturnType<typeof mod.feeLevel>;
+            return dir.endsWith("fixed-1024893") ? { ...rep, height: 1 } : rep;
+          },
+        };
+      });
+    },
+    unmockModules: () => vi.doUnmock(distFeeLevelPath),
+  });
+  assert.equal(badFirstLevel.exitCode, 1);
+  assert.match(badFirstLevel.stderr, /unexpected block height or executing runtime/);
+
+  const badFirstParent = await runNoteReplayProcess(["multipliers"], {
+    mockModules: () => {
+      vi.doMock(distFeeLevelPath, async (origMod) => {
+        const mod = await origMod<typeof import("../src/fee-level.js")>();
+        return {
+          ...mod,
+          feeLevel: (dir: string) => {
+            const rep = cachedFeeLevel(dir, mod.feeLevel) as ReturnType<typeof mod.feeLevel>;
+            return dir.endsWith("fixed-1024893") ? { ...rep, block: "0x" + "11".repeat(32) } : rep;
+          },
+        };
+      });
+    },
+    unmockModules: () => vi.doUnmock(distFeeLevelPath),
+  });
+  assert.equal(badFirstParent.exitCode, 1);
+  assert.match(badFirstParent.stderr, /first new block does not extend the recorded carrier/);
+
+  const badLifecycle = await runNoteReplayProcess(["multipliers"], {
+    mockModules: () => {
+      vi.doMock(distFeeLevelPath, async (origMod) => {
+        const mod = await origMod<typeof import("../src/fee-level.js")>();
+        return {
+          ...mod,
+          feeLevel: (dir: string) => {
+            const rep = cachedFeeLevel(dir, mod.feeLevel) as ReturnType<typeof mod.feeLevel>;
+            return dir.endsWith("timeout-1064137") ? { ...rep, multiplier: "0 (changed)" } : rep;
+          },
+        };
+      });
+    },
+    unmockModules: () => vi.doUnmock(distFeeLevelPath),
+  });
+  assert.equal(badLifecycle.exitCode, 1);
+  assert.match(badLifecycle.stderr, /lifecycle bundles disagree on the recorded chain or multiplier/);
+}, 60000);
+
+test("enforces genesis agreement native token units and head runtime in note replay", async () => {
+  const badGenesis = await runNoteReplayProcess(["switch"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (d.endsWith("fees/runs/anchor") || d.endsWith("fees/anchor")) {
+        const g = calls.find((c) => c.method === "chain_getBlockHash" && c.params[0] === 0);
+        if (g) g.value = "0x" + "99".repeat(32);
+      }
+      return calls;
+    },
+  });
+  assert.equal(badGenesis.exitCode, 1);
+  assert.match(badGenesis.stderr, /anchor genesis mismatch/);
+
+  const badUnits = await runNoteReplayProcess(["switch"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (b.endsWith("testnet-1014039-run1") && s === "anchor") {
+        const prop = calls.find((c) => c.method === "system_properties")!;
+        (prop.value as { tokenDecimals: number; tokenSymbol: string }).tokenDecimals = 12;
+      }
+      return calls;
+    },
+  });
+  assert.equal(badUnits.exitCode, 1);
+  assert.match(badUnits.stderr, /unexpected native unit/);
+
+  const wrongHeadSpec = await runNoteReplayProcess(["switch"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (b.endsWith("fees") && s === "head") {
+        const oldBlock = orig("fixtures/payment-755675-with-channel", "block", "fixtures/payment-755675-with-channel/runs/block");
+        const headLru = calls.find((c) => c.method === "state_getStorage")!;
+        const oldLru = oldBlock.find((c) => c.method === "state_getStorage" && c.params[0] === headLru.params[0])!;
+        headLru.value = oldLru.value;
+        const headMd = calls.find((c) => c.method === "state_getMetadata")!;
+        headMd.value = "0x" + readEvidence(obsRoot).bytes("fixtures/testnet-1014047-candidate/metadata.scale").toString("hex");
+      }
+      return calls;
+    },
+  });
+  assert.equal(wrongHeadSpec.exitCode, 1);
+  assert.match(wrongHeadSpec.stderr, /head metadata does not match the switch/);
+}, 60000);
+
+test("verifies before-block headers executing runtimes and extrinsic counts in note replay", async () => {
+  const badBeforeHeader = await runNoteReplayProcess(["sample"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (b.endsWith("payment-755675-with-channel") && s === "block") {
+        const hdr = calls.find((c) => c.method === "chain_getHeader")!;
+        (hdr.value as { number: string }).number = "0x1";
+      }
+      return calls;
+    },
+  });
+  assert.equal(badBeforeHeader.exitCode, 1);
+  assert.match(badBeforeHeader.stderr, /before block height or header mismatch/);
+
+  const badBeforeRtv = await runNoteReplayProcess(["sample"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (b.endsWith("payment-755675-with-channel") && s === "block") {
+        const rtv = calls.find((c) => c.method === "state_getRuntimeVersion")!;
+        (rtv.value as { specVersion: number }).specVersion = 1;
+      }
+      return calls;
+    },
+  });
+  assert.equal(badBeforeRtv.exitCode, 1);
+  assert.match(badBeforeRtv.stderr, /before runtime mismatch/);
+
+  const emptyExtrinsics = await runNoteReplayProcess(["sample"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (b.endsWith("payment-755675-with-channel") && s === "block") {
+        const blk = calls.find((c) => c.method === "chain_getBlock")!;
+        (blk.value as { block: { extrinsics: unknown[] } }).block.extrinsics = [];
+      }
+      return calls;
+    },
+  });
+  assert.equal(emptyExtrinsics.exitCode, 1);
+  assert.match(emptyExtrinsics.stderr, /invalid ApplyExtrinsic index/);
+}, 60000);
+
+test("enforces after-window batch completeness hash anchoring code-update absence and switch order", async () => {
+  const incompleteBatch = await runNoteReplayProcess(["sample"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      return s === "batch-001-hashes" ? calls.slice(0, 15) : calls;
+    },
+  });
+  assert.equal(incompleteBatch.exitCode, 1);
+  assert.match(incompleteBatch.stderr, /incomplete batch/);
+
+  const mismatchHash = await runNoteReplayProcess(["sample"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (s === "batch-001-hashes") calls[0]!.value = "0x" + "11".repeat(32);
+      return calls;
+    },
+  });
+  assert.equal(mismatchHash.exitCode, 1);
+  assert.match(mismatchHash.stderr, /duplicate or mismatched hash/);
+
+  const codeUpdated = await runNoteReplayProcess(["sample"], {
+    mockModules: () => {
+      vi.doMock(distScaleBlockPath, async (origMod) => {
+        const mod = await origMod<typeof import("../src/scale/block.js")>();
+        let injected = false;
+        return {
+          ...mod,
+          decodeBlockEvents: (input: Parameters<typeof mod.decodeBlockEvents>[0]) => {
+            const res = mod.decodeBlockEvents(input);
+            if (!res.decoded || injected) return res;
+            if (input.specVersion === 1014049 && res.events.length > 0) {
+              injected = true;
+              return { ...res, events: [...res.events, { ...res.events[0]!, pallet: "System", event: "CodeUpdated" }] };
+            }
+            return res;
+          },
+        };
+      });
+    },
+    unmockModules: () => vi.doUnmock(distScaleBlockPath),
+  });
+  assert.equal(codeUpdated.exitCode, 1);
+  assert.match(codeUpdated.stderr, /cannot use the head runtime across a code update/);
+
+  let topHeight = 0;
+  const shiftDelta = 1044269 - 1024893;
+  const earlySample = await runNoteReplayProcess(["sample"], {
+    run: (b, s, d, orig) => {
+      const calls = orig(b, s, d);
+      if (b.endsWith("fees") && s === "head") {
+        const hdr = calls.find((c) => c.method === "chain_getHeader")!;
+        topHeight = Number((hdr.value as { number: string }).number);
+        (hdr.value as { number: string }).number = "0x" + (topHeight - shiftDelta).toString(16);
+      }
+      if (/^batch-\d+-hashes$/.test(s)) {
+        for (const c of calls) c.params = [Number(c.params[0]) - shiftDelta];
+      }
+      return calls;
+    },
+  });
+  assert.equal(earlySample.exitCode, 1);
+  assert.match(earlySample.stderr, /later sample precedes the switch/);
+}, 60000);
+
+const obsPkg = resolve(new URL("..", import.meta.url).pathname);
+const driftAllMatchDir = new URL("../fixtures/drift-all-match", import.meta.url).pathname;
+const statusHealthyDir = new URL("../fixtures/status-healthy", import.meta.url).pathname;
+const paramsExcerptFile = new URL("../fixtures/params/flop-protocol-params.excerpt.yaml", import.meta.url).pathname;
+
+test("drift forwards --spec to driftFor as spec_source", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "obs-drift-spec-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const spec = join(dir, "spec.yaml");
+  copyFileSync(paramsExcerptFile, spec);
+  const r = await cli("drift", "--fixtures", driftAllMatchDir, "--spec", spec);
+  assert.deepEqual(r.exits, []);
+  assert.equal(r.err, "");
+  assert.equal(JSON.parse(r.out).spec_source, relative(obsPkg, resolve(spec)));
+});
+
+test("snapshot records --source-sha in pin.source_sha", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "obs-snap-sha-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const r = await cli("snapshot", "--status", statusHealthyDir, "--out", dir, "--source-sha", "abc123");
+  assert.deepEqual(r.exits, []);
+  assert.equal(r.err, "");
+  assert.equal(JSON.parse(r.out).pin.source_sha, "abc123");
+});
+
+test("status refuses --now without a time zone", async () => {
+  const r = await cli("status", "--fixtures", statusHealthyDir, "--now", "2026-11-09T23:47:53");
+  assert.equal(r.exits[0], 2);
+  assert.match(r.err.split("\n")[0]!, /--now must be an ISO 8601 time with a zone/);
+});
+
+test("status refuses meta.json now without a time zone", async () => {
+  const copy = mkdtempSync(join(tmpdir(), "obs-meta-now-"));
+  onTestFinished(() => rmSync(copy, { recursive: true, force: true }));
+  cpSync(statusHealthyDir, copy, { recursive: true });
+  const metaFile = join(copy, "meta.json");
+  const meta = JSON.parse(readFileSync(metaFile, "utf8")) as Record<string, unknown>;
+  meta.now = "2026-11-09T23:47:53";
+  writeFileSync(metaFile, JSON.stringify(meta, null, 2) + "\n");
+  const r = await cli("status", "--fixtures", copy);
+  assert.equal(r.exits[0], 2);
+  assert.match(r.err.split("\n")[0]!, /meta.json now must be an ISO 8601 time with a zone/);
 });

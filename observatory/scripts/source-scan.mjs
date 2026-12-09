@@ -845,6 +845,16 @@ for (const folder of ["scale", "hash"]) {
     record(`catches in src/${folder}, a pure folder: ${code}`, p.length > 0 && !p.some((x) => x.startsWith("does not parse")), p.length ? p.join("; ") : "nothing found");
   }
 }
+for (const [kind, code] of [
+  ["TSEnumDeclaration", "export enum E { A }"],
+  ["TSModuleDeclaration", "namespace N { export const x = 1; }"],
+  ["TSImportEqualsDeclaration", 'import fs = require("node:fs");'],
+  ["TSExportAssignment", "export = 1;"],
+  ["TSParameterProperty", "export class C { constructor(private x: number) {} }"],
+]) {
+  const p = problems(code, "scale/sample.ts");
+  record(`refuses ${kind} in src/scale`, p.some((x) => x.startsWith(`uses ${kind},`)), p.join("; ") || "nothing found");
+}
 // Outside src/scale, a src module may import only the pinned entry point from it.
 for (const [file, code, ok] of [
   ["cli.ts", 'import { decodeBlockEvents } from "./scale/block.js";', true],

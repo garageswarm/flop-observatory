@@ -740,3 +740,94 @@ test("target text identifies the anchor the fee components and the wallet decisi
   assert.ok(unknown.includes("Base UNKNOWN, length UNKNOWN, adjusted weight UNKNOWN, fee excluding tip UNKNOWN raw."));
   assert.ok(unknown.endsWith("Wallet at target level: UNKNOWN"));
 });
+
+test("allows fee profile and assurance class pins alongside a lifecycle step without an offer", () => {
+  for (const [stepName, pinName] of [
+    ["ForceOpenRequested", "ChannelFeeProfilePinned"],
+    ["Settled", "AssuranceClassPinned"],
+  ] as const) {
+    const b = walletBlock(7, stepName, "13", "3", "2");
+    b.events.push({ ...event("ComputeChannel", pinName, { channel_id: id }), index: 9 });
+    const wallet = view([b], id, 999n).wallet!;
+    assert.deepEqual(wallet.steps.map(s => s.event), [stepName]);
+  }
+});
+
+test("marks non-lifecycle channel steps unknown and rejects tips above actual fees", () => {
+  const nonStep = walletBlock(7, "CalibrationSnapshotted", "13", "3", "2");
+  const nonStepReport = view([nonStep], id, 999n).wallet!;
+  assert.ok(nonStepReport.steps[0]!.reasons.includes("channel event outside the wallet steps"));
+  assert.equal(nonStepReport.steps[0]!.decision, "UNKNOWN");
+
+  const highTip = walletBlock(7, "ChannelOpened", "10", "11", "2");
+  const tipReport = view([highTip], id, 999n).wallet!;
+  assert.equal(tipReport.steps[0]!.feeExcludingTipRaw, null);
+  assert.ok(tipReport.steps[0]!.reasons.includes("missing or ambiguous fee excluding tip"));
+  assert.equal(tipReport.steps[0]!.decision, "UNKNOWN");
+});
+
+test("reads top-up additions from added and flags missing escrow or refund amounts", () => {
+  const topUp = walletBlock(8, "EscrowToppedUp", "10", "0", "2");
+  topUp.events[0]!.fields = { channel_id: id, added: "40", escrow: "999" };
+  assert.equal(view([topUp], id, 999n).wallet!.steps[0]!.escrowLockedRaw, "40");
+
+  const missingEscrow = walletBlock(7, "ChannelOpened", "10", "0", "2");
+  missingEscrow.events[0]!.fields = { channel_id: id, agent: "buyer", miner: "miner" };
+  const openStep = view([missingEscrow], id, 999n).wallet!.steps[0]!;
+  assert.equal(openStep.escrowLockedRaw, null);
+  assert.ok(openStep.reasons.includes("missing escrow amount"));
+
+  const missingAdded = walletBlock(8, "EscrowToppedUp", "10", "0", "2");
+  missingAdded.events[0]!.fields = { channel_id: id, escrow: "999" };
+  const badTopUp = view([missingAdded], id, 999n).wallet!.steps[0]!;
+  assert.equal(badTopUp.escrowLockedRaw, null);
+  assert.ok(badTopUp.reasons.includes("missing escrow amount"));
+
+  const missingRefund = walletBlock(9, "TimedOutRefunded", "10", "0", "2");
+  missingRefund.events[0]!.fields = { channel_id: id };
+  const badRefund = view([missingRefund], id, 999n).wallet!.steps[0]!;
+  assert.equal(badRefund.refundReportedRaw, null);
+  assert.ok(badRefund.reasons.includes("missing refund amount"));
+});
+
+test("preserves the upper-bound flag and exact event citations on each wallet step", () => {
+  const b = walletBlock(7, "ChannelOpened", "13", "3", "2");
+  b.hash = "0xblock7";
+  b.run = "run-7";
+  b.seq = 4;
+  b.events[0]!.index = 11;
+  b.events[1]!.index = 33;
+  b.events[2]!.index = 22;
+  const step = view([b], id, 999n).wallet!.steps[0]!;
+  assert.deepEqual(
+    [step.upperBound, step.hash, step.eventIndex, step.source, step.feeEvent, step.weightEvent],
+    [true, "0xblock7", 11, "run-7/tape.jsonl seq 4", 22, 33],
+  );
+});
+
+test("keeps force-open acknowledgement escrow unproved and accepts top-ups while open", () => {
+  const req = walletBlock(7, "ForceOpenRequested", "10", "0", "2");
+  const ack = walletBlock(8, "ChannelOpened", "10", "0", "2");
+  const end = walletBlock(9, "Settled", "10", "0", "2");
+  const forceWallet = view([req, ack, end], id, 999n).wallet!;
+  assert.equal(forceWallet.steps[1]!.escrowLockedRaw, null);
+  assert.ok(forceWallet.steps[1]!.reasons.includes("additional escrow at force-open acknowledgement is unproved"));
+  assert.ok(!forceWallet.steps[1]!.reasons.includes("missing or conflicting lifecycle evidence"));
+  assert.ok(!forceWallet.steps[2]!.reasons.includes("missing or conflicting lifecycle evidence"));
+
+  const open = walletBlock(7, "ChannelOpened", "10", "0", "2");
+  const topUp = walletBlock(8, "EscrowToppedUp", "5", "0", "2");
+  topUp.events[0]!.fields = { channel_id: id, added: "40" };
+  const close = walletBlock(9, "Settled", "5", "0", "2");
+  assert.equal(view([open, topUp, close], id, 167n).wallet!.decision, "YES");
+  assert.equal(view([open, topUp, close], id, 166n).wallet!.decision, "NO");
+  assert.deepEqual(view([open, topUp, close], id, 167n).wallet!.steps[1]!.reasons, []);
+});
+
+test("renders recorded escrow amounts and reported refunds on wallet steps", () => {
+  const open = walletBlock(7, "ChannelOpened", "10", "0", "2");
+  const refund = walletBlock(8, "TimedOutRefunded", "10", "0", "2");
+  const rendered = renderWallet(id, view([open, refund], id, 999n).wallet!);
+  assert.match(rendered, /\n  Escrow amount 100 raw\n/);
+  assert.match(rendered, /\n  Reported refund 100 raw\n/);
+});

@@ -1178,6 +1178,41 @@ describe("flop-testnet 1014047 scoped voucher tables and recorded payment issuan
     expect(() => deriveShape(md)).toThrow("Balances.ExistentialDeposit must be a 16-byte u128");
   });
 
+  it("refuses a NextFeeMultiplier entry with wrong modifier hashers path or named field", () => {
+    const getEntry = (md: Metadata) =>
+      md.pallets.find(p => p.name === "TransactionPayment")!.storage!.entries.find(x => x.name === "NextFeeMultiplier")!;
+
+    const badModifier = structuredClone(md42);
+    getEntry(badModifier).modifier = "Optional";
+    expect(() => deriveShape(badModifier)).toThrow("TransactionPayment.NextFeeMultiplier must be a plain Default FixedU128 containing one u128");
+
+    const badHashers = structuredClone(md42);
+    getEntry(badHashers).hashers = ["Twox64Concat"];
+    expect(() => deriveShape(badHashers)).toThrow("TransactionPayment.NextFeeMultiplier must be a plain Default FixedU128 containing one u128");
+
+    const badPath = structuredClone(md42);
+    const pathType = badPath.types.at(getEntry(badPath).value)!;
+    pathType.path = ["sp_arithmetic", "fixed_point", "Other"];
+    expect(() => deriveShape(badPath)).toThrow("TransactionPayment.NextFeeMultiplier must be a plain Default FixedU128 containing one u128");
+
+    const namedField = structuredClone(md42);
+    const compType = namedField.types.at(getEntry(namedField).value)!;
+    expect(compType.def.kind).toBe("composite");
+    if (compType.def.kind === "composite") compType.def.fields[0]!.name = "inner";
+    expect(() => deriveShape(namedField)).toThrow("TransactionPayment.NextFeeMultiplier must be a plain Default FixedU128 containing one u128");
+  });
+
+  it("accepts only the two historical voucher shape digests without transaction_payment", () => {
+    for (const text of [shape42Text, shape47Text]) {
+      const historical = historicalVoucherShape(text);
+      expect(checkShape(historical, "historical")).toBe(historical);
+
+      const withoutMultiplier = JSON.parse(text);
+      delete withoutMultiplier.transaction_payment;
+      expect(() => checkShape(withoutMultiplier, "changed")).toThrow(/^changed: the shape lacks transaction_payment$/);
+    }
+  });
+
   it("accepts only the two historical voucher shape digests without balances", () => {
     const historical = [
       [shape42Text, "422b9e05acabee4e4551c4772e775d85f9dc2466deba0f94111767eb2f0c8bbb"],

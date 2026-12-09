@@ -28,7 +28,7 @@ Check a payment on the FLOP test network (testnet) from a saved copy of one bloc
 
 ## Try the saved payment at block 456258
 
-If you have no job of your own, do not invent a height or a channel. Run this saved example as written, from the repository root, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache. If you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`. After building, run `node dist/cli.js --help` from `observatory/` to list commands, or `node dist/cli.js check-payment --help` for a command's options; the build does not put `flop-observatory` on your PATH.
+If you have no job of your own, do not invent a height or a channel. Run this saved example as written, from the repository root, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache. If you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`. After building, run `node dist/cli.js --help` (or `-h`) from `observatory/` to list commands, or `node dist/cli.js check-payment --help` (or `-h`) for a command's options; the build does not put `flop-observatory` on your PATH.
 
 ```sh
 cd observatory
@@ -45,9 +45,9 @@ From `observatory/`, run `npm ci && npm run build` once, then `node dist/cli.js 
 
 ## Check your own job
 
-You need Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. Run these commands in order, replacing `--height`, `--channel`, `--amount`, and `--out` with your own block height (the block where your channel was settled), 32-byte channel ID (`0x` plus 64 lower case hex digits), expected miner payout in FLOP, the network's token (optional; omit `--amount` to check the recording without comparing against a caller amount), and a new output folder. `record-payment` makes read-only RPC calls to the testnet node at `wss://testnet.flop.network`, the only address it calls, and writes the recorded bundle to `job-456258` (it holds no key, signs nothing, and spends nothing). `check-payment` reads that local folder and writes nothing.
+You need Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. Run these commands in order, keeping the flag names `--height`, `--channel`, `--amount`, and `--out` and replacing their values with your own block height (the block where your channel was settled), 32-byte channel ID (`0x` plus 64 lower case hex digits), expected miner payout in FLOP, the network's token (optional; omit `--amount` and its value to check the recording without comparing against a caller amount), and a new output folder. `record-payment` makes read-only RPC calls to the testnet node at `wss://testnet.flop.network`, the only address it calls, and writes the recorded bundle to `job-456258` (it holds no key, signs nothing, and spends nothing). `check-payment` reads that local folder and writes nothing.
 
-Run this block inside `observatory` (from the repository root, first run `cd observatory`); add `--voucher yes` to `record-payment` to include voucher storage reads for voucher evidence.
+Run this block inside `observatory` (from the repository root, first run `cd observatory`); add `--voucher yes` to `record-payment` to include voucher storage reads for voucher evidence. `record-payment` also accepts `--rpc wss://testnet.flop.network` (the default and only accepted endpoint) and optional `--source-sha <revision>` to record a source revision label as provenance.
 
 ```sh
 npm ci
@@ -130,6 +130,7 @@ The upgrade watch and payment checker use the reviewed decoder in [src/scale/blo
 ## Commands
 
 ```sh
+node dist/cli.js self-check
 node dist/cli.js status   --fixtures fixtures/status-healthy
 node dist/cli.js escrow   --fixtures fixtures/escrows-verification
 node dist/cli.js census   --fixtures fixtures/census-complete
@@ -137,8 +138,11 @@ node dist/cli.js drift    --fixtures fixtures/drift-seeded
 node dist/cli.js snapshot --status fixtures/status-healthy --escrows fixtures/escrows-verification \
   --census fixtures/census-complete --drift fixtures/drift-seeded --upgrade fixtures/watch-authorized \
   --out out --log out/snapshots.jsonl
+node dist/cli.js record-payment --height 456258 --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --out job-456258
 node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel \
   --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975
+node dist/cli.js fee-level --recording fixtures/payment-456258-with-channel
+node dist/cli.js miner-board --recordings fixtures/testnet-1014040-window --ours <file>
 node dist/mcp-bin.js out/snapshot.json    # MCP over stdio, read-only tools
 npm run build
 node dist/cli.js channel-cost --network testnet --recordings fixtures/testnet-1014040-window --channel 0x08cddf16b135f98e3fd70ec35e2b377699cb44683fdefd78fb5a64885b151efa
@@ -146,13 +150,13 @@ node dist/cli.js channel-cost --network testnet --recordings fixtures/testnet-10
 
 For `channel-cost`, `<ID>` is a 32 byte channel id, 0x and 64 lower case hex, as in the recorded window example above ([Channel cost](#channel-cost)).
 
-Every flag is `--name` followed by its value as the next argument. A flag the command does not
+Except for `--help` and `-h` (which take no value and work alone as the first argument or immediately after a command name), every flag is `--name` followed by its value as the next argument. A flag the command does not
 read, one given twice (escrow's `--id` excepted), `--name=value`, an empty value (an unset shell variable gives one) and an
 argument that is no flag's value are refused (for `census` as a request refusal, as
-`tools/recount.py` reads its own flags). Give most flags once. For `escrow`, repeat `--id` once for each distinct escrow ID: the same ID listed twice, in either case, is refused. `--upgrade` names a folder whose `storage.json` holds the
+`tools/recount.py` reads its own flags). Give most flags once. For `escrow`, repeat `--id` once for each distinct escrow ID: the same ID listed twice, in either case, is refused. For `census`, optional `--genesis` overrides the chain genesis pin (defaulting to the fixture's pin, then the devnet pin), and optional `--from` and `--to` set the starting and ending block heights (non-negative integers, each defaulting to the fixture's `meta.json` `census_request.from_block` and `to_block`). For `drift`, optional `--spec` selects the protocol parameter file (defaulting to the file named by `meta.json` `params_spec` relative to the fixture folder). For `snapshot`, optional `--source-sha` records a source revision label as provenance, and `--upgrade` names a folder whose `storage.json` holds the
 two reads of the upgrade watch, each a call's answer as a tape keeps it, counted as read at the
-status fixture's finalized head ([The upgrade watch](#the-upgrade-watch)). `--now` must be a time with a zone; without it a command
-takes the scenario's `meta.json` `now`, which must be one too. The `status` command
+status fixture's finalized head ([The upgrade watch](#the-upgrade-watch)). For the five devnet fixture commands (`status`, `escrow`, `census`, `drift`, and `snapshot`), `--now` must be an ISO 8601 time with a zone; without it a command
+takes the scenario's `meta.json` `now` (for `snapshot`, the `--status` fixture's `meta.json` `now`), which must be one too. The `status` command
 reads no log, so the checks against earlier snapshots run only in `snapshot`.
 
 The snapshot log is the memory behind the rollback, changed hash and stuck height checks. Every
@@ -1299,7 +1303,7 @@ Its limits:
 
 ```sh
 npm run build
-node dist/cli.js miner-board --recordings fixtures/testnet-1014040-window --ours <file> [--format json] [--sources <miner account> | --fact-sources <fact>]
+node dist/cli.js miner-board --recordings fixtures/testnet-1014040-window --ours <file> [--network testnet] [--format json] [--sources <miner account> | --fact-sources <fact>]
 ```
 
 `miner-board` prints one row per miner account from the ComputeChannel events of one recorded window: a folder with
@@ -1329,7 +1333,7 @@ empty, and is never printed. The board cannot tell on its own whether an account
 Result quality is UNKNOWN on every row: the chain records settlement, not answer quality. The board cannot say who is
 behind an account. `--sources` prints, for one miner's row, the tape file, seq,
 event index and field behind each number. `--fact-sources` prints the same for one of the window's facts:
-`settledMinerUnknown`, `timedOutMinerUnknown` or `askedNoOutcomeDeadlinePassed`.
+`settledMinerUnknown`, `timedOutMinerUnknown` or `askedNoOutcomeDeadlinePassed`. `miner-board` also accepts `--network testnet` (`testnet` is the default and only accepted value).
 
 ## Payment check
 
@@ -1339,8 +1343,8 @@ node dist/cli.js check-payment --recording fixtures/payment-318078 --channel 0xf
 ```
 
 `check-payment` asks one question of one saved recording: does the block hold a settlement for this channel and a matching escrow transfer for the expected miner payout? It reads the recording's
-files and nothing else. It makes no network call, holds no key, signs nothing and writes nothing.
-The default output is JSON. Use `--format text` for a receipt with the evidence for each field. On the receipt every UNKNOWN is followed by its reason in parentheses.
+files (and the supplied `--receipt` file when given) and nothing else. It makes no network call, holds no key, signs nothing and writes nothing.
+The default output is JSON. Use `--format text` for a receipt with the evidence for each field (or `--format human` to show FLOP beside raw integers). On the receipt every UNKNOWN is followed by its reason in parentheses. `check-payment` also accepts `--network testnet` (`testnet` is the default and only accepted value).
 
 The separate refusal fixture `fixtures/payment-396572` (not either passing quickstart recording) contains a settlement but lacks the metadata read at its parent. The command refuses that recording. Supply a recording that includes `state_getMetadata` at the exact parent hash. `--amount` is optional. Without it every value is read the same, and the expected payout, `matchesExpected` and their receipt lines are UNKNOWN with the reason "no --amount given". When given, `--amount` is a plain decimal in FLOP, up to 18
 decimal places. A sign, an exponent, more places than 18, or a value of 2^128 raw units or more is
@@ -1506,7 +1510,7 @@ In `observatory/`, `npm test` now builds `dist/` before running the tests. `npm 
 
 ## Finding the details for your own payment (Release 9)
 
-Inside `observatory/`, after building, run `node dist/cli.js record-payment --help` or `node dist/cli.js check-payment --help` to see where to find the information for your job.
+Inside `observatory/`, after building, run `node dist/cli.js record-payment --help` (or `-h`) or `node dist/cli.js check-payment --help` (or `-h`) to see where to find the information for your job.
 
 If your payment tool supplied a `justweight-receipt/1` file, the help identifies `flopSettlement.settledBlock` as the block number for `--height` and `flopSettlement.channelId` as the channel ID for `--channel`. If either value is missing or the settlement block is null, ask the service that ran the job.
 

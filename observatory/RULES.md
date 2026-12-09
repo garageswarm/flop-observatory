@@ -19,10 +19,14 @@ These rules are the spec. Code and tests follow them, and the independent recoun
   it as `null`, so it can never make `reset_detected` `false`.
 - In M0 the pinned genesis is the devnet genesis in `src/status.ts`, unless a scenario's
   `meta.json` names another (the census and escrow fixtures that test other chains do); the
-  snapshot command takes it from the status scenario. M1 takes it from the code alone.
+  snapshot command takes it from the status scenario. M1 takes it from the selected network
+  profile in `src/network-profile.ts`, never from a reading.
 - The check (`npm run check`) runs `npm run typecheck && npm test`; `npm test` builds before it runs
   the tests. A pass requires the check to finish successfully with exit status 0. A run cut by a
   signal or ended before its last step has not finished and is unknown, never a pass.
+  The source scan, harness canary, independent Python recount and output comparison are separate
+  checks. The package command and the checked-in typecheck/build/test CI job do not by themselves
+  constitute the results of those separate checks. Record each check actually run.
 
 ### 1.1 Health
 
@@ -426,7 +430,8 @@ check below to run and pass.
 
 ## 4. Read only
 
-The observatory never signs, spends or writes. RPC calls outside the allowlist in `src/guard.ts`,
+The observatory never signs, spends or writes to the network or chain. It may write the local
+outputs described in sections 5, 7 and 8. RPC calls outside the allowlist in `src/guard.ts`,
 any HTTP method other than GET or HEAD, and any signing or spending call are refused and recorded.
 Tests fail if any attempt is left in the log.
 
@@ -440,7 +445,9 @@ Tests fail if any attempt is left in the log.
   native handle at once, by its name and by the real prototype's `constructor` property, and
   `dgram.Socket` send, bind and connect, `dns.Resolver` queries, `ChildProcess.prototype.spawn`,
   `process.binding`, `process.dlopen` and `inspector.open`. The block covers the ways out named
-  here and is tried against each of them; it is no proof that Node has no other.
+  here; the setup installs the runtime block and the harness canary exercises it. This is a
+  test runtime check, not proof that Node has no other path. The former dedicated guard test
+  is not in this repository; do not count its individual checks as current test coverage.
 - One exemption is left: `runShell` in `test/setup.ts`, which holds the real `spawnSync` taken
   before the block and never exports it. It served `test/publish-shell.test.ts` alone, a file that
   is gone, so no test file can use it now. It still runs `bash` only, in an environment
@@ -448,15 +455,15 @@ Tests fail if any attempt is left in the log.
   (`GIT_ALLOW_PROTOCOL=file`, no system or global git config) and a `GITHUB_SERVER_URL` that is
   not `file://` refused. A call from any file is recorded as a process attempt and throws, as every
   other process call does.
-- A source scan fails any `src` module, other than `guard.ts`, that imports one of those modules or
-  calls fetch, WebSocket, a signing API or a key API (`src/net-root.ts` names fetch and WebSocket
-  in the one form the exemption below allows, and calls neither). It also fails the indirect forms:
+- No `src` module other than `guard.ts` may import one of those modules or
+  call fetch, WebSocket, a signing API or a key API (`src/net-root.ts` names fetch and WebSocket
+  in the one form the exemption below allows, and calls neither). The restrictions include the indirect forms:
   `process.getBuiltinModule`, `createRequire`, an `import()` or `require()` whose argument is not
   a plain string, `process.binding`, `eval` and `Function`, called or not.
 - The source scan fails any use of the bare names `fetch`, `WebSocket`, `EventSource`,
   `XMLHttpRequest` and `globalThis` in `src`, and any member or computed access on `global`,
   `self` or `window`, so an aliased, `.call` or computed form cannot slip past it.
-- A second scan (`scripts/source-scan.mjs`) reads each `src` module as a syntax tree, with every
+- The syntax-tree scan (`scripts/source-scan.mjs`) reads each `src` module other than `guard.ts`, with every
   escape in a module name or identifier decoded and comments skipped, so `"n\x65t"`, an escaped
   `fetch` and `from /* x */ "node:net"` are seen for what they are. Every import, dynamic import and
   re-export names one plain string, and the module must be relative or on an allow-list: `node:fs`,
@@ -498,8 +505,9 @@ Tests fail if any attempt is left in the log.
   `own()` in `src/own.ts`, which walks the record's own entries, never reaches an inherited member
   and never hands back a function. A name list refuses some plain words too (`sign`, `self`,
   `window`, `binding`, `encrypt` and the others, as identifiers or whole strings); `src` uses none
-  of them. `src` must hold nothing but regular `.ts` files, so every file tsc compiles is read; both
-  scans check that. It proves itself on known bad and good samples, and its file list on a throwaway
+  of them. `src` must hold nothing but regular `.ts` files, so every source module can be scanned.
+  The current syntax-tree scan checks the inventory. It proves itself on known bad and good
+  samples, and its file list on a throwaway
   folder, before it scans. What it cannot see is what an allowed module does with the arguments
   `src` passes it; the runtime block in the tests covers that.
 - One exemption, for the composition root of every network read. `src/net-root.ts` may name
@@ -507,13 +515,13 @@ Tests fail if any attempt is left in the log.
   object literal it hands to `new NetTransport(...)`. The live command (`src/live-bin.ts`) and the
   recorder (`src/record-bin.ts`) both take their one transport from it. The syntax tree scan holds it to that form: no shorthand,
   computed, method or getter property, no other callee, no second argument, no second use of either
-  name, and every other rule still applies there. The text scan in `test/guard.test.ts` holds it to
-  the exact text `new NetTransport({ socketClass: WebSocket, httpCall: fetch, answerLimits, timeLimits, rpcUrl })`,
-  once, and reads the rest of the file by every rule. No other module gets the exemption, the two
-  commands included, nor a `net-root.ts` in a subfolder; both scans prove that on samples before they scan. Every other module reaches the
-  network only through the transport it is handed, so a test hands it fakes.
-- `tools/recount.py` is read the same two ways: its own tests walk its syntax tree (exactly five
-  plain imports, none under an alias and none of a submodule, no from-import, every use of a
+  name, and every other rule still applies there. The historical independent text check in
+  `test/guard.test.ts` is not in this repository. No other module gets the exemption, the two
+  commands included, nor a `net-root.ts` in a subfolder. The syntax-tree scan tests the
+  restriction on samples before scanning. Every other module reaches the network only through
+  the transport it is handed, so a test hands it fakes.
+- `tools/recount.py` has its own source restriction tests in `tools/test_recount.py`: they walk
+  its syntax tree (exactly five plain imports, none under an alias and none of a submodule, no from-import, every use of a
   module one of a fixed list of full dotted names, so no alias of a module or of part of one; every
   attribute one of the fixed list of those recount.py uses, so `sys.stderr.buffer` and its kin
   fail; no `match` statement, whose class
@@ -523,11 +531,13 @@ Tests fail if any attempt is left in the log.
   underscore but `super().__init__`, and none that names a frame, code or traceback field
   (`gi_frame`, `f_globals`, `tb_frame` and the rest), so a generator's frame cannot hand over the
   module's globals; nothing that runs code from a string; and `open` only called directly for
-  reading, with a file and a mode and no unpacked argument or opener), and the guard test reads
-  every name on every import line and the same bans as text.
+  reading, with a file and a mode and no unpacked argument or opener). The separate historical
+  text check is not a shipped test.
 - Every attempt, every reset of the log and every test file's final check is written to a
-  journal the moment it happens. Once every test file has ended, and again after the test run
-  exits, the journal is checked:
+  journal the moment it happens. Vitest teardown checks the journal after the test files end.
+  Full-run verification also requires the separate post-exit journal check and expected test-file
+  inventory; a package-only pass is not a claim that those separate checks ran. The journal rules
+  are:
   - an attempt still in a file's log at its final check fails;
   - anything after a file's final check fails, an attempt or a reset made from a timer, say,
     which no test hook can see;
@@ -535,20 +545,14 @@ Tests fail if any attempt is left in the log.
     because it means the journal lost an attempt;
   - every test file must reach its final check, each file counted once: one run of the tests runs
     each file once, so a file that reached its final check in two runs is itself a failure.
-- No test may load a second copy of `src/guard.ts` (by reloading or mocking modules, or by
-  importing it under a query string): a copy's attempts would reach neither the log nor the
-  journal. A test reads every test file for those forms. One exception, held part by part by that
-  same test: `test/shape-pin-derived.test.ts` may mock one module, `src/scale/metadata.js`, in
-  exactly one `vi.mock` call whose first argument, read from the call itself, is that literal
-  target. The test also holds that `vi.importActual` is banned in that file too, so the factory's
-  own argument is the only way to the real module. A module mock replaces that one module and nothing else, every other
-  module is still loaded once in the file, and `src/scale/metadata.ts` imports only
-  `src/scale/reader.ts`, which imports nothing, so no second copy of the guard can load by it.
-  Every other form stays banned in that file too. The scan reads code only: comments are taken
-  out, and the word `vi` may stand only directly before a dot and a member name. The scan catches
-  the plain spellings; a diff that hides one is for the review. The pin's fourth refusal cannot fire by any input
-  while its two sha256 checks hold, so its test must change what the metadata parses to.
-- The harness canary proves that a test leaving any of these in the log fails: a fetch, an
+- No test may load a second copy of `src/guard.ts`. The permitted metadata mock remains limited
+  to `test/shape-pin-derived.test.ts`, with exactly one mock of the literal metadata module
+  target for the pin's fourth refusal. No other module mock or additional actual-module import
+  is permitted there. The single-instance and test-source restrictions remain requirements.
+  The historical independent check of the test-file source is not shipped in this repository;
+  the requirement stands. The shape-pin test exercises its own refusal and is not a substitute
+  for the separate test-file policy check.
+- The standalone harness canary (`scripts/canary.mjs`) tests that an unhandled attempt in the log fails: a fetch, an
   `node:https` request, a `node:net` connection, a child process, module hooks, a listening handle
   made under `listen`, a `dgram.Socket` made directly, a refused RPC write, a refused signature and
   a refused spend. It proves the same for a blocked call fired from a timer after the file's final
@@ -758,9 +762,13 @@ The first live step reads network status only. Everything above holds for it; th
 it adds.
 
 - A live snapshot's trust is `"trusted RPC"`: it trusts one RPC endpoint, and the faucet and the
-  gateway as they answer. It is not proof. No light client runs and no header hash is checked. A
-  replay of a live run's tape has trust `"fixture"`, as all saved data has.
-- The pinned genesis is `DEVNET_GENESIS` in `src/status.ts`, never one a reading names.
+  gateway as they answer when the selected network has those HTTP endpoints. It is not proof.
+  No light client runs and no header hash is checked. A replay of a live run's tape has trust `"fixture"`, as all saved data has.
+- The pinned genesis is the selected immutable profile in `src/network-profile.ts`, never one a
+  reading names. The live command defaults to devnet; testnet is another named profile. Devnet
+  uses the devnet genesis in `src/status.ts`, and testnet uses the consistent reviewed testnet
+  genesis from the decoder. Testnet has no configured faucet or gateway HTTP endpoints, so those
+  readings stay unknown; the reset rule in section 1 is unchanged.
 - The head is read once, one call at a time, in a fixed order: `system_chain`,
   `chain_getBlockHash(0)` for the genesis, `chain_getFinalizedHead` for the finalized hash,
   `chain_getHeader` at that hash for the finalized height, `chain_getHeader` with no hash for the
@@ -781,13 +789,13 @@ it adds.
   `system_chain` is read for the tape only; no rule reads it.
 - Nothing is sent before the guard (section 4) allows it: every RPC method through `guardRpc`, every
   HTTP method through `guardHttp`. Only these are reached: `wss://rpc.devnet.flop.network`,
-  `wss://testnet.flop.network` (by the record command's `--rpc` alone),
+  `wss://testnet.flop.network` (the selected testnet profile or record command),
   `https://faucet.flop.network` and `https://api.flop.network`, with no port, user or password. A URL
   off that list is refused and recorded as a network attempt, a redirect is refused, every request
   has a 15 second limit, every answer a 1 MiB limit counted in bytes (the live run states no longer
   time limit and no larger answer limit for any method; section 8 says who may), and the run uses
-  one socket, to `DEVNET_RPC_URL`: the live command is given no other address (section 8 says how
-  the recorder may be given another on this list).
+  one socket, to the selected profile's pinned RPC URL; the live command takes a network name,
+  not an arbitrary address (section 8 describes the recorder's address selection).
   An RPC answer that cannot be held to one call (too large, not text, not strict JSON, not an
   object) fails the
   socket, and every call after it.
@@ -997,7 +1005,8 @@ for everything it reads.
   form on a file of the other, and each failed check are refused in their own words.
   The seventh list names its runtime by `tape[5]` of `tapes/R2.block.json`.
   It is recorded in the lab (`fixtures/recording-20261114192128-f12962e17bc4c07d`, not in this repository), 32 of 32
-  answered, held by `test/batch-recording.test.ts`. The keys of its eight listings are read into the
+  answered, held historically by `test/batch-recording.test.ts` (not in this repository).
+  The keys of its eight listings are read into the
   miner list (`listed.json`): each key is taken apart by slicing and
   held by building it again through `storageKey`, byte for byte, and a key that does not build again
   is refused. Each listing's whole is false when it holds exactly the count asked, never guessed.
@@ -1027,7 +1036,7 @@ for everything it reads.
   params, the `System.LastRuntimeUpgrade` key and the hash of that block. A parent's height is its
   child's recorded header's number less one, and its field says so.
   It is recorded: `fixtures/recording-20261114071524-9afba293ba8d1b2f`, 12 of 12
-  answered, held by `test/settle-recording.test.ts`.
+  answered, held historically by `test/settle-recording.test.ts` (not in this repository).
 - The fifth list read the encoder's devnet test at spec 1014020: the start block and the block of
   each sent step, each hash by its height, and at each one `state_queryStorageAt` of the same eight
   keys in one fixed order, built from the 1014020 metadata; each step's block whole by
@@ -1063,7 +1072,7 @@ for everything it reads.
   nothing before it, nothing after it), by string equality, so no other spelling of a listed host is
   ever taken for it. It reads that one list
   and adds none, so today `--rpc` can name `DEVNET_RPC_URL`'s own string or `wss://testnet.flop.network`,
-  and the live run calls `DEVNET_RPC_URL` alone. Any other
+  and the live run uses the selected profile's RPC address. Any other
   address, an https host of the list among them, is refused as wrong flags where the flags are
   read: exit 2, before any folder or transport is made, so no socket is made and nothing is sent.
   The list is in source: a host joins it only by a reviewed change of `src/net.ts`, never from a
@@ -1117,6 +1126,18 @@ for everything it reads.
   `run.json` counts; and, when the request list is given, its sha256 is the one `run.json` names
   and the tape holds exactly its calls, in order. It gives the calls with their answers, and the
   tape replays through `TapeTransport`.
+- The exported answered-recording reader (`src/recording-reader.ts`, package entry `./recording`)
+  has a stricter contract than `judgeRecording`: it requires the original request list and its
+  digest, the presented tape digest, consistent counts and the expected endpoint. It refuses
+  failed calls and returns ordered witnesses from the same checked recording, with source
+  references and recorded nulls preserved. See `test/recording-reader-rules.test.ts` and
+  `test/recording-reader.test.ts`.
+- The block-specific payment recorder (`src/record-payment.ts`) has a separate contract: it
+  checks the recorded block and parent anchors, reads block events and the exact-parent metadata,
+  and requests only the evidence specified for that block and its reviewed runtime. Voucher
+  evidence is optional and missing evidence is not a positive result. `PAYMENT-REFUSALS.md`
+  describes its refusal reasons; `test/record-payment.test.ts` and `test/payment-voucher.test.ts`
+  check the recorder against saved evidence. It is subject to all the read-only rules above.
 - Publishing: none now. No workflow runs the recorder, which runs by hand. A recording is named
   by its `<id>`: the UTC time the run started as 14 digits, a dash and the first 16 hex of the
   request list's sha256. A recording is copied into `fixtures/` by hand when a decoder needs it,
@@ -1124,8 +1145,9 @@ for everything it reads.
 
 ## 9. The decoder
 
-The decoder turns the bytes of a recording into values: `src/scale/` and `src/hash/`. No command
-uses it yet. It reads bytes that came from the network, so every input is hostile, the metadata
+The decoder turns the bytes of a recording into values: `src/scale/` and `src/hash/`. Commands
+that read recorded payments, channel cost, miner evidence and runtime status use its reviewed
+entry. It reads bytes that came from the network, so every input is hostile, the metadata
 included. At a runtime upgrade someone derives a shape from metadata nobody has reviewed yet, so
 hostile metadata reaches the parser, the namer and `deriveShape` too. The promise: every exported
 function of `src/scale/`, on any bytes, ends in a value or a `ScaleError`, within the bounds on work
@@ -1196,7 +1218,8 @@ below.
   module there imports only from `src/scale/`, `src/hash/` and createHash from node:crypto. Of the
   names it does not declare itself, it names only the language built ins on the scan's list
   (`PURE_GLOBALS`), declares no name of a global, and takes no `.random`, by a member or by
-  destructuring. The source scan holds it to this (section 4).
+  destructuring. The source scan holds it to this (section 4), and refuses TypeScript runtime
+  constructs it does not analyze in the pure-folder free-name pass.
 - The shape pin. Real chain data is decoded only through `decodeBlockEvents` and
   `decodeStorageValue` in `src/scale/block.ts`, and only when `pinShape` in `src/scale/shape.ts`
   pins the block. Outside
@@ -1217,10 +1240,11 @@ below.
   `runtimeOfBlock` through it, and every test and test helper through it or through `reviewedLine`
   of `test/helpers/reviewed-line.ts` (it loads no reader of a recording), the one helper over it. Only a test gives `lineFor` other
   lines than `REVIEWED`, to show two lines of one spec on two chains are each found by their own
-  genesis. The writer too: `scripts/write-shape.mjs` takes `--spec <version>` and
-  asks `lineFor` for the line, with `--genesis` required whenever two lines have the version and
+  genesis. The historical writer, `scripts/write-shape.mjs` (not in this repository), took `--spec <version>` and
+  asked `lineFor` for the line, with `--genesis` required whenever two lines have the version and
   `--spec-name` whenever they hold more than one spec name (its form is held by
-  `scripts/cli-checks.mjs`). A spec name the refusals print is JSON, so a quote or a newline in it
+  the historical `scripts/cli-checks.mjs`, not in this repository). A spec name the refusals print
+  is JSON, so a quote or a newline in it
   prints as data, the refusal of check 6 too.
 - The genesis. Every line of `REVIEWED` names the genesis hash of the chain it was
   reviewed for: the answer to `chain_getBlockHash [0]` on the recording whose tape holds the
@@ -1280,10 +1304,13 @@ below.
   constants and the absent form; every part version 3 held is where it was. Version 5
   added the pallet Aleph with its one entry LastFinalized; every part version 4 held is where it
   was. A record filled
-  through the door keeps the shape name of its day (`test/helpers/shape-of-its-day.ts`), and so does
+  through the door keeps the shape name of its day (historical helper `test/helpers/shape-of-its-day.ts`,
+  not in this repository), and so does
   the miner list. A type with a path is named by
   the last part of its path, its parameters and its id; the table says what it is.
-- A shape file is written by `scripts/write-shape.mjs` and by nothing else. A reviewed line is found
+- Shape files were generated by the historical writer `scripts/write-shape.mjs` (not in this
+  repository). The committed code derives shapes through `deriveShape`; the runtime tests compare
+  them with the committed shape and independent reference. A reviewed line is found
   by the one lookup, `lineFor`, by spec name, spec version and genesis (`--spec <version>`, `--genesis`
   required whenever two lines have the version, `--spec-name` whenever they hold more than one spec
   name; with one line of the version a flag may be left out and the output says which line it took).
@@ -1295,12 +1322,13 @@ below.
   for `flop-testnet` 1014035, and the one answer
   of the try `metadata` of the runtime move's recordings of 2026-11-26
   for 1014038, each read through
-  the one reader of what a recording answered (`test/helpers/recorded-facts.ts`). It derives the shape and writes `shapes/<file>` only with `--write`; without it, it compares
-  the committed file with what it derives, exit 0 or 1. It refuses with exit 2 and one line a `--spec`
-  with a leading zero and a tape that does not hold the metadata. `scripts/cli-checks.mjs` runs the compare
-  for each line. A shape of another format is refused by every reader, with words that name both
-  formats: the pin (refusal 3 says it), `scripts/shape-diff.mjs`, the writer's compare and
-  imd-flop's `scripts/read-key-table.mjs` (not published yet). The `decoder-shape@2` files are kept in
+  the historical reader of what a recording answered (`test/helpers/recorded-facts.ts`, not in
+  this repository). The writer derived the shape and wrote `shapes/<file>` only with `--write`;
+  otherwise it compared the committed file to the derivation. It refused with exit 2 a `--spec`
+  with a leading zero and a tape that does not hold the metadata. The historical
+  `scripts/cli-checks.mjs` (not in this repository) ran the compare for each line. The pin and
+  `scripts/shape-diff.mjs` refuse another format. The historical writer and imd-flop's
+  `scripts/read-key-table.mjs` are not in this repository. The `decoder-shape@2` files are kept in
   `fixtures/shapes-at-2` for the tests that show it.
 - `REVIEWED` starts with `tzkv-runtime` 1014014 on the chain of genesis
   `0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631`, metadata sha256
@@ -1328,7 +1356,7 @@ below.
   with the observatory's recorder on 2026-11-20, each call its own list, run and
   folder: one node's answers, six calls each answered on
   its first try and two not run. The genesis of the line is that set's answer to
-  `chain_getBlockHash [0]`, call 02. The set is read by one reader, `test/helpers/recorded-facts.ts`,
+  `chain_getBlockHash [0]`, call 02. The set is read by one reader, `test/helpers/recorded-facts.ts` (not in this repository),
   which gives every line's facts by what was asked and never by a seq.
   So section 10's steps 1 and 2 were not followed for it either: the set holds no blocks and no
   events around the upgrade, the block where 1014031 began is unknown, and no block of 1014031 has
@@ -1361,7 +1389,7 @@ below.
   `chain_getBlockHash [0]`, and the try `pinned` read `System.LastRuntimeUpgrade` at that head, which
   names the line. The one reader judges the five tries on their own files (`judgeTries`, through
   `recordedMove`). The line was copied from the reviewed row of the candidate the folder's
-  `tools/runtime-move.mjs` gave, and the shape file is the writer's, byte for byte the candidate's.
+  `tools/runtime-move.mjs` (not in this repository) gave, and the shape file is the writer's, byte for byte the candidate's.
   So section 10's steps 1 and 2 were not followed for it: the recordings hold no blocks and no
   events around the upgrade, the block where 1014038 began is unknown, and no block of 1014038 has
   been decoded. Steps 3 to 5 were.
@@ -1397,6 +1425,14 @@ below.
   the block before, and each executed 1014040 by its own `System.LastRuntimeUpgrade`. So section
   10's step 1 was not followed: the window does not locate the block that carried the upgrade
   (section 10's recorded window exception).
+- Later reviewed testnet rows are 1014042, 1014047 and 1014049. The exact metadata lengths,
+  digests, shape filenames and genesis pins are in `REVIEWED`. The candidate fixtures and the
+  corresponding `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts`
+  and `test/runtime-testnet-1014049-review.test.ts` hold the reviewed metadata and switch evidence.
+  The carrier in the 1014049 transition is 1024892, executed by 1014047; the recorded first
+  1014049 block is 1024893. Post-state version alone is not the executing runtime. The fixture
+  and `test/runtime-switch-block.test.ts` distinguish them. No unreviewed intermediate or later
+  version is admitted by this list.
 - Which runtime reads a block is the decoder's decision, never the caller's: `runtimeOfBlock` in
   `src/scale/block.ts` takes the bytes of `System.LastRuntimeUpgrade` read at the block and the
   genesis hash of the chain the block was read from, and nothing else. In this order: it reads the
@@ -1470,7 +1506,8 @@ runtime until these steps are done, in this order:
 2. Fixture. The recording is copied into `fixtures/` byte for byte, with the request list and the
    inputs it was made from, frozen, and held to our own reads of the upgrade.
 3. Derive. The shape file is derived by `deriveShape` from the new metadata on the tape and written
-   by `scripts/write-shape.mjs --spec <version> --write`, and a test derives it a second way from
+   by the shape generator (the historical `scripts/write-shape.mjs` is not in this repository),
+   and a test derives it a second way from
    the reference decoder's own parse. A stated entry or constant the new runtime does not hold is
    written in the absent form; a stated pallet it does not hold stops the work. If the strict parser does not
    read the metadata whole, or `deriveShape` needs a change of logic, the work stops
@@ -1563,6 +1600,46 @@ measured; no block body, extrinsic or channel is read, so each of the 72
 the permission ValidatorActivation allows is not read from the metadata, and its name grants
 nothing; and this repository holds no stored value of testnet. Any other new runtime takes every step.
 
+The later reviewed switch fixtures for 1014047 and 1014049 carry their recorded block and runtime
+identities in `fixtures/testnet-1014047-candidate/` and `fixtures/testnet-1014049-candidate/`.
+Their reader and switch tests check the carrier against the executing runtime and the post-switch
+blocks against the new reviewed shape. The committed fixture is evidence from one node, not finality
+proof; the 1014049 note replay uses the recorded evidence and never a live read.
+
 The stored values of the session tests' own records are read with the same key at the last block before the
 upgrade and at a block after it, and each key is built again from the new metadata, so the next
 reader can say whether the upgrade changed a prefix, a hasher or a stored value.
+
+
+## 11. Recorded testnet payments and cost views
+
+- `check-payment` describes one recorded block and one channel. The JSON fields and enum values
+  in [PAYMENT-JSON.md](PAYMENT-JSON.md) and the refusal and UNKNOWN reasons in
+  [PAYMENT-REFUSALS.md](PAYMENT-REFUSALS.md) are part of its contract. Only recorded evidence
+  establishes the chain facts; a supplied expected amount and an external receipt are comparison
+  inputs. An optional exact expected miner payout is a comparison, not a fee; an omitted amount
+  leaves that comparison UNKNOWN.
+  A supplied receipt is compared with the block and does not look up a block or channel id.
+  Transaction fees, settlement transfers, voucher evidence and the optional historical fee-split
+  comparison remain distinct. Missing evidence and unproved delivery or finality must not be
+  turned into a positive claim. The `test/payment-*.test.ts` files exercise these rules.
+- `fee-level` reports observed fees and the recorded exact-parent multiplier where available;
+  it neither quotes current fees nor estimates capped or refunded calls. `channel-cost` groups
+  recorded costs by channel and extrinsic and retains evidence scope, with missing amounts UNKNOWN.
+  Its optional wallet view compares raw starting balance with the recorded steps, at their recorded
+  costs and exact-parent terms; missing multiplier or deposit evidence leaves the wallet answer
+  UNKNOWN. Joining two independently checked recording folders does not establish
+  ancestry across gaps, intervening activity or finality. A fee-at-target projection is separate
+  from observed costs, and requires a reviewed runtime fee rule; none has been admitted in this
+  tree. See the channel-cost and fee-level sections of [README.md](README.md), and
+  `test/fee-level.test.ts` and `test/channel-cost-*.test.ts`.
+- `miner-board` summarizes recorded miner evidence, not live availability or a recommendation.
+  The local live-page builder checks the supplied saved snapshot and evidence for its selected
+  network and writes a static public page. This is not the historical publishing workflow of
+  section 7.1. See `test/miner-board.test.ts` and `test/live-page.test.ts`.
+- `self-check` checks the two shipped payment examples offline. A PASS describes only these
+  saved examples, not a reader's own payment or a live service. The package exports the pinned
+  decoder, answered-recording reader, channel-cost view and reviewed shape files as listed in
+  `package.json`. `test/package-exports.test.ts` and `test/channel-cost-cli.test.ts` hold the
+  entry points and example result. These contracts leave the read-only and evidence rules in
+  sections 4, 8 and 9 unchanged.

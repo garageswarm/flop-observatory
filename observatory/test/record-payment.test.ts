@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY } from "../src/channel-cost/recordings.js";
 import { READ_ONLY_RPC_METHODS, attemptLog, resetAttempts } from "../src/guard.js";
 import { checkPayment } from "../src/payment-check.js";
@@ -24,6 +24,7 @@ import {
 import { readAnsweredRecording } from "../src/recording-reader.js";
 import { EXIT } from "../src/run-command.js";
 import { storageKeyOf } from "../src/scale/block.js";
+import * as scaleBlock from "../src/scale/block.js";
 import { parseMetadata } from "../src/scale/metadata.js";
 import { toHex } from "../src/scale/reader.js";
 import { REVIEWED } from "../src/scale/shape.js";
@@ -406,6 +407,13 @@ describe("flop-observatory record-payment", () => {
     expect(chanList.calls).toHaveLength(2);
     expect(chanList.calls[0]!.params[1]).toBe(world.parentHash);
     expect(chanList.calls[1]!.params[1]).toBe(world.blockHash);
+  });
+
+  it("parses --source-sha into sourceSha on record-payment arguments", () => {
+    const out = join(makeTempDir("obs-rp-source-sha-"), "out");
+    expect(parseRecordPaymentArgs(["--height", "396572", "--out", out, "--source-sha", "abc123"])).toMatchObject({
+      sourceSha: "abc123",
+    });
   });
 
   it("B4: derives channel storage key from parent metadata via storageKeyOf and refuses malformed channel ids", async () => {
@@ -1014,5 +1022,62 @@ describe("flop-observatory record-payment", () => {
     expect(res.code).toBe(EXIT.crashed);
     expect(res.reason).toContain("did not return valid metadata bytes");
     expect(readdirSync(out)).toEqual([]);
+  });
+
+  it("limits discovered voucher context to the target channel settlement extrinsic", async () => {
+    const world = loadFixtureWorld("payment-456258-with-channel", 456258, CH456258);
+    const foreignAsset = "0x" + "aa".repeat(32);
+    const foreignOwner = "0x" + "bb".repeat(32);
+    const realDecode = scaleBlock.decodeBlockEvents;
+    let settledExt = -1;
+
+    async function runWithExtraPhase(choosePhase: (ext: number) => number) {
+      const spy = vi.spyOn(scaleBlock, "decodeBlockEvents").mockImplementationOnce((input) => {
+        const res = realDecode(input);
+        if (!res.decoded) throw Error(res.refused);
+        const settled = res.events.find(
+          (e) =>
+            e.pallet === "ComputeChannel" &&
+            e.event === "Settled" &&
+            (e.fields as Record<string, unknown>)?.channel_id === world.channel,
+        )!;
+        settledExt = (settled.phase as { variant: string; fields: number }).fields;
+        const extra = {
+          ...settled,
+          index: 999,
+          phase: { variant: "ApplyExtrinsic", fields: choosePhase(settledExt) },
+          pallet: "Assets",
+          event: "Issued",
+          fields: { asset_id: foreignAsset, owner: foreignOwner },
+        };
+        return { ...res, events: [...res.events, extra] };
+      });
+      const out = join(makeTempDir("obs-rp-vctx-"), "out");
+      const rec = makeScriptedFactory(world, (method, params) => {
+        if (world.answers.has(JSON.stringify([method, params]))) return undefined;
+        if (method === "state_getStorage") return { result: null };
+        return undefined;
+      });
+      try {
+        const res = await runRecordPayment(rec.factory, {
+          height: world.height,
+          out,
+          channel: world.channel,
+          rpc: TESTNET_RPC_URL,
+          sourceSha: null,
+          voucher: true,
+          clock: CLOCK,
+        });
+        expect(res.code).toBe(EXIT.ok);
+        return rec.asked.filter((c) => c.method === "state_getStorage").map((c) => String(c.params[0]));
+      } finally {
+        spy.mockRestore();
+      }
+    }
+
+    const otherKeys = await runWithExtraPhase((ext) => ext + 100);
+    const sameKeys = await runWithExtraPhase((ext) => ext);
+    expect(settledExt).toBeGreaterThanOrEqual(0);
+    expect(sameKeys.length).toBeGreaterThan(otherKeys.length);
   });
 });
