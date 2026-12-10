@@ -18,6 +18,7 @@ import { renderWallet, walletAmount } from "./channel-cost/wallet.js";
 import { readFeeTarget } from "./channel-cost/recordings.js";
 import { feeInventory, projectWallet, renderProjection } from "./channel-cost/fee-projection.js";
 import { readBlocks, readJoinedWalletBlocks, render, view } from "./channel-cost/index.js";
+import { readChannelOutcome, renderOutcomes } from "./channel-cost/outcomes.js";
 import { DriftSpecError, drift } from "./drift.js";
 import { escrowStates, isHash32 } from "./escrow.js";
 import { feedText, writeFeeds } from "./feed.js";
@@ -70,6 +71,7 @@ function command<const F extends string>(
 const FORMATS = ["text", "json"] as const;
 const PAYMENT_FORMATS = [...FORMATS, "human"] as const;
 const TESTNET = "testnet";
+const ROLES = ["buyer", "miner"] as const;
 const PAYMENT_CHANNEL_OPTION = ["--channel", {
   note: "Job's channel ID: 0x plus 64 lowercase hex digits. In justweight-receipt/1, use flopSettlement.channelId. If missing, ask the service that ran the job.",
 }] as const;
@@ -94,6 +96,14 @@ const COMMANDS = new Map<string, Command>([
       ["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION, ["--wallet", { note: "starting balance in raw units at recorded levels" }],
       ["--join-recordings", { note: "second original recording directory for --wallet" }],
       ["--fee-at", { note: "target recording for --wallet; capped or refunded fees and unreviewed fee rules give UNKNOWN" }]],
+  }),
+  command(["channel-outcomes", { one: ["--role", "--format", "--network"], many: ["--recordings"] }], {
+    group: "Testnet", summary: "Show recorded channel outcomes side by side.",
+    helpText: "Show, side by side, the recorded outcome of the channel in each saved recording folder: opened, settled or timed out, at its extrinsic. Which miners are online now is not in the recordings.",
+    required: ["--recordings"],
+    details: [["--recordings", { note: "local saved recording folder whose channel list reads one channel; give it once per folder" }],
+      ["--role", { choices: ROLES, note: "add the voucher instrument issued to that party in a settled row; without it there is no instrument column" }],
+      ["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION],
   }),
   command(["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }], {
     group: "Testnet", summary: "Check a channel payment against a saved block.",
@@ -408,6 +418,18 @@ async function main(): Promise<void> {
     if (format === "json") print(second === undefined ? result : { ...result, wallet: { ...result.wallet, scope } });
     else if (second !== undefined && result.wallet) process.stdout.write(renderWallet(result.channel, result.wallet) + "\n" + scope + "\n");
     else process.stdout.write((result.wallet ? renderWallet(result.channel, result.wallet) : render(result)) + "\n");
+    return;
+  }
+  if (cmd === "channel-outcomes") {
+    if ((a.flags.get("--network")?.at(0) ?? TESTNET) !== TESTNET) fail("channel-outcomes reads testnet recordings only");
+    const format = a.flags.get("--format")?.at(0) ?? "text";
+    if (!isFormat(format, FORMATS)) fail("expected text or json output");
+    need(a, "--recordings");
+    const role = one(a, "--role");
+    if (role !== undefined && !isFormat(role, ROLES)) fail("--role takes buyer or miner");
+    const rows = (a.flags.get("--recordings") ?? []).map((dir) => readChannelOutcome(dir, role));
+    if (format === "json") print(rows);
+    else process.stdout.write(renderOutcomes(rows) + "\n");
     return;
   }
   if (cmd === "miner-board") {

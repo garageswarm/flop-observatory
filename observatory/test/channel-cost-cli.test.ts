@@ -143,7 +143,7 @@ const commandRows = [...cliSource.matchAll(/\["([\w-]+)", \{ one: \[([^\]]*)\], 
 const optionNames = (list: string) => list.match(/--[\w-]+/g) ?? [];
 
 test('root help lists every command and returns before parsing trailing arguments', async () => {
-  assert.equal(commandRows.length, 13);
+  assert.equal(commandRows.length, 14);
   for (const alias of ['--help', '-h']) {
     const result = await cli(alias, '--extra');
     assert.deepEqual(result.exits, []);
@@ -154,7 +154,7 @@ test('root help lists every command and returns before parsing trailing argument
     assert.equal(sections[3], "Run these commands from observatory after the build.\nStart with node dist/cli.js self-check to check the two saved examples offline.\nTestnet payment commands read recorded payment evidence; they cannot explain why an inference failed.\nDevnet commands work with saved monitoring readings, not your testnet payment.\nRun node dist/cli.js check-payment --help to see its options.");
     assert.match(result.out, /^[\x20-\x7e\n]+$/);
     const groups = [
-      ['Testnet', ['self-check', 'channel-cost', 'check-payment', 'fee-level', 'record-payment', 'miner-board', 'record-stuck-escrow', 'check-stuck-escrow']],
+      ['Testnet', ['self-check', 'channel-cost', 'channel-outcomes', 'check-payment', 'fee-level', 'record-payment', 'miner-board', 'record-stuck-escrow', 'check-stuck-escrow']],
       ['Devnet', ['status', 'escrow', 'census', 'drift', 'snapshot']],
     ] as const;
     const columns = new Set<number>();
@@ -189,6 +189,12 @@ const helpDetails: Record<string, {intro: string; rows: string[]}> = {
       "  --channel <value> (required, Job's channel ID: 0x plus 64 lowercase hex digits. In justweight-receipt/1, use flopSettlement.channelId. If missing, ask the service that ran the job.)",
       "  --wallet <value> (optional, starting balance in raw units at recorded levels)",
       "  --join-recordings <value> (optional, second original recording directory for --wallet)"
+    ]
+  },
+  "channel-outcomes": {
+    "intro": "Show, side by side, the recorded outcome of the channel in each saved recording folder: opened, settled or timed out, at its extrinsic. Which miners are online now is not in the recordings.",
+    "rows": [
+      "  --recordings <value> (required, repeatable, local saved recording folder whose channel list reads one channel; give it once per folder)"
     ]
   },
   "check-payment": {
@@ -328,7 +334,8 @@ test('help outside its leading positions preserves normal flag parsing and refus
 
 test('command help distinguishes every required flag from its optional flags', async () => {
   const required: Record<string, string[]> = {
-    'self-check': [], 'channel-cost': ['--recordings', '--channel'], 'check-payment': ['--recording', '--channel'],
+    'self-check': [], 'channel-cost': ['--recordings', '--channel'], 'channel-outcomes': ['--recordings'],
+    'check-payment': ['--recording', '--channel'],
     'fee-level': ['--recording'], 'record-payment': ['--height', '--out'], 'miner-board': ['--recordings', '--ours'],
     'record-stuck-escrow': ['--out'], 'check-stuck-escrow': ['--recording'],
     status: ['--fixtures'], escrow: ['--fixtures'], census: ['--fixtures'], drift: ['--fixtures'], snapshot: ['--status', '--out'],

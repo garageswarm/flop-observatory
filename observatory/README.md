@@ -1582,3 +1582,37 @@ The output has 121 session rows: 0 equal, 78 different and 43 unknown miner/agen
 ## A recorded voucher estimate (Release 15)
 
 The worked example runs the voucher estimate on the public `testnet-1014040-window` recording with a cutoff of block 304823 and a price of 1/2 raw unit per whole G_n. You can change either scenario input and replay the estimate offline. Official totals remain unknown until FLOP publishes them.
+
+## Channel outcomes side by side
+
+`channel-outcomes` reads saved recording folders, one channel each, and prints one row per folder: the block height, the runtime, whether the channel's storage reads answered, and what the recorded block did to that channel. From `observatory/`, after the build:
+
+```sh
+node dist/cli.js channel-outcomes --recordings fixtures/testnet-1014049-note/bundles/settle-1064136 --recordings fixtures/testnet-1014049-note/bundles/open-1064137 --recordings fixtures/testnet-1014049-note/bundles/timeout-1064137
+```
+
+| recording | height | runtime | channel storage | status |
+|---|---|---|---|---|
+| settle-1064136 | 1064136 | flop-testnet 1014049 | present | settled at extrinsic 3 |
+| open-1064137 | 1064137 | flop-testnet 1014049 | present | opened at extrinsic 3 |
+| timeout-1064137 | 1064137 | flop-testnet 1014049 | present | timed out at extrinsic 8 |
+
+Each status is the decoded event that names the channel in that folder's `ComputeChannel.Channels` storage key, in that event's extrinsic. Another channel's event in the same block is not that row: block 1064136 also settles other channels at extrinsics 8, 9 and 11, and block 1064137 holds both the opening and the timeout. A channel with no such event, or with more than one, is UNKNOWN. A null storage answer leaves channel storage UNKNOWN, never 0, and the status still comes only from the event. Channel ids are not printed. `--format json` gives the same rows, with the reason for each UNKNOWN. Which miners are online now is not in these recordings: see https://testnet.flopscan.io/ for that.
+
+With `--role buyer` or `--role miner`, a settled row also names the voucher instrument issued to that party: the descriptor `source` in `Ledger.Instruments` for the instrument of the one issuance whose beneficiary is that party, read at the recorded block hash, as `check-payment` reads it:
+
+```sh
+node dist/cli.js channel-outcomes --role buyer --recordings fixtures/testnet-1014049-note/bundles/settle-1064136 --recordings fixtures/testnet-1014049-note/bundles/open-1064137 --recordings fixtures/testnet-1014049-note/bundles/timeout-1064137
+```
+
+| recording | height | runtime | channel storage | status | instrument (buyer) |
+|---|---|---|---|---|---|
+| settle-1064136 | 1064136 | flop-testnet 1014049 | present | settled at extrinsic 3 | Agent |
+| open-1064137 | 1064137 | flop-testnet 1014049 | present | opened at extrinsic 3 | UNKNOWN |
+| timeout-1064137 | 1064137 | flop-testnet 1014049 | present | timed out at extrinsic 8 | UNKNOWN |
+
+With `--role miner` the settled row reads `MinerInferenceFee`. A descriptor read for another instrument in the same recording is not the label. A row with no settlement, no recorded read of that instrument, or a null answer is UNKNOWN.
+
+## Settled, open and timed out channels (Release 16)
+
+`channel-outcomes` puts saved channels side by side: settled, opened or timed out, each bound to its own channel and to the extrinsic of its event, never to another channel's event in the same block. With `--role buyer` or `--role miner`, a settled row also names the voucher instrument issued to that party. Which miners are online now stays with the testnet explorer, https://testnet.flopscan.io/.
