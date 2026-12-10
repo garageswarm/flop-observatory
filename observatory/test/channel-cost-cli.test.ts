@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import {test,onTestFinished,vi} from 'vitest';
 import assert from 'node:assert/strict';
 import {copyFileSync,cpSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
@@ -119,10 +120,17 @@ test('a recording with no runtime metadata answer refuses, naming it',()=>{
 });
 // The command line, run in this process: src/cli.ts reads process.argv and runs as it loads, so each run loads it
 // fresh with the arguments set, and process.exit, stdout and stderr are recorded, not acted on. No child process.
-async function cli(...args:string[]){
+function cli(...args: string[]) {
+  return runCli(args);
+}
+type ExitSnapshot = { code: number; stdout: string; stderr: string };
+async function runCli(args: readonly string[], onExit?: (snapshot: ExitSnapshot) => void) {
  const saved=process.argv,out:string[]=[],err:string[]=[],exits:number[]=[];
  process.argv=[saved[0]!,'cli.js',...args];
- const exit=vi.spyOn(process,'exit').mockImplementation(((c?:number)=>{exits.push(c??0);})as never);
+ const exit=vi.spyOn(process,'exit').mockImplementation(((c?:number)=>{
+   exits.push(c??0);
+   onExit?.({code: c??0, stdout: out.join(''), stderr: err.join('')});
+ })as never);
  const so=vi.spyOn(process.stdout,'write').mockImplementation(((t:unknown)=>{out.push(String(t));return true;})as never);
  const se=vi.spyOn(process.stderr,'write').mockImplementation(((t:unknown)=>{err.push(String(t));return true;})as never);
  try{vi.resetModules();await import('../src/cli.js');await new Promise(r=>setImmediate(r));}
@@ -143,7 +151,7 @@ const commandRows = [...cliSource.matchAll(/\["([\w-]+)", \{ one: \[([^\]]*)\], 
 const optionNames = (list: string) => list.match(/--[\w-]+/g) ?? [];
 
 test('root help lists every command and returns before parsing trailing arguments', async () => {
-  assert.equal(commandRows.length, 14);
+  assert.equal(commandRows.length, 15);
   for (const alias of ['--help', '-h']) {
     const result = await cli(alias, '--extra');
     assert.deepEqual(result.exits, []);
@@ -154,7 +162,7 @@ test('root help lists every command and returns before parsing trailing argument
     assert.equal(sections[3], "Run these commands from observatory after the build.\nStart with node dist/cli.js self-check to check the two saved examples offline.\nTestnet payment commands read recorded payment evidence; they cannot explain why an inference failed.\nDevnet commands work with saved monitoring readings, not your testnet payment.\nRun node dist/cli.js check-payment --help to see its options.");
     assert.match(result.out, /^[\x20-\x7e\n]+$/);
     const groups = [
-      ['Testnet', ['self-check', 'channel-cost', 'channel-outcomes', 'check-payment', 'fee-level', 'record-payment', 'miner-board', 'record-stuck-escrow', 'check-stuck-escrow']],
+      ['Testnet', ['verify-endpoint-ad', 'self-check', 'channel-cost', 'channel-outcomes', 'check-payment', 'fee-level', 'record-payment', 'miner-board', 'record-stuck-escrow', 'check-stuck-escrow']],
       ['Devnet', ['status', 'escrow', 'census', 'drift', 'snapshot']],
     ] as const;
     const columns = new Set<number>();
@@ -178,6 +186,16 @@ test('root help lists every command and returns before parsing trailing argument
 });
 
 const helpDetails: Record<string, {intro: string; rows: string[]}> = {
+  "verify-endpoint-ad": {
+    "intro": "Read local JSON files. Matching fields do not authenticate a miner or establish current availability.",
+    "rows": [
+      "  --offer <value> (required)",
+      "  --endpoint <value> (required)",
+      "  --ad <value> (optional)",
+      "  --genesis <value> (optional)",
+      "  --proof <value> (optional)"
+    ]
+  },
   "self-check": {
     "intro": "Check the two shipped payment receipts offline. PASS means both saved examples matched; it does not check a live service or your own payment.",
     "rows": []
@@ -334,7 +352,7 @@ test('help outside its leading positions preserves normal flag parsing and refus
 
 test('command help distinguishes every required flag from its optional flags', async () => {
   const required: Record<string, string[]> = {
-    'self-check': [], 'channel-cost': ['--recordings', '--channel'], 'channel-outcomes': ['--recordings'],
+    'verify-endpoint-ad': ['--offer', '--endpoint'], 'self-check': [], 'channel-cost': ['--recordings', '--channel'], 'channel-outcomes': ['--recordings'],
     'check-payment': ['--recording', '--channel'],
     'fee-level': ['--recording'], 'record-payment': ['--height', '--out'], 'miner-board': ['--recordings', '--ours'],
     'record-stuck-escrow': ['--out'], 'check-stuck-escrow': ['--recording'],
@@ -1825,4 +1843,97 @@ test("status refuses meta.json now without a time zone", async () => {
   const r = await cli("status", "--fixtures", copy);
   assert.equal(r.exits[0], 2);
   assert.match(r.err.split("\n")[0]!, /meta.json now must be an ISO 8601 time with a zone/);
+});
+
+function endpointFixture(name: string) {
+  return fileURLToPath(new URL("./fixtures/endpoint-ad/" + name + ".json", import.meta.url));
+}
+
+async function endpointChecks(endpoint: string, ad?: string, proof?: string, genesis = "genesis") {
+  const args = ["verify-endpoint-ad", "--offer", endpointFixture("offer"), "--endpoint", endpoint,
+    "--genesis", endpointFixture(genesis)];
+  if (ad) args.push("--ad", endpointFixture(ad));
+  if (proof) args.push("--proof", endpointFixture(proof));
+  const result = await cli(...args);
+  assert.deepEqual(result.exits, [], result.err);
+  assert.equal(result.err, "");
+  const checks: { name: string; result: string; why: string }[] = JSON.parse(result.out).checks;
+  assert.deepEqual(checks.map(row => row.name), [
+    "ad_signature", "ad_account", "target_genesis", "freshness", "https_origin_match", "authenticated_origin",
+    "enclave_key_offer", "model_hash_offer", "enclave_key_registry", "model_hash_registry", "recorded_proof_parse",
+    "proof_signature", "endpoint_challenge", "offer_signature", "current_calibration", "current_capacity",
+  ]);
+  function check(name: string) {
+    const matches = checks.filter(row => row.name === name);
+    assert.equal(matches.length, 1, name);
+    return matches[0]!;
+  }
+  return check;
+}
+
+test("matching origins and zero signatures prove spelling only", async () => {
+  const check = await endpointChecks("https://example.invalid", "ad", "proof");
+  assert.equal(check("https_origin_match").result, "pass");
+  assert.equal(check("https_origin_match").why, "string equality only");
+  for (const name of ["ad_account", "target_genesis", "enclave_key_offer"]) assert.equal(check(name).result, "pass", name);
+  assert.equal(check("recorded_proof_parse").result, "pass");
+  assert.equal(check("recorded_proof_parse").why, "parsed the published fields");
+  for (const name of ["authenticated_origin", "ad_signature", "proof_signature",
+    "offer_signature", "endpoint_challenge", "current_calibration", "current_capacity", "model_hash_offer", "model_hash_registry", "enclave_key_registry", "freshness"] as const) {
+    assert.equal(check(name).result, "UNKNOWN", name);
+  }
+});
+
+for (const [endpoint, ad, proof, parsed] of [
+  ["https://other.example", "ad", "proof", "pass"],
+  ["https://example.invalid", undefined, "proof", "pass"],
+  ["https://example.invalid", "ad", undefined, "UNKNOWN"],
+  ["https://example.invalid", "ad", "short-challenge", "UNKNOWN"],
+  ["https://example.invalid", "ad", "missing-signature", "UNKNOWN"],
+  ["https://example.invalid", "ad", "backend-proof", "pass"],
+  ["https://example.invalid", "ad", "malformed-backend", "UNKNOWN"],
+] as const) {
+  test(`fresh challenge stays unknown with ${endpoint}, ${ad}, ${proof}`, async () => {
+    const check = await endpointChecks(endpoint, ad, proof);
+    assert.equal(check("recorded_proof_parse").result, parsed);
+    assert.equal(check("endpoint_challenge").result, "UNKNOWN");
+  });
+}
+
+for (const [file, changed] of [["other-account", "ad_account"], ["other-genesis", "target_genesis"],
+  ["other-enclave", "enclave_key_offer"]] as const) {
+  test(`isolates the ${changed} mismatch`, async () => {
+    const check = await endpointChecks("https://example.invalid", file, "proof");
+    for (const name of ["ad_account", "target_genesis", "enclave_key_offer", "https_origin_match"] as const) {
+      assert.equal(check(name).result, name === changed ? "fail" : "pass", name);
+    }
+  });
+}
+for (const endpoint of ["https://different.invalid", "http://127.0.0.1:8645", "https://example.invalid/"] as const) {
+  test(`keeps origin authentication unknown for ${endpoint}`, async () => {
+    const check = await endpointChecks(endpoint, "ad");
+    assert.equal(check("https_origin_match").result, "fail");
+    assert.equal(check("authenticated_origin").result, "UNKNOWN");
+    assert.equal((await endpointChecks(endpoint))("https_origin_match").result, "UNKNOWN");
+  });
+}
+
+test("keeps the existing runtime dependency set", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(manifest.dependencies), ["yaml"]);
+  const source = readFileSync(new URL("../src/endpoint-ad.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /@flop-labs|miner-admission|signMinerEndpointAd|signSessionInfo|signSessionOffer|channelSessionAuth|fetchSessionInfo/);
+});
+
+test("requires an offer and a candidate endpoint", async () => {
+  for (const [missing, args] of [
+    ["--endpoint", ["--offer", endpointFixture("offer")]],
+    ["--offer", ["--endpoint", "https://example.invalid"]],
+  ] as const) {
+    const exits: ExitSnapshot[] = [];
+    await runCli(["verify-endpoint-ad", ...args], snapshot => exits.push(snapshot));
+    assert.deepEqual(exits[0], {
+      code: 2, stdout: "", stderr: `flop-observatory: missing ${missing}\n`,
+    });
+  }
 });

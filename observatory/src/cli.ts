@@ -22,6 +22,7 @@ import { readChannelOutcome, renderOutcomes } from "./channel-cost/outcomes.js";
 import { DriftSpecError, drift } from "./drift.js";
 import { escrowStates, isHash32 } from "./escrow.js";
 import { feedText, writeFeeds } from "./feed.js";
+import { endpointReport } from "./endpoint-ad.js";
 import { readRegularFile } from "./files.js";
 import { type Earlier, earlierOf } from "./history.js";
 import { own } from "./own.js";
@@ -83,6 +84,11 @@ function isFormat<F extends string>(value: string, formats: readonly F[]): value
 
 /** The parser reads one/many; help annotates those same flags. */
 const COMMANDS = new Map<string, Command>([
+  command(["verify-endpoint-ad", { one: ["--offer", "--endpoint", "--ad", "--genesis", "--proof"], many: [] }], {
+    group: "Testnet", summary: "Compare a candidate endpoint with saved evidence.",
+    helpText: "Read local JSON files. Matching fields do not authenticate a miner or establish current availability.",
+    required: ["--offer", "--endpoint"],
+  }),
   command(["self-check", { one: [], many: [] }], {
     group: "Testnet", summary: "Check the two shipped payment receipts offline.",
     helpText: "Check the two shipped payment receipts offline. PASS means both saved examples matched; it does not check a live service or your own payment.",
@@ -351,6 +357,11 @@ async function main(): Promise<void> {
   }
   const a = parse(argv);
   const cmd = a.cmd;
+
+  if (cmd === "verify-endpoint-ad") {
+    print(endpointReport(need(a, "--offer"), need(a, "--endpoint"), one(a, "--ad"), one(a, "--genesis"), one(a, "--proof")));
+    return;
+  }
 
   if (cmd === "self-check") {
     const golden = "fixtures/brief-goldens.json";

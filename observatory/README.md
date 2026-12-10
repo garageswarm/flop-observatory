@@ -1616,3 +1616,17 @@ With `--role miner` the settled row reads `MinerInferenceFee`. A descriptor read
 ## Settled, open and timed out channels (Release 16)
 
 `channel-outcomes` puts saved channels side by side: settled, opened or timed out, each bound to its own channel and to the extrinsic of its event, never to another channel's event in the same block. With `--role buyer` or `--role miner`, a settled row also names the voucher instrument issued to that party. Which miners are online now stays with the testnet explorer, https://testnet.flopscan.io/.
+
+
+### Agent voucher evidence from one grant and one receipt
+
+After the build, see the options with `node dist/agent-voucher-bin.js --help`.
+Supply a short label (letters, digits, spaces, dots, underscores or hyphens), your public account in SS58 or hex, and optionally a saved faucet response and one saved inference receipt. The command writes one JSON row to stdout and does not call a network or sign anything.
+
+The claimed amount is one grant, labeled recorded when the faucet response has the amount, or typed when that field is absent and a fallback was supplied. A typed recipient does not prove who received the grant. The spent amount is one receipt's reported miner payout, not gross cost or fees. Supply the original payment recording to check the buyer, channel, genesis and unique miner payout against recorded chain evidence; without a match the amount stays reported, not settled. A second identical receipt does not add to the amount, and conflicting copies leave the amount UNKNOWN.
+
+Only a matched recorded settlement before block 448,897 (the faucet's first eligible block, inclusive) says earns none. A receipt's own block number does not establish that height. At or after that block, or when evidence is missing, the voucher cell stays UNKNOWN; it is not an official voucher total or proof of an independent miner. The miners cell links to the public explorer; it does not measure which miners are online.
+
+## Saved voucher and endpoint evidence (Release 17)
+
+Use `node dist/agent-voucher-bin.js --help` to compare one grant and one receipt. Use `node dist/cli.js verify-endpoint-ad --help` to compare a candidate HTTPS origin with a saved advertisement and parse a recorded proof. Matching fields establish equality only. Signatures, current availability and the result of a fresh endpoint challenge stay UNKNOWN.

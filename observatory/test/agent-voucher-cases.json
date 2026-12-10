@@ -1,0 +1,574 @@
+[
+  {
+    "name": "receipt alone at 448896 is UNKNOWN, not earns none",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448896
+        }
+      }
+    },
+    "expect": {
+      "voucher": "UNKNOWN",
+      "spent": "0.5 reported"
+    }
+  },
+  {
+    "name": "matched header at 448896 earns none, not zero",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448896
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "headerNumber": 448896,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "voucher": "earns none",
+      "spent": "0.5 settled"
+    }
+  },
+  {
+    "name": "matched header at 448897 stays UNKNOWN, inclusive boundary",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "headerNumber": 448897,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "voucher": "UNKNOWN",
+      "spent": "0.5 settled",
+      "independenceProved": false
+    }
+  },
+  {
+    "name": "matched recording without header height stays UNKNOWN",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000"
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "voucher": "UNKNOWN",
+      "independenceProved": false
+    }
+  },
+  {
+    "name": "same account SS58 selected and hex receipt",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      }
+    },
+    "expect": {
+      "buyerMatches": true
+    }
+  },
+  {
+    "name": "same account hex selected and SS58 receipt",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      }
+    },
+    "expect": {
+      "buyerMatches": true
+    }
+  },
+  {
+    "name": "another buyer is not a match and its amount is not displayed",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4242424242424242424242424242424242424242424242424242424242424242",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      }
+    },
+    "expect": {
+      "buyerMatches": false,
+      "spent": "UNKNOWN"
+    }
+  },
+  {
+    "name": "malformed selected yields UNKNOWN, not a match",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V1",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      }
+    },
+    "expect": {
+      "buyerMatches": "UNKNOWN",
+      "spent": "UNKNOWN"
+    }
+  },
+  {
+    "name": "malformed receipt agent yields UNKNOWN, not a match",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V1",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      }
+    },
+    "expect": {
+      "buyerMatches": "UNKNOWN",
+      "spent": "UNKNOWN"
+    }
+  },
+  {
+    "name": "identical malformed texts yields UNKNOWN, not a match",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V1",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V1",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      }
+    },
+    "expect": {
+      "buyerMatches": "UNKNOWN",
+      "spent": "UNKNOWN"
+    }
+  },
+  {
+    "name": "matching receipt amount remains reported without recording",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      }
+    },
+    "expect": {
+      "spent": "0.5 reported",
+      "voucher": "UNKNOWN"
+    }
+  },
+  {
+    "name": "buyer mismatch does not prove settlement or cutoff",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448896
+        }
+      },
+      "recording": {
+        "buyer": "0x4242424242424242424242424242424242424242424242424242424242424242",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "headerNumber": 448896,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "spent": "0.5 reported",
+      "voucher": "UNKNOWN"
+    }
+  },
+  {
+    "name": "channel mismatch does not prove settlement or cutoff",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448896
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4545454545454545454545454545454545454545454545454545454545454545",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "headerNumber": 448896,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "spent": "0.5 reported",
+      "voucher": "UNKNOWN"
+    }
+  },
+  {
+    "name": "network mismatch does not prove settlement or cutoff",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448896
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4646464646464646464646464646464646464646464646464646464646464646",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "headerNumber": 448896,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "spent": "0.5 reported",
+      "voucher": "UNKNOWN"
+    }
+  },
+  {
+    "name": "payout mismatch does not prove settlement or cutoff",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448896
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000001",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "headerNumber": 448896,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "spent": "0.5 reported",
+      "voucher": "UNKNOWN"
+    }
+  },
+  {
+    "name": "missing unique transfer keeps receipt reported and voucher UNKNOWN",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448896
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Missing unique escrow transfer to the recorded miner."
+        },
+        "headerNumber": 448896,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "spent": "0.5 reported",
+      "voucher": "UNKNOWN"
+    }
+  },
+  {
+    "name": "missing receipt digit string is UNKNOWN, not zero",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "settledBlock": 448897
+        }
+      }
+    },
+    "expect": {
+      "spent": "UNKNOWN",
+      "voucher": "UNKNOWN"
+    }
+  },
+  {
+    "name": "recorded amount wins even with typed fallback present",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+      "grant": {
+        "tx_hash": "0x4747474747474747474747474747474747474747474747474747474747474747",
+        "finalized": true,
+        "amount": "1"
+      },
+      "typedGrantAmount": "2",
+      "typedRecipient": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3"
+    },
+    "expect": {
+      "claimed": "1 recorded",
+      "recipientProved": false
+    }
+  },
+  {
+    "name": "absent amount falls back to labeled typed amount",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+      "grant": {
+        "tx_hash": "0x4747474747474747474747474747474747474747474747474747474747474747",
+        "finalized": true
+      },
+      "typedGrantAmount": "2",
+      "typedRecipient": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3"
+    },
+    "expect": {
+      "claimed": "2 typed",
+      "recipientProved": false
+    }
+  },
+  {
+    "name": "typed recipient equality is not proof of recipient",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+      "grant": {
+        "tx_hash": "0x4747474747474747474747474747474747474747474747474747474747474747",
+        "finalized": true
+      },
+      "typedGrantAmount": "2",
+      "typedRecipient": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3"
+    },
+    "expect": {
+      "recipientProved": false
+    }
+  },
+  {
+    "name": "grant alone does not establish spend or vouchers",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+      "grant": {
+        "tx_hash": "0x4747474747474747474747474747474747474747474747474747474747474747",
+        "finalized": true
+      },
+      "typedGrantAmount": "2",
+      "typedRecipient": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3"
+    },
+    "expect": {
+      "spent": "UNKNOWN",
+      "voucher": "UNKNOWN"
+    }
+  },
+  {
+    "name": "at boundary height alone never proves miner independence",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "headerNumber": 448897,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "voucher": "UNKNOWN",
+      "independenceProved": false
+    }
+  },
+  {
+    "name": "at boundary height alone never computes voucher number",
+    "input": {
+      "label": "synthetic fixture",
+      "selectedAccount": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "receipt": {
+        "v": "justweight-receipt/1",
+        "flopSettlement": {
+          "agent": "0x4141414141414141414141414141414141414141414141414141414141414141",
+          "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+          "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+          "minerPaid": "500000000000000000",
+          "settledBlock": 448897
+        }
+      },
+      "recording": {
+        "buyer": "5DYGMWXU85XSPGMFRrHpyZvapWBReqqpPBCCJzwWPXMvE4V3",
+        "channelId": "0x4343434343434343434343434343434343434343434343434343434343434343",
+        "genesis": "0x4444444444444444444444444444444444444444444444444444444444444444",
+        "minerPaidRaw": "500000000000000000",
+        "fieldEvidence": {
+          "minerPaidRaw": "Balances.Transfer event 1 from runtime escrow to the recorded miner."
+        },
+        "headerNumber": 448897,
+        "status": "settled"
+      }
+    },
+    "expect": {
+      "voucher": "UNKNOWN"
+    }
+  }
+]
