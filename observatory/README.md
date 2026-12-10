@@ -1568,3 +1568,17 @@ The voucher estimate view accepts a price and cutoff block for a hypothetical ca
 The stuck escrow recorder saves a bounded Testnet snapshot for the offline checker. The checker excludes closed channels, keeps pending acknowledgement and settling deadlines separate, and leaves incomplete or unproved aggregates UNKNOWN.
 
 When a payment check finds no ComputeChannel.Settled event for the supplied channel in the recorded block, the text and human output explain that the payment may have settled through another event, in another block, or not at all. The JSON status stays unchanged.
+
+### A voucher scenario from recorded testnet blocks
+
+From the built `observatory/` directory, replay 600 blocks (304224–304823) offline. This hypothetical scenario includes settlements through block 304823 and prices one whole G_n at 1/2 raw unit. Both inputs are illustrative.
+
+```sh
+node dist/voucher-estimate-bin.js --recordings fixtures/testnet-1014040-window --cutoff 304823 --price-raw-per-gn 1/2
+```
+
+The output has 121 session rows: 0 equal, 78 different and 43 unknown miner/agent account pairs. It gives amounts for 30 rows and leaves 91 unknown. For the first row with an amount, opening escrow 1,860,000,000,000,000,000 raw units and 4,378 whole G_n give 2,189 raw units, the lower of escrow and compute value. Under `fixtures/testnet-1014040-window/runs/`, the opening is block 304225, scan-304224/tape.jsonl sequence 5, event 6 (hash prefix `0x02755db9ea6d`); the settlement is block 304505, scan-304496/tape.jsonl sequence 37, event 19 (hash prefix `0xcd7b354e888e`). The miner has a known subtotal of 13,397 raw units with 4 unknown amounts. The settlement at block 304228, event 347 has no matching recorded opening, so its amount is unknown. Finality is unproved, `coverage.completeTotal` is `UNKNOWN`, and `officialTotalRaw` is `null`. Account equality alone does not establish eligibility.
+
+## A recorded voucher estimate (Release 15)
+
+The worked example runs the voucher estimate on the public `testnet-1014040-window` recording with a cutoff of block 304823 and a price of 1/2 raw unit per whole G_n. You can change either scenario input and replay the estimate offline. Official totals remain unknown until FLOP publishes them.

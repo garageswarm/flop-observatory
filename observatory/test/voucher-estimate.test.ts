@@ -1,5 +1,7 @@
+import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { voucherEstimate, type Scenario } from "../src/voucher-estimate.js";
+import { readVoucherEstimate, voucherEstimate, type Scenario } from "../src/voucher-estimate.js";
 import type { CostBlock, CostEvent } from "../src/channel-cost/recordings.js";
 
 const miner = "0x" + "a".repeat(64), agent = "0x" + "b".repeat(64);
@@ -78,4 +80,37 @@ describe("voucher estimate scenario", () => {
     expect(r.sessions[0]).toMatchObject({miner:null,agent:null,scenarioRaw:null});
     expect(r.tally).toMatchObject({equal:0,different:0,unknownParty:1});
   });
+});
+
+it("replays the documented voucher scenario from the recorded window", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const section = readme.split("### A voucher scenario from recorded testnet blocks\n")[1]?.split(/\n#{1,3} /)[0];
+  expect(section, "missing voucher scenario example").toBeDefined();
+  const command = section?.match(/```sh\n([^\n]+)\n```/)?.[1]?.split(" ");
+  const args = ["dist/voucher-estimate-bin.js", "--recordings", "fixtures/testnet-1014040-window",
+    "--cutoff", "304823", "--price-raw-per-gn", "1/2"];
+  expect(command).toEqual(["node", ...args]);
+  const result = readVoucherEstimate(fileURLToPath(new URL("../fixtures/testnet-1014040-window/", import.meta.url)),
+    { cutoff: 304823, priceRawPerGn: "1/2" });
+  expect(result.status).toBe("hypothetical scenario only");
+  expect(result.officialTotalRaw).toBeNull();
+  expect(section).toContain("`officialTotalRaw` is `null`");
+  expect(section).toContain("`coverage.completeTotal` is `UNKNOWN`");
+  expect(result.coverage.completeTotal).toBe("UNKNOWN");
+  expect(section).toContain(`${result.coverage.recordedBlocks} blocks (${result.coverage.first}–${result.coverage.last})`);
+  expect(section).toContain(`${result.sessions.length} session rows: ${result.tally.equal} equal, ${result.tally.different} different and ${result.tally.unknownParty} unknown`);
+  const priced = result.sessions.filter(row => row.scenarioRaw !== null);
+  expect(section).toContain(`amounts for ${priced.length} rows and leaves ${result.sessions.length - priced.length} unknown`);
+  const fmt = (n: string) => BigInt(n).toLocaleString("en-US");
+  const known = result.sessions.find(row => row.scenarioRaw !== null)!;
+  expect(section).toContain(`opening escrow ${fmt(known.escrowRaw!)} raw units and ${fmt(known.aggregateGn!)} whole G_n give ${fmt(known.scenarioRaw!)} raw units`);
+  for (const event of [known.opened!, known.settled!]) {
+    expect(section).toContain(event.hash.slice(0, 14));
+    expect(section).toContain(`block ${event.height}, ${event.run}/tape.jsonl sequence ${event.seq}, event ${event.event}`);
+  }
+  const miner = result.miners.find(row => row.miner === known.miner)!;
+  expect(section).toContain(`known subtotal of ${fmt(miner.knownSubtotalRaw!)} raw units with ${miner.unknownAmounts} unknown`);
+  const orphan = result.sessions.find(row => row.reason.includes("no matching recorded opening"))!;
+  expect(orphan.scenarioRaw).toBeNull();
+  expect(section).toContain(`block ${orphan.settled!.height}, event ${orphan.settled!.event}`);
 });

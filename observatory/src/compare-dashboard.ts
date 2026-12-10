@@ -1,5 +1,5 @@
 // Offline third-party dashboard snapshot verification and like-for-like comparison against saved FLOP Observatory recordings.
-// Zero network imports, zero third-party URL fetches, zero exported-path snapshot reads (COMPARE-SNAPSHOT-PLAN-1-r2).
+// Offline reader: no network imports, third-party URL fetches, or exported-path snapshot reads.
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

@@ -1,5 +1,5 @@
 // Phase 1 read-only testnet recorder for escrow stuck in expired compute channels.
-// Follows STUCK-ESCROW-RECORDER-PLAN-1-r2: each dependent stage runs in its own runRecord call
+// Each dependent recording stage runs in its own runRecord call
 // with a fresh transport, uses single-page state_getKeysPaged([prefix, count, null, F]) with
 // count <= 1000 (RULES.md:977-985 unchanged), and seals the nested bundle with sumsOf.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
