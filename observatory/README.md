@@ -1777,3 +1777,15 @@ One saved read preserves both mailbox offers and replays each separately with th
 | 2 | 11399555686629765144 | 1254932 |
 
 Equal buyer terms do not establish which nonce the CLI selects. A saved ready field is not current readiness; the three buyer walls remain open. This is historical evidence, not an instruction to fund or a payment result.
+
+## Comparing two saved offer captures
+
+An offer can change between two saved reads. Compare the captures without contacting the miner or opening a channel. From the observatory directory:
+
+```sh
+node scripts/offer-freshness.mjs test/fixtures/offer-freshness/earlier test/fixtures/offer-freshness/later
+```
+
+The comparison takes two directories, not an endpoint. It reads each capture's mailbox start time, the four recorded status files and the number of actual mailbox rows. It also compares the saved advertisement, proof and proof request. The row count is not the pagination total. Integer fields are compared exactly from canonical decimal tokens; a non-integer token or invalid integer field is UNPARSED, not a match.
+
+All earlier rows are compared with all later rows, and the later rows are compared with each other. The note lists the field names that changed or matched, not their values, and selects no offer. A missing or unreadable body remains UNKNOWN; neither a matching readiness field nor a saved challenge proves readiness now. The acceptance window, present offer availability and reachable endpoint stay UNKNOWN, as do the nonce a later command would use, fee, turn tariff, settled cost and current free balance. This is a historical comparison, not a fresh offer check.
