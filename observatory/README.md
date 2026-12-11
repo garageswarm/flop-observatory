@@ -1630,3 +1630,59 @@ Only a matched recorded settlement before block 448,897 (the faucet's first elig
 ## Saved voucher and endpoint evidence (Release 17)
 
 Use `node dist/agent-voucher-bin.js --help` to compare one grant and one receipt. Use `node dist/cli.js verify-endpoint-ad --help` to compare a candidate HTTPS origin with a saved advertisement and parse a recorded proof. Matching fields establish equality only. Signatures, current availability and the result of a fresh endpoint challenge stay UNKNOWN.
+
+## Before funding a first Testnet inference
+
+A miner's address, an offer and a reachable HTTPS address are different things. Finding one does not establish the others. This guide describes the evidence to look for before signing or funding a direct session. It does not name a miner to pay, recommend an amount, or promise a refill or reward.
+
+### Start with one candidate
+
+The Testnet miner documentation describes endpoint discovery but does not give a public directory URL. The official mailbox offer feed can give signed terms for a miner, not necessarily an endpoint or a price. In the CLI help reviewed for version 0.11.2, `session offers` needs a miner address; the default `session run` endpoint is the local machine, not a remote miner.
+
+Community lists and operator comments in public issue [flop-labs/network #1884](https://github.com/flop-labs/network/issues/1884) are leads, not authenticated advertisements or current offers. A buyer reported a successful session in that thread; another reported a stuck force-open refund. These are unverified outside reports, not a worked example to copy. A current offer, verified endpoint and suitable fees still have to be established independently.
+
+### What to establish before funding
+
+| Check | Evidence to look for | If it is missing or disagrees |
+|---|---|---|
+| Current offer | One current, signed offer from the official mailbox for the named miner; inspect miner, model hash, precision, enclave key, minimum escrow, duration, expiry, nonce and fee profile. | UNKNOWN if the offer cannot be obtained or its signature cannot be verified. A community price is not the current signed minimum. |
+| Endpoint advertisement | The miner-signed ad for that offer, its public account and testnet genesis, and the exact HTTPS origin. Verify the ad's signature, account and issuance/freshness under the published rules. | An account or origin string that matches is not signature verification. An old ad or missing acceptance window leaves freshness UNKNOWN. |
+| Model and registry | The model identity and enclave key in the offer, the advertisement and the finalized registry agree. Confirm the actual registry slug and a duration in the units the client flag accepts; for a seconds flag, establish the conversion before using it. | Different values are a mismatch; missing registry evidence or uncertain model/duration is UNKNOWN. |
+| Fresh proof and readiness | A fresh endpoint challenge and response with a ready indication and verified signature, bound to the same origin, miner, genesis, enclave and model. Check current calibration and capacity separately. | Parsing a saved proof is not verifying its signature or doing a fresh challenge. Current readiness remains UNKNOWN without the live evidence. |
+| Cost and offer binding | Determine the inspected escrow and separate transaction fees, with sufficient balance left for fees; confirm either an exact signed-offer binding or a demonstrated comparison of the complete signed terms before signing. | A fee or tariff not stated is UNKNOWN. Do not assume a different offer is equivalent. If neither exact binding nor a demonstrated pre-sign comparison exists, the paid command is unavailable even if read-only inspection passes. A changed nonce or fee profile can matter even when other fields fit. |
+
+For the direct route, inspect offers without funding or a key. The documented `session run` route is `--via offer`; `auto` can fall back to force, which can lock escrow while waiting for acknowledgement. Do not substitute force for unresolved checks. A cooperative close can pay the whole escrow; fees are additional. An unknown fee bound cannot establish that escrow plus fees fits the available balance. A paid command stays unavailable until every offer, ad and proof check, the verified slug, duration conversion and fee bound are established. A public refill threshold is not a quote for the full cost, a guarantee of a refill, or evidence that a miner is independent. A separate published rule or a community example cannot establish the fee on a current offer.
+
+### Inspect saved evidence offline
+
+From an already built Observatory installation, run:
+
+```sh
+node dist/cli.js verify-endpoint-ad --help
+```
+
+The command compares local saved files. It needs an offer file and candidate endpoint; an ad, genesis and proof file are optional. It does not contact that endpoint or sign, fund, or open a session.
+
+A report contains individual checks, not an approval. `pass` means the named recorded comparison or parse passed; `fail` means the named comparison did not match; `UNKNOWN` means the check was not established. For example, the implementation gives this unresolved check even if all supplied fields match:
+
+```json
+{
+  "name": "ad_signature",
+  "result": "UNKNOWN",
+  "why": "signature verification is unavailable"
+}
+```
+
+A saved proof may pass the parsing check and still have UNKNOWN for proof signature and a fresh challenge. Ad and offer signatures, authenticated origin, freshness, registry bindings, model identity, calibration and capacity are not established by this offline reader. Field equality is not authentication. An UNKNOWN or failed critical check is a reason to stop before funding, not a permission to try anyway.
+
+Chat is a separate route. The reviewed CLI requires an EconomicCritical appraisal commitment for HTLC chat. The ordinary model and network help screens do not establish that commitment, and no usable Testnet measurement commitment was established in the reviewed material. Do not guess it, reuse an unrelated commitment, or treat the direct route and chat as interchangeable.
+
+### If a session later settles
+
+Use the settlement block and channel ID to find and check recorded payment evidence. They are separate from the pre-funding offer and endpoint checks. A reported receipt is not itself a verified on-chain payout. Keep credentials, wallet files and private receipts private.
+
+No verified live worked example or demonstrated pre-sign offer-binding procedure is available for this guide. The example above is only the offline verifier's unresolved result, not evidence of a real endpoint, a ready miner, a successful payment, or a refund.
+
+## Buyer preflight before funding (Release 18)
+
+The buyer guide explains what to establish before funding a direct session and how to read each unresolved endpoint check. The offline verifier's saved fixture checks show what matching fields and UNKNOWN mean. This release does not include a live worked example. Matching fields do not authenticate a miner or establish current readiness.

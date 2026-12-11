@@ -1937,3 +1937,18 @@ test("requires an offer and a candidate endpoint", async () => {
     });
   }
 });
+
+test("buyer guidance distinguishes saved comparisons from a funded session", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const heading = "## Before funding a first Testnet inference";
+  const section = readme.split(heading + "\n")[1]?.split(/^## /m)[0];
+  assert.ok(section, "missing buyer preflight guide");
+  assert.match(section, /demonstrated comparison of the complete signed terms before signing/);
+  assert.match(section, /paid command is unavailable even if read-only inspection passes/);
+  assert.match(section, /node dist\/cli\.js verify-endpoint-ad --help/);
+  assert.match(section, /"name": "ad_signature",\s*"result": "UNKNOWN",\s*"why": "signature verification is unavailable"/);
+  assert.match(section, /Field equality is not authentication/);
+  assert.match(section, /No verified live worked example or demonstrated pre-sign offer-binding procedure is available/);
+  assert.match(section, /unverified outside reports/);
+  assert.doesNotMatch(section, /^flop .*session run/m);
+});
