@@ -2,6 +2,8 @@
 // Reads saved recordings only (zero network access, zero signing). Enforces RULES.md single-page
 // key listing semantics ([prefix, count, null, F], count 1..1000, full count -> UNKNOWN), the
 // Closed escrow trap, and strict fail-closed handling for incomplete or undecodable records.
+import { JsonNumberToken } from "./json-number.js";
+import { heightFromText, isBoundedInteger } from "./height.js";
 import { lstatSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +30,6 @@ export const STUCK_ESCROW_BUNDLE_SCHEMA = "flop-observatory/stuck-escrow-bundle@
 
 const HASH32 = /^0x[0-9a-f]{64}$/;
 const HEX_BYTES = /^0x(?:[0-9a-f]{2})*$/;
-const HEADER_NUM = /^0x[0-9a-f]{1,8}$/i;
 const DEC_UINT = /^(?:0|[1-9]\d*)$/;
 
 export type BatchAnswer = { read: true; values: Map<string, Uint8Array | null> } | { read: false; refused: string };
@@ -217,9 +218,13 @@ function readStage(bundleDir: string, stage: string, rpc: string): AnsweredCall[
   return judged.calls;
 }
 
+function bundleInteger(v: unknown): number | null {
+  return v instanceof JsonNumberToken ? heightFromText(v.text, "decimal") : null;
+}
+
 function readU32Field(obj: Record<string, unknown>, field: string): number | null {
   const v = own(obj, field);
-  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= 0xffffffff ? v : null;
+  return isBoundedInteger(v, 0, 0xffffffff) ? v : null;
 }
 
 function readRawU128Field(obj: Record<string, unknown>, field: string): string | null {
@@ -232,7 +237,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   verifyBundleSums(recordingDir);
 
   const bundleBytes = readRegularFile(join(recordingDir, "bundle.json"));
-  const parsedBundle = strictJson(bundleBytes);
+  const parsedBundle = strictJson(bundleBytes, true);
   if ("problem" in parsedBundle || !isRecord(parsedBundle.value)) {
     throw new Error(`bundle.json is invalid: ${"problem" in parsedBundle ? parsedBundle.problem : "not an object"}`);
   }
@@ -269,11 +274,11 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   if (!headerCall || !isRecord(headerCall.result)) throw new Error("head-header stage missing header for finalized hash");
   const headerNumRaw = own(headerCall.result, "number");
   const parentHash = own(headerCall.result, "parentHash");
-  if (typeof headerNumRaw !== "string" || !HEADER_NUM.test(headerNumRaw) || typeof parentHash !== "string" || !HASH32.test(parentHash)) {
+  const finalizedHeight = heightFromText(headerNumRaw);
+  if (finalizedHeight === null || typeof parentHash !== "string" || !HASH32.test(parentHash)) {
     throw new Error("head-header stage returned invalid block number or parentHash");
   }
-  const finalizedHeight = Number(headerNumRaw);
-  if (!Number.isSafeInteger(finalizedHeight) || finalizedHeight < 1) {
+  if (!isBoundedInteger(finalizedHeight, 1)) {
     throw new Error(`invalid finalized block height: ${finalizedHeight}`);
   }
 
@@ -335,7 +340,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   const startKey = keysCall.params.at(2);
   const askedBlock = keysCall.params.at(3);
   if (askedPrefix !== expectedPrefixHex) throw new Error(`keys stage asked wrong prefix ${String(askedPrefix)}`);
-  if (typeof countLimit !== "number" || !Number.isSafeInteger(countLimit) || countLimit < 1 || countLimit > 1000) {
+  if (!isBoundedInteger(countLimit, 1, 1000)) {
     throw new Error(`keys stage count must be integer 1..1000, got ${String(countLimit)}`);
   }
   if (startKey !== null) throw new Error("keys stage start key must be null (RULES.md single-page listing)");
@@ -379,7 +384,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   if (own(bundle, "genesis") !== genesis) {
     throw new Error("bundle.json genesis disagrees with anchor stage");
   }
-  if (own(bundle, "finalized_height") !== finalizedHeight) {
+  if (bundleInteger(own(bundle, "finalized_height")) !== finalizedHeight) {
     throw new Error("bundle.json finalized_height disagrees with head-header stage");
   }
   if (own(bundle, "finalized_hash") !== finalizedHash) {
@@ -388,10 +393,10 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   if (own(bundle, "parent_hash") !== parentHash) {
     throw new Error("bundle.json parent_hash disagrees with head-header stage");
   }
-  if (own(bundle, "count_limit") !== countLimit) {
+  if (bundleInteger(own(bundle, "count_limit")) !== countLimit) {
     throw new Error("bundle.json count_limit disagrees with keys stage");
   }
-  if (own(bundle, "keys_returned") !== channelKeys.length) {
+  if (bundleInteger(own(bundle, "keys_returned")) !== channelKeys.length) {
     throw new Error("bundle.json keys_returned disagrees with keys stage");
   }
   if (own(bundle, "complete") !== complete) {

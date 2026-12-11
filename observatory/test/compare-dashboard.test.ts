@@ -1063,3 +1063,21 @@ describe("offline dashboard snapshot verification and comparison", () => {
     ).toBe("SAME");
   });
 });
+
+it("refuses fractional raw block-height tokens instead of rounding them into a height", () => {
+  const dir = makeSynthSnapshot([{ figure_id: "fee_multiplier", raw_text: "10", unit: "raw", definition: null, block_height: 1 }]);
+  const manifest = readFileSync(join(dir,"dashboard-snapshot.json"),"utf8");
+  const changed = manifest.replace(/"block_height":\s*1\b/, '"block_height":1.00000000000000001');
+  expect(changed).not.toBe(manifest);
+  writeSealedFolder(dir, {
+    "dashboard-snapshot.json": changed,
+    "raw/01-root.html": readFileSync(join(dir,"raw/01-root.html")),
+    "raw/02-metrics.json": readFileSync(join(dir,"raw/02-metrics.json")),
+  });
+  expect(()=>readDashboardSnapshot(dir)).toThrow(/safe integer/);
+});
+
+it("reads numeric locator text without rounding a raw amount", () => {
+  const raw = "900719925474099312345678901";
+  expect(extractLocator(Buffer.from('{"amount":'+raw+'}'),"json:/amount")).toBe(raw);
+});

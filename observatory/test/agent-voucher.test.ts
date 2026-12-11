@@ -36,8 +36,15 @@ describe("agent voucher evidence", () => {
     expect(agentVoucher({ ...example, grant: { tx_hash: "0x" + "47".repeat(32), finalized: false, amount: 1 } }).row.claimed).toBe("UNKNOWN");
     expect(agentVoucher({ ...example, grant: { finalized: true, amount: 1 } }).row.claimed).toBe("UNKNOWN");
   });
-  it("accepts the numeric recorded faucet amount", () => {
-    expect(agentVoucher({ ...example, grant: { tx_hash: "0x" + "47".repeat(32), finalized: true, amount: 1 }, typedGrantAmount: "2" }).row.claimed).toBe("1 recorded");
+  it("accepts the numeric recorded faucet amount only from its original token", () => {
+    const tx="0x"+"47".repeat(32);
+    const dir=mkdtempSync(join(tmpdir(),"grant-integer-"));
+    try {
+      const grantPath=join(dir,"grant.json");
+      writeFileSync(grantPath,'{"tx_hash":"'+tx+'","finalized":true,"amount":1}');
+      expect(readAgentVoucher({label:"example",selectedAccount:example.selectedAccount,grantPath,typedGrantAmount:"2"}).claimed).toBe("1 recorded");
+      expect(agentVoucher({...example,grant:{tx_hash:tx,finalized:true,amount:1},typedGrantAmount:"2"}).row.claimed).toBe("UNKNOWN");
+    } finally { rmSync(dir,{recursive:true,force:true}); }
   });
   it("a receipt amount that is not raw digits is unknown", () => {
     const receipt = example.receipt as { v: string; flopSettlement: object };
@@ -83,4 +90,15 @@ describe("agent voucher evidence", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+it("preserves the exact decimal token in the recorded grant without a floating conversion", () => {
+  const dir = mkdtempSync(join(tmpdir(), "grant-token-"));
+  try {
+    const path=join(dir,"grant.json");
+    const tx="0x"+"47".repeat(32);
+    const raw="1.00000000000000001";
+    writeFileSync(path,'{"tx_hash":"'+tx+'","finalized":true,"amount":'+raw+'}');
+    expect(readAgentVoucher({label:"example",selectedAccount:cases[0]!.input.selectedAccount,grantPath:path}).claimed).toBe(raw+" recorded");
+  } finally { rmSync(dir,{recursive:true,force:true}); }
 });

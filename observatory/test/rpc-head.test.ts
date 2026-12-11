@@ -87,3 +87,7 @@ describe("the readers", () => {
     expect(finalizedHashOf({ error: "x" })).toBeNull();
   });
 });
+
+it("refuses an arbitrarily padded header even when its numeric value is small", () => {
+  expect(headerNumber({number:"0x"+"0".repeat(100)+"2"})).toBeNull();
+});

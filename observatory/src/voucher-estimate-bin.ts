@@ -1,4 +1,5 @@
 // Read-only hypothetical voucher view; stdout JSON, no network or output files.
+import { heightFromText } from "./height.js";
 import { readVoucherEstimate } from "./voucher-estimate.js";
 import { EXIT, readFlags } from "./run-command.js";
 
@@ -13,12 +14,13 @@ if (argv.length === 1 && argv[0] === "--help") {
   } else {
     const dir = flags.get("--recordings");
     const h = flags.get("--cutoff");
-    if (!dir || (h !== undefined && (!/^(0|[1-9]\d*)$/.test(h) || !Number.isSafeInteger(Number(h))))) {
+    const cutoff = h === undefined ? null : heightFromText(h, "decimal");
+    if (!dir || (h !== undefined && cutoff === null)) {
       process.stderr.write("voucher-estimate: --recordings DIR required; --cutoff must be a whole block height\n");
       process.exit(EXIT.usage);
     } else {
       try {
-        const result = readVoucherEstimate(dir, { cutoff: h === undefined ? null : Number(h), priceRawPerGn: flags.get("--price-raw-per-gn") ?? null });
+        const result = readVoucherEstimate(dir, { cutoff, priceRawPerGn: flags.get("--price-raw-per-gn") ?? null });
         process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       } catch {
         process.stderr.write("voucher-estimate: invalid scenario input or unusable recording\n");

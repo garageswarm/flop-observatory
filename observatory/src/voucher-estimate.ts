@@ -1,4 +1,5 @@
 // Offline hypothetical corrected voucher value, not a voucher balance or a chain assertion.
+import { compareHeights, consecutiveHeights, isBoundedInteger } from "./height.js";
 import { accountKey } from "./account-key.js";
 import { readBlocks, type CostBlock, type CostEvent } from "./channel-cost/recordings.js";
 
@@ -39,13 +40,13 @@ function priceOf(p: string | null): { numerator: bigint; denominator: bigint } |
 const amount = (n: bigint, d: bigint) => n % d === 0n ? String(n / d) : `${n}/${d}`;
 
 export function voucherEstimate(input: readonly CostBlock[], scenario: Scenario) {
-  if (scenario.cutoff !== null && (!Number.isSafeInteger(scenario.cutoff) || scenario.cutoff < 0)) throw Error("invalid scenario cutoff");
+  if (scenario.cutoff !== null && !isBoundedInteger(scenario.cutoff)) throw Error("invalid scenario cutoff");
   const price = priceOf(scenario.priceRawPerGn);
   const blocks = new Map<number, CostBlock>();
   const hashes = new Set<string>();
   const genesis = input[0]?.genesis;
   for (const b of input) {
-    if (!Number.isSafeInteger(b.height) || b.height < 0 || b.specName !== "flop-testnet" ||
+    if (!isBoundedInteger(b.height) || b.specName !== "flop-testnet" ||
         !genesis || b.genesis !== genesis) throw Error("recording lacks matching testnet block identity");
     const prior = blocks.get(b.height);
     if (prior !== undefined) {
@@ -56,17 +57,17 @@ export function voucherEstimate(input: readonly CostBlock[], scenario: Scenario)
     if (hashes.has(b.hash)) throw Error("block hash repeated at another height");
     hashes.add(b.hash); blocks.set(b.height,b);
   }
-  const ordered = [...blocks.values()].sort((a,b)=>a.height-b.height);
+  const ordered = [...blocks.values()].sort((a,b)=>compareHeights(a.height,b.height));
   const live = new Map<string,Session>();
   const sessions: Session[] = [];
   const numerators = new Map<Session,bigint>();
   let previous: number | null = null;
   for (const b of ordered) {
-    if (previous !== null && b.height !== previous + 1) for (const row of live.values()) row.reason.push("gap between recorded opening and closure");
+    if (previous !== null && !consecutiveHeights(previous, b.height)) for (const row of live.values()) row.reason.push("gap between recorded opening and closure");
     previous = b.height;
     const seen = new Set<number>();
     for (const e of [...b.events].sort((a,c)=>a.index-c.index)) {
-      if (!Number.isSafeInteger(e.index) || e.index < 0 || seen.has(e.index)) throw Error("invalid or duplicate event index");
+      if (!isBoundedInteger(e.index) || seen.has(e.index)) throw Error("invalid or duplicate event index");
       seen.add(e.index);
       if (e.pallet !== "ComputeChannel") continue;
       const f = e.fields, channel = channelId(f.channel_id);
@@ -92,7 +93,7 @@ export function voucherEstimate(input: readonly CostBlock[], scenario: Scenario)
         if (e.event !== "Settled") row.reason.push("unsupported settlement event: "+e.event);
         else row.aggregateGn=uint(f.aggregate_gn);
         if (scenario.cutoff === null) row.reason.push("cutoff not supplied");
-        else if (b.height > scenario.cutoff) row.reason.push("after scenario cutoff");
+        else if (compareHeights(b.height, scenario.cutoff) > 0) row.reason.push("after scenario cutoff");
         if (price === null) row.reason.push("scenario price not supplied");
         if (row.miner === null || row.agent === null) row.reason.push("party missing");
         if (row.escrowRaw === null || row.aggregateGn === null) row.reason.push("escrow or aggregate_gn missing");

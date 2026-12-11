@@ -1,4 +1,5 @@
 // Pure offline helper for DaRegistry.BlobRegistered + ComputeChannel.SessionEvidenceRegistered fees.
+import { heightFromText } from "./height.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
@@ -154,8 +155,8 @@ export function evidenceFeeFromBundle(dir: string): EvidenceFeeBundleReport {
   const block = asHash(vector.params.at(1), "events block hash");
   const header = asRecord(answerCall(calls, "chain_getHeader", block)?.result, "chain_getHeader");
   const hdrNum = own(header, "number");
-  if (typeof hdrNum !== "string" || !/^0x[0-9a-f]{1,8}$/i.test(hdrNum)) throw Error("invalid header height");
-  const height = Number(hdrNum);
+  const height = heightFromText(hdrNum);
+  if (height === null) throw Error("invalid header height");
   const parent = asHash(own(header, "parentHash"), "header.parentHash");
   const anchor = answerCall(calls, "chain_getBlockHash", height);
   if (parent === block || (anchor && anchor.result !== block)) throw Error("block anchor mismatch");

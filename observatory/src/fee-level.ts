@@ -1,4 +1,5 @@
 // Offline evidence from one payment bundle. Monetary quantities stay in integer base units.
+import { heightFromText } from "./height.js";
 import { groupEventsByExtrinsic } from "./extrinsic-events.js";
 import { units } from "./units.js";
 export { units } from "./units.js";
@@ -119,8 +120,9 @@ export function feeLevel(dir: string) {
   if (vectors.length !== 1 || !vector) throw Error("expected one block event vector");
   const block = hash(vector.params[1]);
   const header = object(answerCall(calls, "chain_getHeader", block)?.result);
-  if (typeof header.number !== "string" || !/^0x[0-9a-f]{1,8}$/i.test(header.number)) throw Error("invalid header height");
-  const height = Number(header.number), parent = hash(header.parentHash);
+  const height = heightFromText(header.number);
+  if (height === null) throw Error("invalid header height");
+  const parent = hash(header.parentHash);
   const anchor = answerCall(calls, "chain_getBlockHash", height);
   if (parent === block || (anchor && anchor.result !== block)) throw Error("block anchor mismatch");
   const previous = answerCall(calls, "chain_getBlockHash", height - 1);

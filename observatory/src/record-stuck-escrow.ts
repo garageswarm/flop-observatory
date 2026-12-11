@@ -2,6 +2,7 @@
 // Each dependent recording stage runs in its own runRecord call
 // with a fresh transport, uses single-page state_getKeysPaged([prefix, count, null, F]) with
 // count <= 1000 (RULES.md:977-985 unchanged), and seals the nested bundle with sumsOf.
+import { heightFromText, isBoundedInteger } from "./height.js";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +34,6 @@ export const DEFAULT_CHUNK_SIZE = 32;
 
 const HASH32 = /^0x[0-9a-f]{64}$/;
 const HEX_BYTES = /^0x(?:[0-9a-f]{2})*$/;
-const HEADER_NUM = /^0x[0-9a-f]{1,8}$/i;
 
 function hexBytes(value: string): Uint8Array {
   if (!HEX_BYTES.test(value)) throw new Error("expected even lowercase 0x hex bytes");
@@ -45,10 +45,7 @@ function toHex(bytes: Uint8Array): string {
 }
 
 function parseBoundedInt(raw: string, min: number, max: number): number | null {
-  if (!/^[1-9][0-9]*$/.test(raw)) return null;
-  const n = Number(raw);
-  if (!Number.isSafeInteger(n) || n < min || n > max) return null;
-  return n;
+  return heightFromText(raw, "decimal", min, max);
 }
 
 export interface RecordStuckEscrowArgs {
@@ -130,10 +127,10 @@ export async function runRecordStuckEscrow(
   makeTransport: (rpcUrl: string) => Transport,
   opts: RecordStuckEscrowOptions,
 ): Promise<RecordStuckEscrowResult> {
-  if (!Number.isSafeInteger(opts.count) || opts.count < 1 || opts.count > 1000) {
+  if (!isBoundedInteger(opts.count, 1, 1000)) {
     return { code: EXIT.usage, reason: "--count must be an integer between 1 and 1000", summary: null };
   }
-  if (!Number.isSafeInteger(opts.chunkSize) || opts.chunkSize < 1 || opts.chunkSize > 64) {
+  if (!isBoundedInteger(opts.chunkSize, 1, 64)) {
     return { code: EXIT.usage, reason: "--chunk-size must be an integer between 1 and 64", summary: null };
   }
   const off = offRpcList(opts.rpc);
@@ -218,11 +215,11 @@ export async function runRecordStuckEscrow(
     if (!isRecord(hdr)) return fail(EXIT.crashed, "head-header did not return a header object");
     const hdrNum = own(hdr, "number");
     const parentHash = own(hdr, "parentHash");
-    if (typeof hdrNum !== "string" || !HEADER_NUM.test(hdrNum) || typeof parentHash !== "string" || !HASH32.test(parentHash)) {
+    const finalizedHeight = heightFromText(hdrNum);
+    if (finalizedHeight === null || typeof parentHash !== "string" || !HASH32.test(parentHash)) {
       return fail(EXIT.crashed, "head-header returned invalid block number or parentHash");
     }
-    const finalizedHeight = Number(hdrNum);
-    if (!Number.isSafeInteger(finalizedHeight) || finalizedHeight < 1) {
+    if (!isBoundedInteger(finalizedHeight, 1)) {
       return fail(EXIT.crashed, `invalid finalized height: ${finalizedHeight}`);
     }
 

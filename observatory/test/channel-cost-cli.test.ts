@@ -2109,3 +2109,36 @@ test("saved endpoint read preserves both offers and their ordered evidence", asy
     assert.doesNotMatch(text, /\b(?:fund this|pay this miner|verified live endpoint)\b/i);
   }
 });
+
+// Copy the sealed recording into a synthetic two-height case; preserve all hashes and
+// decoded event bytes, with matching new child/parent anchor requests in the list and tape.
+function twoHeightBundle(headerNumber: string) {
+  const dir = copyBundle(openBundle);
+  const calls = fixtureCalls(dir, "block");
+  const child = 1064137, parent = child - 1;
+  fixtureRun(dir, "anchor", fixtureCalls(dir, "anchor").map(c =>
+    c.method === "chain_getBlockHash" && (c.params.at(0) === child || c.params.at(0) === parent)
+      ? { ...c, params: [c.params.at(0) === child ? 2 : 1] } : c));
+  fixtureRun(dir, "block", calls.map(c => {
+    if (c.method === "chain_getHeader") return { ...c, result: { ...c.result as object, number: headerNumber } };
+    if (c.method === "chain_getBlock") {
+      const result = c.result as { block: { header: object } };
+      return { ...c, result: { ...result, block: { ...result.block, header: { ...result.block.header, number: headerNumber } } } };
+    }
+    return c;
+  }));
+  return dir;
+}
+const paddedHeightTwo = "0x" + "0".repeat(100) + "2";
+test("height reader refuses a padded header despite consistent height anchors", () => {
+  assert.equal(readBlocks(twoHeightBundle("0x2"))[0]?.height, 2);
+  assert.throws(() => readBlocks(twoHeightBundle(paddedHeightTwo)), /invalid recorded header height/);
+});
+test("fee target refuses a padded header despite consistent height anchors", () => {
+  assert.equal(readFeeTarget(twoHeightBundle("0x2")).height, 2);
+  assert.throws(() => readFeeTarget(twoHeightBundle(paddedHeightTwo)), /child or parent anchor mismatch/);
+});
+test("joined recordings refuse a padded header despite consistent height anchors", () => {
+  assert.equal(readJoinedWalletBlocks(settleBundle, twoHeightBundle("0x2"))[0]?.height, 2);
+  assert.throws(() => readJoinedWalletBlocks(settleBundle, twoHeightBundle(paddedHeightTwo)), /invalid recorded header height/);
+});

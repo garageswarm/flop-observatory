@@ -1,3 +1,4 @@
+import { heightFromText, isBoundedInteger } from "./height.js";
 import { eventsInBlock } from "./extrinsic-events.js";
 // One-command testnet payment recorder (offline-testable via injected transport factory).
 // Builds anchor, block, parent-metadata, and optional channel runs through runRecord and its
@@ -28,7 +29,6 @@ export const TESTNET_RPC_URL = "wss://testnet.flop.network";
 
 const HASH32 = /^0x[0-9a-f]{64}$/;
 const HEX_BYTES = /^0x(?:[0-9a-f]{2})+$/;
-const HEADER_NUM = /^0x[0-9a-f]{1,8}$/i;
 const U32_MAX = 0xffffffff;
 
 function hex(value: unknown): Uint8Array {
@@ -46,10 +46,7 @@ function toHexBytes(bytes: Uint8Array): string {
 }
 
 function validHeight(raw: string): number | null {
-  if (!/^[1-9][0-9]*$/.test(raw)) return null;
-  const n = Number(raw);
-  if (!Number.isSafeInteger(n) || n < 1 || n > U32_MAX) return null;
-  return n;
+  return heightFromText(raw, "decimal", 1, U32_MAX);
 }
 
 export interface RecordPaymentArgs {
@@ -380,7 +377,7 @@ export async function runRecordPayment(
   makeTransport: (rpcUrl: string) => Transport,
   opts: RecordPaymentOptions,
 ): Promise<RecordPaymentResult> {
-  if (!Number.isSafeInteger(opts.height) || opts.height < 1 || opts.height > U32_MAX) {
+  if (!isBoundedInteger(opts.height, 1, U32_MAX)) {
     return { code: EXIT.usage, reason: "height must be an integer between 1 and 4294967295", summary: null };
   }
   if (opts.channel !== null && !HASH32.test(opts.channel)) {
@@ -464,7 +461,7 @@ export async function runRecordPayment(
       return { code: EXIT.crashed, reason: "head-header stage did not return a valid finalized head header", summary: null };
     }
     const headHeader = record(headHeaderCall.result);
-    if (typeof headHeader.number !== "string" || !HEADER_NUM.test(headHeader.number)) {
+    if (heightFromText(headHeader.number) === null) {
       cleanup();
       return { code: EXIT.crashed, reason: "head-header stage did not return a valid finalized head header", summary: null };
     }
@@ -481,7 +478,7 @@ export async function runRecordPayment(
       return { code: EXIT.crashed, reason: "missing chain_getHeader call in block stage", summary: null };
     }
     const header = record(headerCall.result);
-    if (typeof header.number !== "string" || !HEADER_NUM.test(header.number) || Number(header.number) !== opts.height) {
+    if (heightFromText(header.number) !== opts.height) {
       cleanup();
       return { code: EXIT.crashed, reason: `recorded header height does not match requested height ${opts.height}`, summary: null };
     }

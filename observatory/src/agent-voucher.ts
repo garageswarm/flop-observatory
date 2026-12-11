@@ -1,4 +1,6 @@
 // One grant and one receipt, with a separate recorded payment check. No network or signing.
+import { compareHeights, isBoundedInteger } from "./height.js";
+import { JsonNumberToken } from "./json-number.js";
 import { accountKey } from "./account-key.js";
 import { readRegularFile } from "./files.js";
 import { TESTNET_GENESIS } from "./network-profile.js";
@@ -11,7 +13,7 @@ const UNKNOWN = "UNKNOWN";
 const FIRST_ELIGIBLE_BLOCK = 448897;
 const HASH = /^0x[0-9a-f]{64}$/;
 const RAW = /^\d+$/;
-const DECIMAL = /^\d+(?:\.\d+)?$/;
+const DECIMAL = /^\d+(?:\.\d+)?(?![\s\S])/;
 const TRANSFER = /^Balances\.Transfer event \d+ from runtime escrow to the recorded miner\.$/;
 
 type Match = boolean | "UNKNOWN";
@@ -53,12 +55,8 @@ function match(a: unknown, b: unknown): Match {
   return left === null || right === null ? UNKNOWN : left === right;
 }
 function decimal(value: unknown): string | null {
-  if (typeof value === "string" && DECIMAL.test(value)) return value;
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
-  const shown = String(value);
-  if (!DECIMAL.test(shown)) return null;
-  const digits = shown.replace(".", "");
-  return Number.isSafeInteger(Number(digits)) ? shown : null;
+  const shown = value instanceof JsonNumberToken ? value.text : value;
+  return typeof shown === "string" && DECIMAL.test(shown) ? shown : null;
 }
 function raw(value: unknown): string | null {
   return typeof value === "string" && RAW.test(value) ? BigInt(value).toString() : null;
@@ -107,7 +105,7 @@ export function agentVoucher(input: AgentVoucherInput) {
     genesis !== null && HASH.test(genesis) && genesis === record.genesis &&
     raw(record.minerPaidRaw) === amount && TRANSFER.test(record.fieldEvidence.minerPaidRaw);
   const height = settled ? record?.headerNumber : undefined;
-  const before = height !== undefined && Number.isSafeInteger(height) && height >= 0 && height < FIRST_ELIGIBLE_BLOCK;
+  const before = isBoundedInteger(height) && compareHeights(height, FIRST_ELIGIBLE_BLOCK) < 0;
   const row = {
     label,
     claimed: grantCell(input),
@@ -130,7 +128,7 @@ interface AgentVoucherFiles {
 }
 function read(path: string | undefined): unknown {
   if (path === undefined) return undefined;
-  const parsed = strictJson(readRegularFile(path));
+  const parsed = strictJson(readRegularFile(path), true);
   if ("problem" in parsed) throw Error("invalid input JSON");
   return parsed.value;
 }

@@ -2,6 +2,8 @@
 
 Check a payment on the FLOP test network (testnet) from a saved copy of one block, on your own machine. Or inspect saved status, escrow and event data from the FLOP development network (devnet).
 
+The observatory now checks block heights through one guarded helper, so malformed or out-of-range heights are rejected before they can be used to read or compare blocks.
+
 ## Contents
 
 - [Try the saved payment at block 456258](#try-the-saved-payment-at-block-456258)

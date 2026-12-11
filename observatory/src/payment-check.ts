@@ -1,3 +1,4 @@
+import { heightFromText } from "./height.js";
 import { eventsInBlock } from "./extrinsic-events.js";
 import { compareFeeSplit, FEE_BASELINE, renderFeeSplit } from "./fee-split.js";
 // All assertions here describe answers in one recorded RPC exchange.
@@ -330,8 +331,9 @@ function answer(calls: AnsweredCall[], method: string, ...params: unknown[]) {
 }
 function height(value: unknown) {
   const n = record(value).number;
-  if (typeof n !== "string" || !/^0x[0-9a-f]{1,8}$/i.test(n)) throw Error("invalid header height");
-  return Number(n);
+  const parsed = heightFromText(n);
+  if (parsed === null) throw Error("invalid header height");
+  return parsed;
 }
 export function compareFinalizedHeight(blockHash: string, blockHeight: number, head: unknown, header: unknown) {
   if (head === undefined || head === null) return null;

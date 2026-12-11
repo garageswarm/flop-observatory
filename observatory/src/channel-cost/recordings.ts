@@ -1,6 +1,7 @@
 // The blocks of a channel cost view, read from saved recordings (see src/channel-cost/index.ts). Offline: every
 // answer comes from a recording that readAnsweredRecording judged, and every block's events are decoded through
 // the reviewed decoder in src/scale/block.ts, in the runtime that executed the block.
+import { compareHeights, heightFromText, isBoundedInteger } from "../height.js";
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -88,8 +89,7 @@ function walletTerms(input: Omit<Parameters<typeof decodeBlockEvents>[0], "event
   const prop = properties?.result;
   const props = prop && typeof prop === "object" && !Array.isArray(prop) ? object(prop) : undefined;
   const decimals = props?.tokenDecimals;
-  const knownUnits = props?.tokenSymbol === "FLOP" && typeof decimals === "number" &&
-    Number.isSafeInteger(decimals) && decimals >= 0 && decimals <= 255;
+  const knownUnits = props?.tokenSymbol === "FLOP" && isBoundedInteger(decimals, 0, 255);
   let deposit = term(null, metaRef, "no exact-parent metadata");
   if (metadata) {
     const d = decodeConstantValue({ ...input, pallet: "Balances", constant: "ExistentialDeposit" });
@@ -182,8 +182,10 @@ function compareBundles(left: ReturnType<typeof loadBundle>, right: ReturnType<t
       vectors.set(hash, c);
     }
     for (const c of bundle.index.values()) {
-      if (c.method === "chain_getBlockHash" && typeof c.params[0] === "number")
+      if (c.method === "chain_getBlockHash" && typeof c.params[0] === "number") {
+        if (!isBoundedInteger(c.params[0])) throw Error("invalid recorded height anchor at " + evidenceRef(c));
         recordHeight(c.params[0], text(c.result), c);
+      }
       if (c.method !== "chain_getHeader" && c.method !== "chain_getBlock") continue;
       if (c.params.length !== 1) continue;
       const hash = text(c.params[0]);
@@ -191,8 +193,8 @@ function compareBundles(left: ReturnType<typeof loadBundle>, right: ReturnType<t
       const prev = headers.get(hash);
       if (prev && !sameAnswer(prev.value, header)) conflict("conflicting header " + hash, prev.source, c);
       headers.set(hash, { value: header, source: c });
-      const height = Number(header.number);
-      if (!Number.isSafeInteger(height) || height < 0) throw Error("invalid recorded header height at " + evidenceRef(c));
+      const height = heightFromText(header.number);
+      if (height === null) throw Error("invalid recorded header height at " + evidenceRef(c));
       recordHeight(height, hash, c);
       if (height > 0) recordHeight(height - 1, text(header.parentHash), c);
     }
@@ -203,7 +205,7 @@ export function readJoinedWalletBlocks(first: string, second: string, withFees =
   const left = loadBundle(first, "input-1/runs/");
   const right = loadBundle(second, "input-2/runs/");
   compareBundles(left, right);
-  return [...decodeBundle(left, true, withFees), ...decodeBundle(right, true, withFees)].sort((a, b) => a.height - b.height);
+  return [...decodeBundle(left, true, withFees), ...decodeBundle(right, true, withFees)].sort((a, b) => compareHeights(a.height, b.height));
 }
 
 function feeBody(call: AnsweredCall | undefined, header: unknown) {
@@ -230,8 +232,8 @@ export function readFeeTarget(dir: string) {
   const marker = markers[0]!, hash = text(marker.params[1]);
   const headerCall = get("chain_getHeader", hash);
   const header = object(headerCall?.result);
-  const height = Number(header.number), parent = text(header.parentHash);
-  if (!Number.isSafeInteger(height) || height < 1 || hash === parent ||
+  const height = heightFromText(header.number, "header", 1), parent = text(header.parentHash);
+  if (height === null || hash === parent ||
       get("chain_getBlockHash", height)?.result !== hash || get("chain_getBlockHash", height - 1)?.result !== parent)
     throw Error("fee target child or parent anchor mismatch");
   const genesis = text(get("chain_getBlockHash", 0)?.result);
@@ -282,8 +284,8 @@ function decodeBundle({ index, vectors }: ReturnType<typeof loadBundle>, withWal
       if (c.params.length !== 2) throw Error("System.Events read needs key and block hash");
       const hash = text(c.params[1]);
       const header = object(get("chain_getHeader", hash) ?? object(object(get("chain_getBlock", hash)).block).header);
-      const height = Number(header?.number);
-      if (!Number.isSafeInteger(height)) throw Error("invalid recorded header height");
+      const height = heightFromText(header?.number);
+      if (height === null) throw Error("invalid recorded header height");
       if (get("chain_getBlockHash", height) !== hash) throw Error("recorded block hash mismatch at " + height);
       const parentHash = text(header.parentHash);
       if (get("chain_getBlockHash", height - 1) !== parentHash) throw Error("recorded parent hash mismatch at " + height + (withWallet ? "; wallet path UNKNOWN" : ""));
@@ -337,7 +339,7 @@ function decodeBundle({ index, vectors }: ReturnType<typeof loadBundle>, withWal
         }),
       };
     })
-    .sort((a, b) => a.height - b.height);
+    .sort((a, b) => compareHeights(a.height, b.height));
   for (const digest of unversionedDigests) {
     if (!reviewedDigests.has(digest)) throw Error("conflicting runtime metadata");
   }

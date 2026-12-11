@@ -1,5 +1,7 @@
 // Offline third-party dashboard snapshot verification and like-for-like comparison against saved FLOP Observatory recordings.
 // Offline reader: no network imports, third-party URL fetches, or exported-path snapshot reads.
+import { heightFromText, isBoundedInteger } from "./height.js";
+import { JsonNumberToken } from "./json-number.js";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -180,7 +182,7 @@ function sha256Hex(data: string | Uint8Array): string {
 }
 
 function asObj(v: unknown, label: string): Record<string, unknown> {
-  if (v === null || typeof v !== "object" || Array.isArray(v)) refuse(`${label} must be an object`);
+  if (v === null || typeof v !== "object" || Array.isArray(v) || v instanceof JsonNumberToken) refuse(`${label} must be an object`);
   return v as Record<string, unknown>;
 }
 
@@ -195,15 +197,19 @@ function asNullableStr(v: unknown, label: string): string | null {
 }
 
 function asSafeInt(v: unknown, label: string): number {
-  if (typeof v !== "number" || !Number.isSafeInteger(v)) refuse(`${label} must be a safe integer`);
-  return v;
+  const n = v instanceof JsonNumberToken ? heightFromText(v.text, "decimal", -Number.MAX_SAFE_INTEGER) : v;
+  if (!isBoundedInteger(n, -Number.MAX_SAFE_INTEGER)) refuse(`${label} must be a safe integer`);
+  return n;
+}
+
+function asHeight(v: unknown, label: string): number {
+  const n = asSafeInt(v, label);
+  if (!isBoundedInteger(n)) refuse(`${label} must be a non-negative integer`);
+  return n;
 }
 
 function asNullableHeight(v: unknown, label: string): number | null {
-  if (v === null) return null;
-  const n = asSafeInt(v, label);
-  if (n < 0) refuse(`${label} must be a non-negative integer`);
-  return n;
+  return v === null ? null : asHeight(v, label);
 }
 
 function asUtcTimestamp(v: unknown, label: string): string {
@@ -280,7 +286,7 @@ function collectSortedFolderFiles(dir: string, allowedTopDirs: ReadonlySet<strin
 export function extractLocator(rawBytes: Uint8Array, locator: string): string {
   if (locator.startsWith("json:")) {
     const ptr = locator.slice(5);
-    const parsed = strictJson(rawBytes);
+    const parsed = strictJson(rawBytes, true);
     if ("problem" in parsed) refuse(`locator ${locator} target is invalid JSON: ${parsed.problem}`);
     let cur: unknown = parsed.value;
     if (ptr !== "") {
@@ -292,10 +298,10 @@ export function extractLocator(rawBytes: Uint8Array, locator: string): string {
       for (const seg of segments) {
         if (Array.isArray(cur)) {
           if (!DEC_UINT.test(seg)) refuse(`locator ${locator}: invalid array index ${seg}`);
-          const idx = Number(seg);
-          if (!Number.isSafeInteger(idx) || idx < 0 || idx >= cur.length) refuse(`locator ${locator}: index out of range`);
+          const idx = heightFromText(seg, "decimal");
+          if (idx === null || idx >= cur.length) refuse(`locator ${locator}: index out of range`);
           cur = cur.at(idx);
-        } else if (cur !== null && typeof cur === "object") {
+        } else if (cur !== null && typeof cur === "object" && !(cur instanceof JsonNumberToken)) {
           const val = own(cur, seg);
           if (val === undefined) refuse(`locator ${locator}: missing key ${seg}`);
           cur = val;
@@ -305,15 +311,16 @@ export function extractLocator(rawBytes: Uint8Array, locator: string): string {
       }
     }
     if (typeof cur === "string") return cur;
-    if (typeof cur === "number" || typeof cur === "boolean") return String(cur);
+    if (cur instanceof JsonNumberToken) return cur.text;
+    if (typeof cur === "boolean") return String(cur);
     refuse(`locator ${locator}: target must resolve to string, number, or boolean`);
   }
   if (locator.startsWith("byte:")) {
     const match = /^byte:(\d+):(\d+)$/.exec(locator);
     if (!match) refuse(`invalid byte locator: ${locator}`);
-    const start = Number(match.at(1));
-    const end = Number(match.at(2));
-    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end <= start || end > rawBytes.length) {
+    const start = heightFromText(match.at(1), "padded-decimal");
+    const end = heightFromText(match.at(2), "padded-decimal");
+    if (start === null || end === null || end <= start || end > rawBytes.length) {
       refuse(`locator ${locator}: byte range out of bounds (length ${rawBytes.length})`);
     }
     try {
@@ -347,7 +354,7 @@ export function readDashboardSnapshot(dir: string): DashboardSnapshot {
   const rawFiles = files.filter(([rel]) => rel.startsWith("raw/"));
   if (rawFiles.length === 0) refuse("dashboard snapshot missing raw/ artifacts");
 
-  const parsed = strictJson(manifestBytes);
+  const parsed = strictJson(manifestBytes, true);
   if ("problem" in parsed) refuse(`dashboard-snapshot.json invalid: ${parsed.problem}`);
   const doc = asObj(parsed.value, "dashboard-snapshot.json");
   if (own(doc, "schema") !== DASHBOARD_SNAPSHOT_SCHEMA) {
@@ -807,9 +814,10 @@ interface VerifiedEscrowData {
 function readBucketPair(bucketObj: Record<string, unknown>, label: string): { count: number | null; raw: string | null } {
   const c = own(bucketObj, "count");
   const r = own(bucketObj, "opening_deposit_raw");
-  if (c !== null && (typeof c !== "number" || !Number.isSafeInteger(c) || c < 0)) refuse(`${label}.count invalid`);
+  const count = c === null ? null : c instanceof JsonNumberToken ? heightFromText(c.text, "decimal") : null;
+  if (c !== null && count === null) refuse(`${label}.count invalid`);
   if (r !== null && (typeof r !== "string" || !DEC_UINT.test(r))) refuse(`${label}.opening_deposit_raw invalid`);
-  return { count: c as number | null, raw: r as string | null };
+  return { count, raw: r as string | null };
 }
 
 function readVerifiedEscrowRecording(dir: string): VerifiedEscrowData {
@@ -821,14 +829,14 @@ function readVerifiedEscrowRecording(dir: string): VerifiedEscrowData {
     if (sumsOf(files) !== sumsBytes) refuse("escrow report SHA256SUMS mismatch");
     const repBytes = files.find(([n]) => n === "stuck-escrow.json")?.at(1) as Buffer | undefined;
     if (!repBytes) refuse("missing stuck-escrow.json");
-    const parsed = strictJson(repBytes);
+    const parsed = strictJson(repBytes, true);
     if ("problem" in parsed) refuse(`stuck-escrow.json invalid: ${parsed.problem}`);
     const doc = asObj(parsed.value, "stuck-escrow.json");
     if (own(doc, "schema") !== STUCK_ESCROW_REPORT_SCHEMA) refuse("unexpected stuck-escrow.json schema");
     if (own(doc, "network") !== "testnet" || own(doc, "genesis") !== testnetGenesis) {
       refuse("escrow report does not match testnet genesis");
     }
-    const height = asSafeInt(own(doc, "finalized_height"), "finalized_height");
+    const height = asHeight(own(doc, "finalized_height"), "finalized_height");
     const scan = asObj(own(doc, "scan"), "scan");
     const completeVal = own(scan, "complete");
     if (typeof completeVal !== "boolean") refuse("scan.complete must be boolean");
@@ -865,7 +873,7 @@ function readVerifiedEscrowRecording(dir: string): VerifiedEscrowData {
   const fileMap = new Map<string, Buffer>(files);
   const bundleBytes = fileMap.get("bundle.json");
   if (!bundleBytes) refuse("missing bundle.json in stuck-escrow bundle");
-  const parsed = strictJson(bundleBytes);
+  const parsed = strictJson(bundleBytes, true);
   if ("problem" in parsed) refuse(`bundle.json invalid: ${parsed.problem}`);
   const bundle = asObj(parsed.value, "bundle.json");
   if (own(bundle, "schema") !== STUCK_ESCROW_BUNDLE_SCHEMA) refuse("unexpected stuck-escrow bundle schema");
@@ -873,7 +881,7 @@ function readVerifiedEscrowRecording(dir: string): VerifiedEscrowData {
   if (own(bundle, "network") !== "testnet" || own(bundle, "genesis") !== testnetGenesis) {
     refuse("stuck-escrow bundle is not testnet");
   }
-  const height = asSafeInt(own(bundle, "finalized_height"), "bundle.finalized_height");
+  const height = asHeight(own(bundle, "finalized_height"), "bundle.finalized_height");
   const finHash = asNonEmptyStr(own(bundle, "finalized_hash"), "bundle.finalized_hash");
   if (!HASH32.test(finHash)) refuse("invalid bundle.finalized_hash");
   const readBundleStage = (stage: string) => {

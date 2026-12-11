@@ -3,6 +3,7 @@
 //
 // Every request goes through one of three calls. A tape records exactly these, in the order they
 // were made, so a run can be replayed and checked.
+import { parseNumberTokens } from "./json-number.js";
 import { MAX_NESTING, duplicateKey, nestingDepth } from "./strict.js";
 import type { HttpResult, Trust } from "./types.js";
 
@@ -38,7 +39,7 @@ export class TransportError extends Error {
  * with a byte order mark kept, so a mark refuses, nested at most 64 levels, checked before the
  * parser runs, and no key twice in one object. Gives the value, or the reason it is not one.
  */
-export function strictJson(bytes: Uint8Array): { value: unknown } | { problem: string } {
+export function strictJson(bytes: Uint8Array, retainNumberTokens = false): { value: unknown } | { problem: string } {
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -48,7 +49,7 @@ export function strictJson(bytes: Uint8Array): { value: unknown } | { problem: s
   if (nestingDepth(text) > MAX_NESTING) return { problem: `nested deeper than ${MAX_NESTING} levels` };
   let value: unknown;
   try {
-    value = JSON.parse(text);
+    value = retainNumberTokens ? parseNumberTokens(text) : JSON.parse(text);
   } catch {
     return { problem: "not valid JSON" };
   }

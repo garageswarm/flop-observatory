@@ -17,6 +17,7 @@
 // After the head, a run that builds on a log reads one more answer, the anchor (RULES.md 1.1):
 //   chain_getBlockHash(h)             the block hash at h, the latest finalized height logged
 // It is kept as given, for status.ts to judge against the logged hash; a failure is its own error.
+import { heightFromText } from "./height.js";
 import { isSafeInt } from "./strict.js";
 import { normalizeHash } from "./status.js";
 import type { AnchorReading, RpcHead } from "./types.js";
@@ -41,15 +42,11 @@ export function finalizedHashOf(a: Answer): string | null {
   return "result" in a ? normalizeHash(a.result) : null;
 }
 
-const HEX_NUMBER = /^0x[0-9a-fA-F]+$/;
-
 /** A header's block number, written as 0x and hex digits, when it is a safe integer; else null. */
 export function headerNumber(header: unknown): number | null {
   if (header === null || typeof header !== "object" || Array.isArray(header)) return null;
   const n = (header as { number?: unknown }).number;
-  if (typeof n !== "string" || !HEX_NUMBER.test(n)) return null;
-  const v = BigInt(n);
-  return v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : null;
+  return heightFromText(n, "safe-header");
 }
 
 /** A runtime version's specVersion when it is a safe integer from 0; else null. */
