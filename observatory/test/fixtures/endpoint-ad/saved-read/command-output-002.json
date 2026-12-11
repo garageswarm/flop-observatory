@@ -1,0 +1,84 @@
+{
+  "checks": [
+    {
+      "name": "ad_signature",
+      "result": "UNKNOWN",
+      "why": "signature verification is unavailable"
+    },
+    {
+      "name": "ad_account",
+      "result": "pass",
+      "why": "equal recorded bytes"
+    },
+    {
+      "name": "target_genesis",
+      "result": "pass",
+      "why": "equal recorded bytes"
+    },
+    {
+      "name": "freshness",
+      "result": "UNKNOWN",
+      "why": "issued_at_ms 1796725362033, acceptance window unknown"
+    },
+    {
+      "name": "https_origin_match",
+      "result": "pass",
+      "why": "string equality only"
+    },
+    {
+      "name": "authenticated_origin",
+      "result": "UNKNOWN",
+      "why": "authentication is unavailable"
+    },
+    {
+      "name": "enclave_key_offer",
+      "result": "pass",
+      "why": "equal recorded bytes"
+    },
+    {
+      "name": "model_hash_offer",
+      "result": "UNKNOWN",
+      "why": "verified model identity unavailable"
+    },
+    {
+      "name": "enclave_key_registry",
+      "result": "UNKNOWN",
+      "why": "registry binding unavailable"
+    },
+    {
+      "name": "model_hash_registry",
+      "result": "UNKNOWN",
+      "why": "registry binding unavailable"
+    },
+    {
+      "name": "recorded_proof_parse",
+      "result": "pass",
+      "why": "parsed the published fields"
+    },
+    {
+      "name": "proof_signature",
+      "result": "UNKNOWN",
+      "why": "signature verification is unavailable"
+    },
+    {
+      "name": "endpoint_challenge",
+      "result": "UNKNOWN",
+      "why": "a fresh challenge requires separate live contact"
+    },
+    {
+      "name": "offer_signature",
+      "result": "UNKNOWN",
+      "why": "offer signature is not checked"
+    },
+    {
+      "name": "current_calibration",
+      "result": "UNKNOWN",
+      "why": "this command does not read current calibration"
+    },
+    {
+      "name": "current_capacity",
+      "result": "UNKNOWN",
+      "why": "this command does not read current capacity"
+    }
+  ]
+}

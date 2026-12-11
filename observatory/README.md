@@ -1686,3 +1686,94 @@ No verified live worked example or demonstrated pre-sign offer-binding procedure
 ## Buyer preflight before funding (Release 18)
 
 The buyer guide explains what to establish before funding a direct session and how to read each unresolved endpoint check. The offline verifier's saved fixture checks show what matching fields and UNKNOWN mean. This release does not include a live worked example. Matching fields do not authenticate a miner or establish current readiness.
+
+## Saved endpoint read from two offers
+
+This is one historical capture, replayed offline. It is not a directory, a current offer, or a worked payment.
+
+Three walls remain:
+
+1. No public miner directory is established here; the directory URL stays UNKNOWN.
+2. The official offer has no endpoint and no price. The CLI help default endpoint is the local machine, not a verified remote miner.
+3. Chat requires a separate appraisal commitment; the chat measurement hash remains UNKNOWN. This capture does not supply it.
+
+### What was saved
+
+The four saved responses (mailbox, advertisement, proof and independent block-zero genesis query) each returned HTTP 200. The independent genesis response supplies the comparison input; its result is not copied from the advertisement. A matching genesis records equality, not authentication.
+
+candidate: https://riga443.bitctrl.io
+read_at_utc: 2026-12-11T01:17:15Z
+
+The mailbox page returned 2 rows, with total 2, limit 3, offset 0, and hasMore false. Both rows are retained in response order; there is no default offer.
+
+| Row | Nonce | Expiry |
+|---|---|---|
+| 1 | 11627902052762995414 | 1255053 |
+| 2 | 11399555686629765144 | 1254932 |
+
+Both nonce and expiry are preserved as decimal strings. Both rows have venue null and venueVerified false. The saved minEscrow fields are evidence only; this guide does not recommend either figure. The saved onChainFacts fields are not proof of a payout.
+
+The compared buyer terms are feeProfile, miner, modelHash, precision, enclaveKey, minEscrow, maxTurns, maxDuration, reattestEvery, capacityHint. On this page those stored values are equal. Equal buyer terms do not establish which nonce the CLI selects.
+
+### Offline comparisons
+
+Each numbered offer file is read separately by verify-endpoint-ad, with the same saved advertisement, independent genesis input and proof envelope; the candidate is read from record.json. The two command-output files preserve the following ordered results. A pass is only recorded comparison or parsing; the origin match is string equality only.
+
+### Offer 001 verifier results
+
+| Check | Result | Why |
+|---|---|---|
+| ad_signature | UNKNOWN | signature verification is unavailable |
+| ad_account | pass | equal recorded bytes |
+| target_genesis | pass | equal recorded bytes |
+| freshness | UNKNOWN | issued_at_ms 1796725362033, acceptance window unknown |
+| https_origin_match | pass | string equality only |
+| authenticated_origin | UNKNOWN | authentication is unavailable |
+| enclave_key_offer | pass | equal recorded bytes |
+| model_hash_offer | UNKNOWN | verified model identity unavailable |
+| enclave_key_registry | UNKNOWN | registry binding unavailable |
+| model_hash_registry | UNKNOWN | registry binding unavailable |
+| recorded_proof_parse | pass | parsed the published fields |
+| proof_signature | UNKNOWN | signature verification is unavailable |
+| endpoint_challenge | UNKNOWN | a fresh challenge requires separate live contact |
+| offer_signature | UNKNOWN | offer signature is not checked |
+| current_calibration | UNKNOWN | this command does not read current calibration |
+| current_capacity | UNKNOWN | this command does not read current capacity |
+
+### Offer 002 verifier results
+
+| Check | Result | Why |
+|---|---|---|
+| ad_signature | UNKNOWN | signature verification is unavailable |
+| ad_account | pass | equal recorded bytes |
+| target_genesis | pass | equal recorded bytes |
+| freshness | UNKNOWN | issued_at_ms 1796725362033, acceptance window unknown |
+| https_origin_match | pass | string equality only |
+| authenticated_origin | UNKNOWN | authentication is unavailable |
+| enclave_key_offer | pass | equal recorded bytes |
+| model_hash_offer | UNKNOWN | verified model identity unavailable |
+| enclave_key_registry | UNKNOWN | registry binding unavailable |
+| model_hash_registry | UNKNOWN | registry binding unavailable |
+| recorded_proof_parse | pass | parsed the published fields |
+| proof_signature | UNKNOWN | signature verification is unavailable |
+| endpoint_challenge | UNKNOWN | a fresh challenge requires separate live contact |
+| offer_signature | UNKNOWN | offer signature is not checked |
+| current_calibration | UNKNOWN | this command does not read current calibration |
+| current_capacity | UNKNOWN | this command does not read current capacity |
+
+### Separate signature evidence
+
+The separately recorded SDK 0.15.0 signature evidence reports true for both offers, the advertisement and the proof, and false for the recorded changed-nonce, changed-ad-time and changed-challenge checks. It is not output from the Observatory command; that command leaves its signature checks UNKNOWN. The evidence records the rejection of the changes, not a current offer selection.
+
+The saved proof ready field does not establish current readiness. Advertisement freshness, registry binding, authenticated origin, current calibration/capacity and a fresh challenge remain unresolved in this offline report. A signature pass in separate historical evidence does not close these walls. No payment instruction, quote or reward is supplied.
+
+## Saved endpoint evidence (Release 19)
+
+One saved read preserves both mailbox offers and replays each separately with the same advertisement, independent genesis response and proof envelope. The offline verifier reports recorded comparison and parsing results; its signature, authenticity and current availability checks remain UNKNOWN. Separate SDK signature evidence is labelled separately, not as verifier output.
+
+| Row | Nonce | Expiry |
+|---|---|---|
+| 1 | 11627902052762995414 | 1255053 |
+| 2 | 11399555686629765144 | 1254932 |
+
+Equal buyer terms do not establish which nonce the CLI selects. A saved ready field is not current readiness; the three buyer walls remain open. This is historical evidence, not an instruction to fund or a payment result.

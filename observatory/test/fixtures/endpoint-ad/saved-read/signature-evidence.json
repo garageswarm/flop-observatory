@@ -1,0 +1,42 @@
+{
+  "sdk": "0.15.0",
+  "genesis": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+  "offers": [
+    {
+      "row": 1,
+      "nonce": "11627902052762995414",
+      "expiry": "1255053",
+      "signature": true,
+      "changedNonce": false,
+      "accountMatchesAd": true,
+      "enclaveMatchesAd": true,
+      "modelMatchesProof": true
+    },
+    {
+      "row": 2,
+      "nonce": "11399555686629765144",
+      "expiry": "1254932",
+      "signature": true,
+      "changedNonce": false,
+      "accountMatchesAd": true,
+      "enclaveMatchesAd": true,
+      "modelMatchesProof": true
+    }
+  ],
+  "ad": true,
+  "proof": true,
+  "changedAdTime": false,
+  "changedChallenge": false,
+  "inputs": {
+    "mailbox.status": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f",
+    "ad.status": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f",
+    "proof.status": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f",
+    "genesis.status": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f",
+    "genesis.request": "1297fe4274ba1853e926e7ec9b71fd9f4eee87c1fa2c9e50011e26b18eb0fa9d",
+    "genesis.raw": "f2d3db696019cdcaf6ef7fe77e693898460a565d2640a034f2e490dc58cc9d84",
+    "mailbox.raw": "88266674be6396e14e0eda8c01e0fd61c66cc7b3352e37b7d63638979fadaca6",
+    "ad.raw": "bd8242c765b74aec948cdafb66ef8c7d628867f2377faed4a63bc01888777d8f",
+    "proof.raw": "54c03a88a4703204f4ef5bb66529b690094e905c89443c4cd8ecc39ed58b28c1",
+    "proof.request": "a0a5d285d76858e705d859ed4fa931d402b89d59d7cbc2ec2023b5743017412e"
+  }
+}

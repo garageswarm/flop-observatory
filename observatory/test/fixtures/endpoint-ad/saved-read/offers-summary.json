@@ -1,0 +1,22 @@
+{
+  "returned_rows": 2,
+  "pagination": {
+    "total": 2,
+    "limit": 3,
+    "offset": 0,
+    "hasMore": false
+  },
+  "compared_fields": [
+    "feeProfile",
+    "miner",
+    "modelHash",
+    "precision",
+    "enclaveKey",
+    "minEscrow",
+    "maxTurns",
+    "maxDuration",
+    "reattestEvery",
+    "capacityHint"
+  ],
+  "buyer_terms_on_returned_rows": "equal"
+}

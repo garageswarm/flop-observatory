@@ -1952,3 +1952,160 @@ test("buyer guidance distinguishes saved comparisons from a funded session", () 
   assert.match(section, /unverified outside reports/);
   assert.doesNotMatch(section, /^flop .*session run/m);
 });
+
+test("saved endpoint read preserves both offers and their ordered evidence", async () => {
+  const dir = fileURLToPath(new URL("./fixtures/endpoint-ad/saved-read/", import.meta.url));
+  const read = (name: string) => readFileSync(join(dir, name), "utf8");
+  type Row = { offer: Record<string, unknown>; venue: unknown; venueVerified: unknown };
+  type Page = { data: Row[]; pagination: { total: number; limit: number; offset: number; hasMore: boolean } };
+  type Check = { name: string; result: string; why: string };
+  const page = JSON.parse(read("mailbox.raw")) as Page;
+  const ids = ["001", "002"];
+  const nonces = ["11627902052762995414", "11399555686629765144"];
+  const expiries = ["1255053", "1254932"];
+  const terms = ["feeProfile", "miner", "modelHash", "precision", "enclaveKey", "minEscrow",
+    "maxTurns", "maxDuration", "reattestEvery", "capacityHint"];
+  assert.equal(page.data.length, 2, "mailbox row loss");
+  assert.deepEqual(page.pagination, { total: 2, limit: 3, offset: 0, hasMore: false }, "whole mailbox page");
+  assert.deepEqual(readdirSync(dir).filter(n => /^offer(?:-\d+)?\.json$/.test(n)).sort(),
+    ids.map(n => "offer-" + n + ".json"), "numbered offer row loss or default offer");
+  for (let i = 0; i < ids.length; i++) {
+    const row = page.data[i]!;
+    assert.equal(row.offer.nonce, nonces[i], "exact nonce decimal string");
+    assert.equal(row.offer.expiry, expiries[i], "exact expiry decimal string");
+    assert.equal(row.venue, null);
+    assert.equal(row.venueVerified, false);
+    assert.equal(Object.hasOwn(row.offer, "endpoint"), false);
+    assert.equal(Object.hasOwn(row.offer, "price"), false);
+    assert.deepEqual(JSON.parse(read("offer-" + ids[i] + ".json")), row, "complete numbered row differs");
+  }
+  const sameTerms = (rows: Row[]) => rows.length === 2 &&
+    terms.every(field => JSON.stringify(rows[0]!.offer[field]) === JSON.stringify(rows[1]!.offer[field]));
+  const summary = JSON.parse(read("offers-summary.json"));
+  assert.equal(summary.returned_rows, page.data.length, "summary row loss");
+  assert.deepEqual(summary.pagination, page.pagination);
+  assert.deepEqual(summary.compared_fields, terms);
+  assert.equal(summary.buyer_terms_on_returned_rows, sameTerms(page.data) ? "equal" : "different", "buyer terms comparison disagrees");
+  assert.equal(summary.buyer_terms_on_returned_rows, "equal", "saved terms are not equal");
+  for (const field of terms) {
+    const copy = structuredClone(page.data);
+    copy[1]!.offer[field] = { changed: true };
+    assert.equal(sameTerms(copy), false, "changed buyer term must flip equality: " + field);
+  }
+  for (const name of ["mailbox", "ad", "proof", "genesis"]) {
+    assert.equal(read(name + ".status").trim(), "200", name + " status");
+  }
+  assert.equal(Buffer.byteLength(read("proof.request")), 81);
+  const genesisRequest = JSON.parse(read("genesis.request"));
+  assert.equal(genesisRequest.id, 1);
+  assert.equal(genesisRequest.method, "chain_getBlockHash");
+  assert.deepEqual(genesisRequest.params, [0]);
+  const genesis = JSON.parse(read("genesis.raw"));
+  assert.equal(Object.hasOwn(genesis, "error"), false);
+  assert.match(genesis.result, /^0x[0-9a-f]{64}$/);
+  assert.deepEqual(JSON.parse(read("genesis.json")), { genesis_hash: genesis.result.slice(2) }, "genesis is not derived from its own raw response");
+  assert.equal(read("ad.json"), read("ad.raw"), "ad copy differs");
+  const ad = JSON.parse(read("ad.raw"));
+  assert.equal(ad.genesis_hash, genesis.result.slice(2), "independent genesis comparison");
+  assert.deepEqual(JSON.parse(read("proof.json")), {
+    challenge: JSON.parse(read("proof.request")).challenge,
+    proof: JSON.parse(read("proof.raw")),
+  }, "proof envelope not derived from request and body");
+  const record = JSON.parse(read("record.json"));
+  assert.deepEqual(record, { candidate: ad.endpoint, read_at_utc: read("genesis.end").replace(/\n$/, "") });
+  assert.equal(record.read_at_utc, "2026-12-11T01:17:15Z");
+  assert.equal(read("shown.txt"), "candidate: " + record.candidate + "\nread_at_utc: " + record.read_at_utc + "\n");
+
+  const evidence = JSON.parse(read("signature-evidence.json"));
+  assert.equal(evidence.sdk, "0.15.0");
+  assert.equal(evidence.genesis, genesis.result);
+  assert.deepEqual(evidence.offers, ids.map((_id, i) => ({
+    row: i + 1, nonce: nonces[i], expiry: expiries[i], signature: true, changedNonce: false,
+    accountMatchesAd: true, enclaveMatchesAd: true, modelMatchesProof: true,
+  })), "signature evidence row order and results");
+  assert.deepEqual([evidence.ad, evidence.proof, evidence.changedAdTime, evidence.changedChallenge], [true, true, false, false]);
+  const sourceDigests: Record<string, string> = {
+      "mailbox.status": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f",
+      "ad.status": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f",
+      "proof.status": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f",
+      "genesis.status": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f",
+      "genesis.request": "1297fe4274ba1853e926e7ec9b71fd9f4eee87c1fa2c9e50011e26b18eb0fa9d",
+      "genesis.raw": "f2d3db696019cdcaf6ef7fe77e693898460a565d2640a034f2e490dc58cc9d84",
+      "mailbox.raw": "88266674be6396e14e0eda8c01e0fd61c66cc7b3352e37b7d63638979fadaca6",
+      "ad.raw": "bd8242c765b74aec948cdafb66ef8c7d628867f2377faed4a63bc01888777d8f",
+      "proof.raw": "54c03a88a4703204f4ef5bb66529b690094e905c89443c4cd8ecc39ed58b28c1",
+      "proof.request": "a0a5d285d76858e705d859ed4fa931d402b89d59d7cbc2ec2023b5743017412e"
+  };
+  assert.deepEqual(evidence.inputs, sourceDigests, "signature evidence source digests or input names differ");
+  for (const [name, digest] of Object.entries(sourceDigests)) {
+    assert.equal(createHash("sha256").update(readFileSync(join(dir, name))).digest("hex"), digest,
+      "raw capture digest differs: " + name);
+  }
+  const names = [
+    "ad_signature", "ad_account", "target_genesis", "freshness", "https_origin_match", "authenticated_origin",
+    "enclave_key_offer", "model_hash_offer", "enclave_key_registry", "model_hash_registry", "recorded_proof_parse",
+    "proof_signature", "endpoint_challenge", "offer_signature", "current_calibration", "current_capacity",
+  ];
+  const unknownReasons: Record<string, string> = {
+    ad_signature: "signature verification is unavailable",
+    freshness: "issued_at_ms " + ad.issued_at_ms + ", acceptance window unknown",
+    authenticated_origin: "authentication is unavailable",
+    model_hash_offer: "verified model identity unavailable",
+    enclave_key_registry: "registry binding unavailable",
+    model_hash_registry: "registry binding unavailable",
+    proof_signature: "signature verification is unavailable",
+    endpoint_challenge: "a fresh challenge requires separate live contact",
+    offer_signature: "offer signature is not checked",
+    current_calibration: "this command does not read current calibration",
+    current_capacity: "this command does not read current capacity",
+  };
+  assert.deepEqual(readdirSync(dir).filter(n => /^command-output-\d+\.json$/.test(n)).sort(),
+    ids.map(n => "command-output-" + n + ".json"), "command output row loss");
+  for (const id of ids) {
+    const published = (JSON.parse(read("command-output-" + id + ".json")) as { checks: Check[] }).checks;
+    assert.deepEqual(published.map(c => c.name), names, "published verifier order for " + id);
+    const run = await runCli(["verify-endpoint-ad", "--offer", join(dir, "offer-" + id + ".json"),
+      "--endpoint", record.candidate, "--ad", join(dir, "ad.json"), "--genesis", join(dir, "genesis.json"),
+      "--proof", join(dir, "proof.json")]);
+    assert.deepEqual(run.exits, [], run.err);
+    assert.equal(run.err, "");
+    const fresh = (JSON.parse(run.out) as { checks: Check[] }).checks;
+    assert.deepEqual(fresh.map(c => c.name), names, "fresh verifier order for " + id);
+    assert.deepEqual(published, fresh, "published verifier triples differ for " + id);
+    for (const [name, why] of Object.entries(unknownReasons)) {
+      assert.deepEqual(fresh.find(c => c.name === name), { name, result: "UNKNOWN", why }, id + " " + name);
+    }
+    assert.equal(fresh.filter(c => c.result === "UNKNOWN").length, 11);
+  }
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const section: string | undefined = readme.split("## Saved endpoint read from two offers\n")[1]?.split(/^## /m)[0];
+  const note: string | undefined = readme.split("## Saved endpoint evidence (Release 19)\n")[1]?.split(/^## /m)[0];
+  assert.ok(section, "missing saved two-offer README section");
+  assert.ok(note, "missing saved two-offer release note");
+  const displayTexts: string[] = [section, note];
+  for (let i = 0; i < nonces.length; i++) {
+    for (const text of displayTexts) {
+      assert.ok(text.split("\n").some(line => line.includes(nonces[i]!) && line.includes(expiries[i]!)), "displayed nonce/expiry row missing");
+    }
+  }
+  assert.ok(section.includes(record.candidate) && section.includes(record.read_at_utc), "displayed candidate or capture time missing");
+  for (const id of ids) {
+    const table: string | undefined = section.split("### Offer " + id + " verifier results\n")[1]?.split(/^### /m)[0];
+    assert.ok(table, "missing verifier results table for " + id);
+    const rows: Check[] = (JSON.parse(read("command-output-" + id + ".json")) as { checks: Check[] }).checks;
+    const actualRows: string[] = table.split("\n").filter((line: string) => /^\| [^|]+ \| (?:pass|fail|UNKNOWN) \|/.test(line));
+    assert.deepEqual(actualRows, rows.map(row => "| " + row.name + " | " + row.result + " | " + row.why + " |"), "displayed verifier triples differ for " + id);
+  }
+  assert.match(section, /No public miner directory/i);
+  assert.match(section, /no endpoint.*no price/i);
+  assert.match(section, /chat.*measurement hash.*UNKNOWN/i);
+  assert.match(section, /signature evidence/i);
+  assert.match(section, /equal buyer terms do not establish which nonce/i);
+  assert.match(section, /string equality only/i);
+  assert.match(section, /does not establish current readiness/i);
+  assert.match(note, /equal buyer terms do not establish which nonce/i);
+  for (const text of displayTexts) {
+    assert.doesNotMatch(text, /^flop .*session run/m);
+    assert.doesNotMatch(text, /\b(?:fund this|pay this miner|verified live endpoint)\b/i);
+  }
+});
