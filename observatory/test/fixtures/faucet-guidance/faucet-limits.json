@@ -1,0 +1,8 @@
+{
+  "faucet": {
+    "agent": {
+      "rolling24HourCapFlop": 10,
+      "rolloverRequiresSpend": true
+    }
+  }
+}

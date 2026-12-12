@@ -1791,3 +1791,13 @@ node scripts/offer-freshness.mjs test/fixtures/offer-freshness/earlier test/fixt
 The comparison takes two directories, not an endpoint. It reads each capture's mailbox start time, the four recorded status files and the number of actual mailbox rows. It also compares the saved advertisement, proof and proof request. The row count is not the pagination total. Integer fields are compared exactly from canonical decimal tokens; a non-integer token or invalid integer field is UNPARSED, not a match.
 
 All earlier rows are compared with all later rows, and the later rows are compared with each other. The note lists the field names that changed or matched, not their values, and selects no offer. A missing or unreadable body remains UNKNOWN; neither a matching readiness field nor a saved challenge proves readiness now. The acceptance window, present offer availability and reachable endpoint stay UNKNOWN, as do the nonce a later command would use, fee, turn tariff, settled cost and current free balance. This is a historical comparison, not a fresh offer check.
+
+## Reading saved faucet reward guidance
+
+The saved guidance is the text returned with a Testnet faucet request, without the surrounding account or transaction information. Read it offline from the observatory directory:
+
+```sh
+node scripts/faucet-guidance.mjs test/fixtures/faucet-guidance/reward-guidance.txt test/fixtures/faucet-guidance/faucet-limits.json
+```
+
+The reader quotes whole sentences about independent miners, settlement, holding, what vouchers record, later reward terms, the first eligible block and earlier payments. It reports UNKNOWN for a missing sentence. A voucher count needs an explicit count sentence; a block number does not establish a count. Voucher value stays UNKNOWN. The optional saved limits file supplies the refill cell only if it explicitly gives a finalized-spend multiplier and minimum refill. Either file can be missing while the reader still uses the other. Neither this historical text nor its reader establishes a voucher earned by the grant, current campaign availability, future reward amounts or a price.
