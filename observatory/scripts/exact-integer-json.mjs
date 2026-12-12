@@ -18,7 +18,7 @@ function integerField(key) {
 // This small reader consumes JSON syntax itself. Only quoted string tokens are
 // handed to JSON.parse, to decode escapes; bare numeric tokens go straight to BigInt
 // or UNPARSED. Quoted chain integers are checked by the same helper.
-export function parseExactJSON(text, { preserveStrings = false } = {}) {
+export function parseExactJSON(text, { preserveStrings = false, preserveNumberText = false } = {}) {
   if (typeof text !== "string") throw new Error("missing JSON");
   let at = 0;
   const stringToken = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
@@ -45,10 +45,11 @@ export function parseExactJSON(text, { preserveStrings = false } = {}) {
   function value(key = "") {
     skip();
     const start = text[at];
+    const strictField = !preserveNumberText && integerField(key);
     if (start === '"') {
       const quoted = string();
-      if (preserveStrings) return quoted;
-      return integerField(key) || numericText.test(quoted) ? exactInteger(quoted) : quoted;
+      if (preserveStrings || preserveNumberText) return quoted;
+      return strictField || numericText.test(quoted) ? exactInteger(quoted) : quoted;
     }
     if (start === "{") {
       at++;
@@ -63,7 +64,7 @@ export function parseExactJSON(text, { preserveStrings = false } = {}) {
         } while (eat(","));
         need("}");
       }
-      return integerField(key) ? UNPARSED : object;
+      return strictField ? UNPARSED : object;
     }
     if (start === "[") {
       at++;
@@ -72,15 +73,16 @@ export function parseExactJSON(text, { preserveStrings = false } = {}) {
         do { array.push(value()); } while (eat(","));
         need("]");
       }
-      return integerField(key) ? UNPARSED : array;
+      return strictField ? UNPARSED : array;
     }
     for (const [literal, parsed] of [["true", true], ["false", false], ["null", null]]) {
       if (text.startsWith(literal, at)) {
         at += literal.length;
-        return integerField(key) ? UNPARSED : parsed;
+        return strictField ? UNPARSED : parsed;
       }
     }
-    return exactInteger(take(numberToken));
+    const number = take(numberToken);
+    return preserveNumberText ? number : exactInteger(number);
   }
   const parsed = value();
   skip();

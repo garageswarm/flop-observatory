@@ -1819,3 +1819,7 @@ The reader quotes whole sentences about independent miners, settlement, holding,
 The offline channels reader follows the voucher calculation shape of `kvzuobai/flop-agent-starter`. It takes a saved compute-channels JSON file and an explicit integer price in raw escrow units per G_n.
 
 The included rows are synthetic. The explorer response puts rows in `data`, with decimal strings for escrow and work. A `settled` row can have a count, an `open` row is listed as not counted, and other statuses stay UNKNOWN. The reader keeps missing work distinct from a saved zero and caps the computed count at the escrow.
+
+## Recording a reported purchase offline
+
+The offline purchase ledger appends one private row per accepted purchase report and keeps missing spend and refill figures UNKNOWN.
