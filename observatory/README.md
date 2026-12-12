@@ -1801,3 +1801,9 @@ node scripts/faucet-guidance.mjs test/fixtures/faucet-guidance/reward-guidance.t
 ```
 
 The reader quotes whole sentences about independent miners, settlement, holding, what vouchers record, later reward terms, the first eligible block and earlier payments. It reports UNKNOWN for a missing sentence. A voucher count needs an explicit count sentence; a block number does not establish a count. Voucher value stays UNKNOWN. The optional saved limits file supplies the refill cell only if it explicitly gives a finalized-spend multiplier and minimum refill. Either file can be missing while the reader still uses the other. Neither this historical text nor its reader establishes a voucher earned by the grant, current campaign availability, future reward amounts or a price.
+
+## Reading saved compute channels
+
+The offline channels reader follows the voucher calculation shape of `kvzuobai/flop-agent-starter`. It takes a saved compute-channels JSON file and an explicit integer price in raw escrow units per G_n.
+
+The included rows are synthetic. The explorer response puts rows in `data`, with decimal strings for escrow and work. A `settled` row can have a count, an `open` row is listed as not counted, and other statuses stay UNKNOWN. The reader keeps missing work distinct from a saved zero and caps the computed count at the escrow.
