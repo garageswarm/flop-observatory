@@ -18,7 +18,7 @@ function integerField(key) {
 // This small reader consumes JSON syntax itself. Only quoted string tokens are
 // handed to JSON.parse, to decode escapes; bare numeric tokens go straight to BigInt
 // or UNPARSED. Quoted chain integers are checked by the same helper.
-export function parseExactJSON(text) {
+export function parseExactJSON(text, { preserveStrings = false } = {}) {
   if (typeof text !== "string") throw new Error("missing JSON");
   let at = 0;
   const stringToken = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
@@ -47,6 +47,7 @@ export function parseExactJSON(text) {
     const start = text[at];
     if (start === '"') {
       const quoted = string();
+      if (preserveStrings) return quoted;
       return integerField(key) || numericText.test(quoted) ? exactInteger(quoted) : quoted;
     }
     if (start === "{") {

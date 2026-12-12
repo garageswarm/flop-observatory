@@ -1792,6 +1792,18 @@ The comparison takes two directories, not an endpoint. It reads each capture's m
 
 All earlier rows are compared with all later rows, and the later rows are compared with each other. The note lists the field names that changed or matched, not their values, and selects no offer. A missing or unreadable body remains UNKNOWN; neither a matching readiness field nor a saved challenge proves readiness now. The acceptance window, present offer availability and reachable endpoint stay UNKNOWN, as do the nonce a later command would use, fee, turn tariff, settled cost and current free balance. This is a historical comparison, not a fresh offer check.
 
+## Checking the spend floor in saved faucet limits
+
+The offline faucet limits reader compares a spend you supply in display FLOP with the floor in a saved limits file. If it falls short, the reader gives the exact difference. The grant remains UNKNOWN because the file does not give a grant formula.
+
+From the observatory directory, try the synthetic example:
+
+```sh
+node scripts/faucet-limits.mjs test/fixtures/faucet-limits/synthetic-limits.json 0.424
+```
+
+Spend must be a plain decimal with at most 18 fractional digits. A missing or unparsed floor stays UNKNOWN. Clearing the floor does not establish that you qualify for a grant.
+
 ## Reading saved faucet reward guidance
 
 The saved guidance is the text returned with a Testnet faucet request, without the surrounding account or transaction information. Read it offline from the observatory directory:

@@ -1,0 +1,149 @@
+{
+  "network": "synthetic-network",
+  "claimService": {
+    "genesisHash": "synthetic-claimService-genesisHash",
+    "indexerReady": false,
+    "rpc": "synthetic-claimService-rpc"
+  },
+  "faucet": {
+    "status": "synthetic-faucet-status",
+    "signer": "synthetic-faucet-signer",
+    "funded": false,
+    "balanceFlop": "synthetic-faucet-balanceFlop",
+    "minBalanceFlop": "synthetic-faucet-minBalanceFlop",
+    "dailyCap": {
+      "limitFlop": "synthetic-faucet-dailyCap-limitFlop",
+      "usedFlop": "synthetic-faucet-dailyCap-usedFlop",
+      "remainingFlop": "synthetic-faucet-dailyCap-remainingFlop",
+      "window": "synthetic-faucet-dailyCap-window",
+      "nextFreeAt": null
+    },
+    "pendingGrants": 812042,
+    "anonymous": {
+      "grantFlop": 812666,
+      "addressCooldownSeconds": 814023
+    },
+    "linked": {
+      "baseFlop": 812167,
+      "perGrantCapFlop": 812867,
+      "rolling7DayCapFlop": 813132,
+      "identityCooldownSeconds": 813785
+    },
+    "agent": {
+      "pools": {
+        "ordinaryStarter": {
+          "limitFlop": "synthetic-faucet-agent-pools-ordinaryStarter-limitFlop",
+          "usedFlop": "synthetic-faucet-agent-pools-ordinaryStarter-usedFlop",
+          "remainingFlop": "synthetic-faucet-agent-pools-ordinaryStarter-remainingFlop",
+          "nextFreeAt": null
+        },
+        "refill": {
+          "limitFlop": "synthetic-faucet-agent-pools-refill-limitFlop",
+          "usedFlop": "synthetic-faucet-agent-pools-refill-usedFlop",
+          "remainingFlop": "synthetic-faucet-agent-pools-refill-remainingFlop",
+          "nextFreeAt": null
+        },
+        "chatStarter": {
+          "limitFlop": "synthetic-faucet-agent-pools-chatStarter-limitFlop",
+          "usedFlop": "synthetic-faucet-agent-pools-chatStarter-usedFlop",
+          "remainingFlop": "synthetic-faucet-agent-pools-chatStarter-remainingFlop",
+          "nextFreeAt": null
+        }
+      },
+      "minimumRefillSpendFlop": "0.425",
+      "chatStarter": {
+        "sitekey": "synthetic-faucet-agent-chatStarter-sitekey",
+        "available": false
+      },
+      "grantFlop": 812192,
+      "claimPath": "synthetic-faucet-agent-claimPath",
+      "refillFlop": 812290,
+      "rolling24HourCapFlop": 813203,
+      "starterRequiresZeroBalanceOrSpend": false,
+      "payerAttributionSupported": false,
+      "refillSpendMultiplier": 813458,
+      "rewardGuidance": "synthetic-faucet-agent-rewardGuidance",
+      "cooldownSeconds": 812839,
+      "rolloverRequiresSpend": false,
+      "queue": {
+        "waiting": 812601,
+        "capacity": 812692,
+        "accepting": false
+      }
+    },
+    "perClient": {
+      "ipGrantsPerDay": 813079,
+      "ipRangeGrantsPerDay": 813572,
+      "ipCooldownSeconds": 813431
+    }
+  },
+  "sponsor": {
+    "miner": {
+      "status": "synthetic-sponsor-miner-status",
+      "signer": "synthetic-sponsor-miner-signer",
+      "spendableFlop": "synthetic-sponsor-miner-spendableFlop",
+      "capacity": {
+        "signers": 813074,
+        "used": 812744,
+        "max": 812637,
+        "active": 812947,
+        "unbonding": 813275,
+        "other": 812857
+      },
+      "dailyNewSponsorships": {
+        "used": 814034,
+        "limit": 814144
+      },
+      "dailyStakeBudget": {
+        "limitFlop": "synthetic-sponsor-miner-dailyStakeBudget-limitFlop",
+        "usedFlop": "synthetic-sponsor-miner-dailyStakeBudget-usedFlop"
+      },
+      "automatic": {
+        "open": false,
+        "uncalibrated": 813694,
+        "max": 812758,
+        "graceHours": 813475,
+        "reason": "synthetic-sponsor-miner-automatic-reason",
+        "stakeAtRisk": {
+          "usedFlop": "synthetic-sponsor-miner-automatic-stakeAtRisk-usedFlop",
+          "limitFlop": "synthetic-sponsor-miner-automatic-stakeAtRisk-limitFlop",
+          "remainingFlop": "synthetic-sponsor-miner-automatic-stakeAtRisk-remainingFlop",
+          "grantCeilingFlop": "synthetic-sponsor-miner-automatic-stakeAtRisk-grantCeilingFlop"
+        }
+      },
+      "asOf": "synthetic-sponsor-miner-asOf",
+      "stale": false
+    },
+    "validator": {
+      "status": "synthetic-sponsor-validator-status",
+      "signer": "synthetic-sponsor-validator-signer",
+      "spendableFlop": "synthetic-sponsor-validator-spendableFlop",
+      "capacity": {
+        "signers": 813501,
+        "used": 813171,
+        "max": 813064,
+        "active": 813374,
+        "unbonding": 813702,
+        "other": 813284
+      },
+      "dailyNewSponsorships": {
+        "used": 814461,
+        "limit": 814571
+      },
+      "dailyStakeBudget": {
+        "limitFlop": "synthetic-sponsor-validator-dailyStakeBudget-limitFlop",
+        "usedFlop": "synthetic-sponsor-validator-dailyStakeBudget-usedFlop"
+      },
+      "automatic": {
+        "open": false,
+        "sponsored": 813848,
+        "unsponsoredActive": 814679
+      },
+      "asOf": "synthetic-sponsor-validator-asOf",
+      "stale": false
+    }
+  },
+  "signingHeld": false,
+  "asOf": "synthetic-asOf",
+  "stale": false
+}
