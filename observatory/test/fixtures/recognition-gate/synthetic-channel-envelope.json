@@ -1,0 +1,44 @@
+{
+  "data": [
+    {
+      "channelId": "SYNTHETIC_CHANNEL_PRIVATE",
+      "agent": "SYNTHETIC_AGENT_PRIVATE",
+      "miner": "SYNTHETIC_MINER_PRIVATE",
+      "escrow": "8712345678901234567891",
+      "measuredRoot": "SYNTHETIC_ROOT_PRIVATE",
+      "modelHash": "SYNTHETIC_MODEL_PRIVATE",
+      "lineage": null,
+      "status": "settled",
+      "paymentStatus": "PAID",
+      "evidenceStatus": "SYNTHETIC_EVIDENCE_PRIVATE",
+      "timeoutPath": "SYNTHETIC_TIMEOUT_PRIVATE",
+      "observationHead": "SYNTHETIC_HEAD_PRIVATE",
+      "aggregateGn": "531234567890123456789",
+      "minerPaid": "771234567890123456789",
+      "burned": "661234567890123456789",
+      "cooperative": false,
+      "marketKind": "SYNTHETIC_MARKET_PRIVATE",
+      "assuranceTier": "SYNTHETIC_TIER_PRIVATE",
+      "calibrationVersion": 12345001,
+      "capGflopsPerSec": 12345002,
+      "softTierSpotCheckRatePpm": 12345003,
+      "openedBlock": 12345004,
+      "statusBlockNumber": 12345005,
+      "openedAt": 12345006,
+      "updatedAt": 12345007,
+      "settlement": {
+        "kind": "SYNTHETIC_KIND_PRIVATE",
+        "event": "SYNTHETIC_EVENT_PRIVATE",
+        "blockNumber": 12345008,
+        "blockHash": "SYNTHETIC_BLOCK_PRIVATE",
+        "timestamp": 12345009,
+        "extrinsicHash": "SYNTHETIC_EXTRINSIC_PRIVATE",
+        "extrinsicIndex": 12345010,
+        "eventIndex": 12345011,
+        "callSection": "SYNTHETIC_SECTION_PRIVATE",
+        "callMethod": "SYNTHETIC_METHOD_PRIVATE"
+      }
+    }
+  ],
+  "pagination": { "total": 12345012, "limit": 12345013, "offset": 12345014, "hasMore": true }
+}

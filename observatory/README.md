@@ -1827,3 +1827,7 @@ The offline purchase ledger appends one private row per accepted purchase report
 ## Missing escrow in saved channels
 
 The saved channels reader reports UNKNOWN for missing escrow, whether the escrow field is absent, null or an empty string. It still refuses zero and invalid amounts.
+
+## Comparing saved work with escrow
+
+For settled channels in a saved file, the offline reader compares escrow with recorded work times the price you supply. It reports which amount is lower or whether they tie. It also compares the recorded agent and miner accounts. Missing inputs leave the affected comparison UNKNOWN. Whether the work was free remains UNKNOWN.
