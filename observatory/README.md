@@ -1839,3 +1839,7 @@ The offline offers reader reports STOP when your escrow falls below a saved mini
 ## Comparing a saved offer with an escrow bound
 
 The offline reader compares your escrow bound with each saved minimum. It reports PASS, STOP or UNKNOWN for escrow. Duration and overall fit remain UNKNOWN.
+
+## Checking a saved advertisement
+
+The offline reader checks six fields in a saved advertisement for nonempty strings and reports whether it could parse the issue time. It prints no field values. Signature validity, the genesis match and freshness remain UNKNOWN.

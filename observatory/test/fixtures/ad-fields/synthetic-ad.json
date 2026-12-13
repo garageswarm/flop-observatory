@@ -1,0 +1,9 @@
+{
+  "account_id": "synthetic-account-sentinel",
+  "genesis_hash": "synthetic-genesis-sentinel",
+  "enclave_key": "synthetic-enclave-sentinel",
+  "endpoint": "synthetic-endpoint-sentinel",
+  "model_identity_hash": "synthetic-model-sentinel",
+  "issued_at_ms": 913579024681357902469,
+  "signature": "synthetic-signature-sentinel"
+}
