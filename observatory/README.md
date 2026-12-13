@@ -1847,3 +1847,7 @@ The offline reader checks six fields in a saved advertisement for nonempty strin
 ## Checking the purchase ledger directory
 
 The purchase ledger checks the identity of the data directory before reading saved limits and again before opening the ledger. It stops if either check shows that the directory has changed.
+
+## Checking an offline dry run
+
+The dry run reports its status without printing file contents or paths. It checks the saved file only when you supply --ask.
