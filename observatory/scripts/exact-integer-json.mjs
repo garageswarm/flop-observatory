@@ -18,7 +18,7 @@ function integerField(key) {
 // This small reader consumes JSON syntax itself. Only quoted string tokens are
 // handed to JSON.parse, to decode escapes; bare numeric tokens go straight to BigInt
 // or UNPARSED. Quoted chain integers are checked by the same helper.
-export function parseExactJSON(text, { preserveStrings = false, preserveNumberText = false } = {}) {
+export function parseExactJSON(text, { preserveStrings = false, preserveNumberText = false, allowMissingIntegerField } = {}) {
   if (typeof text !== "string") throw new Error("missing JSON");
   let at = 0;
   const stringToken = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
@@ -46,9 +46,10 @@ export function parseExactJSON(text, { preserveStrings = false, preserveNumberTe
     skip();
     const start = text[at];
     const strictField = !preserveNumberText && integerField(key);
+    const allowMissing = key === allowMissingIntegerField;
     if (start === '"') {
       const quoted = string();
-      if (preserveStrings || preserveNumberText) return quoted;
+      if (preserveStrings || preserveNumberText || (allowMissing && quoted === "")) return quoted;
       return strictField || numericText.test(quoted) ? exactInteger(quoted) : quoted;
     }
     if (start === "{") {
@@ -78,7 +79,7 @@ export function parseExactJSON(text, { preserveStrings = false, preserveNumberTe
     for (const [literal, parsed] of [["true", true], ["false", false], ["null", null]]) {
       if (text.startsWith(literal, at)) {
         at += literal.length;
-        return strictField ? UNPARSED : parsed;
+        return strictField && !(allowMissing && parsed === null) ? UNPARSED : parsed;
       }
     }
     const number = take(numberToken);

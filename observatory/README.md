@@ -1823,3 +1823,7 @@ The included rows are synthetic. The explorer response puts rows in `data`, with
 ## Recording a reported purchase offline
 
 The offline purchase ledger appends one private row per accepted purchase report and keeps missing spend and refill figures UNKNOWN.
+
+## Missing escrow in saved channels
+
+The saved channels reader reports UNKNOWN for missing escrow, whether the escrow field is absent, null or an empty string. It still refuses zero and invalid amounts.

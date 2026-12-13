@@ -41,7 +41,7 @@ function renderRow(row, label, price, schema) {
 }
 
 function renderRows(text, price, schema) {
-  const decoded = parseExactJSON(text);
+  const decoded = parseExactJSON(text, { allowMissingIntegerField: "escrow" });
   const bare = Array.isArray(decoded);
   const rows = bare ? decoded : decoded?.data;
   if (!Array.isArray(rows)) throw Error("saved channels must be a JSON array or a data envelope");
