@@ -1831,3 +1831,7 @@ The saved channels reader reports UNKNOWN for missing escrow, whether the escrow
 ## Comparing saved work with escrow
 
 For settled channels in a saved file, the offline reader compares escrow with recorded work times the price you supply. It reports which amount is lower or whether they tie. It also compares the recorded agent and miner accounts. Missing inputs leave the affected comparison UNKNOWN. Whether the work was free remains UNKNOWN.
+
+## Checking saved offer terms
+
+The offline offers reader reports STOP when your escrow falls below a saved minimum. If the minimum is met, the saved feed still gives no unit for the maximum duration, so the duration comparison remains UNKNOWN.

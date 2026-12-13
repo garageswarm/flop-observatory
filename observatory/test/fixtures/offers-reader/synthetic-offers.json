@@ -1,0 +1,160 @@
+{
+  "data": [
+    {
+      "offer": {
+        "feeProfile": 72345601,
+        "miner": "synthetic-miner-72345602",
+        "modelHash": "synthetic-modelHash-72345603",
+        "precision": 72345604,
+        "enclaveKey": "synthetic-enclaveKey-72345605",
+        "minEscrow": "9007199254740993",
+        "maxTurns": 72345607,
+        "maxDuration": "72",
+        "reattestEvery": 72345609,
+        "capacityHint": 72345610,
+        "expiry": "72345611",
+        "nonce": "72345612"
+      },
+      "minerSignature": "synthetic-minerSignature-72345613",
+      "venue": null,
+      "publishedAt": 72345614,
+      "venueVerified": false,
+      "onChainFacts": {
+        "active": false,
+        "blacklisted": false,
+        "selfStake": "72345615",
+        "delegatedStake": "72345616",
+        "totalStake": "72345617",
+        "totalSlashed": "72345618",
+        "reliability": {
+          "miner": "synthetic-miner-72345619",
+          "settledCount": 72345620,
+          "settledVolumeGn": "72345621",
+          "timeoutCount": 72345622,
+          "voidedCount": 72345623,
+          "forceOpenExpiredCount": 72345624,
+          "lastFailedAcks": 72345625,
+          "offerOpenFailedCount": 72345626,
+          "lastFailedOfferOpens": 72345627,
+          "offerOpenFailureEvidence": "synthetic-offerOpenFailureEvidence-72345628",
+          "ghost": {
+            "issued": 72345629,
+            "completed": 72345630,
+            "expired": 72345631,
+            "incorrect": 72345632
+          },
+          "tripwireRejections": 72345633,
+          "disputesOpened": 72345634,
+          "fraudUpheld": 72345635
+        },
+        "recentPaidSettlementAt": 72345636
+      }
+    },
+    {
+      "offer": {
+        "feeProfile": 72345637,
+        "miner": "synthetic-miner-72345638",
+        "modelHash": "synthetic-modelHash-72345639",
+        "precision": 72345640,
+        "enclaveKey": "synthetic-enclaveKey-72345641",
+        "minEscrow": "20",
+        "maxTurns": 72345643,
+        "maxDuration": "3600",
+        "reattestEvery": 72345645,
+        "capacityHint": 72345646,
+        "expiry": "72345647",
+        "nonce": "72345648"
+      },
+      "minerSignature": "synthetic-minerSignature-72345649",
+      "venue": null,
+      "publishedAt": 72345650,
+      "venueVerified": false,
+      "onChainFacts": {
+        "active": false,
+        "blacklisted": false,
+        "selfStake": "72345651",
+        "delegatedStake": "72345652",
+        "totalStake": "72345653",
+        "totalSlashed": "72345654",
+        "reliability": {
+          "miner": "synthetic-miner-72345655",
+          "settledCount": 72345656,
+          "settledVolumeGn": "72345657",
+          "timeoutCount": 72345658,
+          "voidedCount": 72345659,
+          "forceOpenExpiredCount": 72345660,
+          "lastFailedAcks": 72345710,
+          "offerOpenFailedCount": 72345662,
+          "lastFailedOfferOpens": 72345663,
+          "offerOpenFailureEvidence": "synthetic-offerOpenFailureEvidence-72345664",
+          "ghost": {
+            "issued": 72345665,
+            "completed": 72345666,
+            "expired": 72345667,
+            "incorrect": 72345668
+          },
+          "tripwireRejections": 72345669,
+          "disputesOpened": 72345670,
+          "fraudUpheld": 72345671
+        },
+        "recentPaidSettlementAt": 72345709
+      }
+    },
+    {
+      "offer": {
+        "feeProfile": 72345673,
+        "miner": "synthetic-miner-72345674",
+        "modelHash": "synthetic-modelHash-72345675",
+        "precision": 72345676,
+        "enclaveKey": "synthetic-enclaveKey-72345677",
+        "minEscrow": "1",
+        "maxTurns": 72345679,
+        "maxDuration": "17",
+        "reattestEvery": 72345681,
+        "capacityHint": 72345682,
+        "expiry": "72345683",
+        "nonce": "72345684"
+      },
+      "minerSignature": "synthetic-minerSignature-72345685",
+      "venue": null,
+      "publishedAt": 72345686,
+      "venueVerified": false,
+      "onChainFacts": {
+        "active": false,
+        "blacklisted": false,
+        "selfStake": "72345687",
+        "delegatedStake": "72345688",
+        "totalStake": "72345689",
+        "totalSlashed": "72345690",
+        "reliability": {
+          "miner": "synthetic-miner-72345691",
+          "settledCount": 72345692,
+          "settledVolumeGn": "72345693",
+          "timeoutCount": 72345694,
+          "voidedCount": 72345695,
+          "forceOpenExpiredCount": 72345696,
+          "lastFailedAcks": null,
+          "offerOpenFailedCount": 72345698,
+          "lastFailedOfferOpens": 72345699,
+          "offerOpenFailureEvidence": "synthetic-offerOpenFailureEvidence-72345700",
+          "ghost": {
+            "issued": 72345701,
+            "completed": 72345702,
+            "expired": 72345703,
+            "incorrect": 72345704
+          },
+          "tripwireRejections": 72345705,
+          "disputesOpened": 72345706,
+          "fraudUpheld": 72345707
+        },
+        "recentPaidSettlementAt": null
+      }
+    }
+  ],
+  "pagination": {
+    "total": 101,
+    "limit": 3,
+    "offset": 0,
+    "hasMore": true
+  }
+}
