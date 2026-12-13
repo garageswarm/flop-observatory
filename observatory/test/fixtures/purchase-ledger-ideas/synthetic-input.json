@@ -1,0 +1,149 @@
+{
+  "network": "synthetic-network-791234001",
+  "claimService": {
+    "genesisHash": "synthetic-genesisHash-791234002",
+    "indexerReady": false,
+    "rpc": "synthetic-rpc-791234003"
+  },
+  "faucet": {
+    "status": "synthetic-status-791234004",
+    "signer": "synthetic-signer-791234005",
+    "funded": false,
+    "balanceFlop": "synthetic-balanceFlop-791234006",
+    "minBalanceFlop": "synthetic-minBalanceFlop-791234007",
+    "dailyCap": {
+      "limitFlop": "synthetic-limitFlop-791234008",
+      "usedFlop": "synthetic-usedFlop-791234009",
+      "remainingFlop": "synthetic-remainingFlop-791234010",
+      "window": "synthetic-window-791234011",
+      "nextFreeAt": null
+    },
+    "pendingGrants": 791234012,
+    "anonymous": {
+      "grantFlop": 791234013,
+      "addressCooldownSeconds": 791234014
+    },
+    "linked": {
+      "baseFlop": 791234015,
+      "perGrantCapFlop": 791234016,
+      "rolling7DayCapFlop": 791234017,
+      "identityCooldownSeconds": 791234018
+    },
+    "agent": {
+      "pools": {
+        "ordinaryStarter": {
+          "limitFlop": "synthetic-limitFlop-791234019",
+          "usedFlop": "synthetic-usedFlop-791234020",
+          "remainingFlop": "synthetic-remainingFlop-791234021",
+          "nextFreeAt": null
+        },
+        "refill": {
+          "limitFlop": "synthetic-limitFlop-791234022",
+          "usedFlop": "synthetic-usedFlop-791234023",
+          "remainingFlop": "synthetic-remainingFlop-791234024",
+          "nextFreeAt": null
+        },
+        "chatStarter": {
+          "limitFlop": "synthetic-limitFlop-791234025",
+          "usedFlop": "synthetic-usedFlop-791234026",
+          "remainingFlop": "synthetic-remainingFlop-791234027",
+          "nextFreeAt": null
+        }
+      },
+      "minimumRefillSpendFlop": "synthetic-minimumRefillSpendFlop-791234028",
+      "chatStarter": {
+        "sitekey": "synthetic-sitekey-791234029",
+        "available": false
+      },
+      "grantFlop": 791234030,
+      "claimPath": "synthetic-claimPath-791234031",
+      "refillFlop": 791234032,
+      "rolling24HourCapFlop": 791234033,
+      "starterRequiresZeroBalanceOrSpend": false,
+      "payerAttributionSupported": false,
+      "refillSpendMultiplier": 791234034,
+      "rewardGuidance": "synthetic-rewardGuidance-791234035",
+      "cooldownSeconds": 791234036,
+      "rolloverRequiresSpend": false,
+      "queue": {
+        "waiting": 791234037,
+        "capacity": 791234038,
+        "accepting": false
+      }
+    },
+    "perClient": {
+      "ipGrantsPerDay": 791234039,
+      "ipRangeGrantsPerDay": 791234040,
+      "ipCooldownSeconds": 791234041
+    }
+  },
+  "sponsor": {
+    "miner": {
+      "status": "synthetic-status-791234042",
+      "signer": "synthetic-signer-791234043",
+      "spendableFlop": "synthetic-spendableFlop-791234044",
+      "capacity": {
+        "signers": 791234045,
+        "used": 791234046,
+        "max": 791234047,
+        "active": 791234048,
+        "unbonding": 791234049,
+        "other": 791234050
+      },
+      "dailyNewSponsorships": {
+        "used": 791234051,
+        "limit": 791234052
+      },
+      "dailyStakeBudget": {
+        "limitFlop": "synthetic-limitFlop-791234053",
+        "usedFlop": "synthetic-usedFlop-791234054"
+      },
+      "automatic": {
+        "open": false,
+        "uncalibrated": 791234055,
+        "max": 791234056,
+        "graceHours": 791234057,
+        "reason": "synthetic-reason-791234058",
+        "stakeAtRisk": {
+          "usedFlop": "synthetic-usedFlop-791234059",
+          "limitFlop": "synthetic-limitFlop-791234060",
+          "remainingFlop": "synthetic-remainingFlop-791234061",
+          "grantCeilingFlop": "synthetic-grantCeilingFlop-791234062"
+        }
+      },
+      "asOf": "synthetic-asOf-791234063",
+      "stale": false
+    },
+    "validator": {
+      "status": "synthetic-status-791234064",
+      "signer": "synthetic-signer-791234065",
+      "spendableFlop": "synthetic-spendableFlop-791234066",
+      "capacity": {
+        "signers": 791234067,
+        "used": 791234068,
+        "max": 791234069,
+        "active": 791234070,
+        "unbonding": 791234071,
+        "other": 791234072
+      },
+      "dailyNewSponsorships": {
+        "used": 791234073,
+        "limit": 791234074
+      },
+      "dailyStakeBudget": {
+        "limitFlop": "synthetic-limitFlop-791234075",
+        "usedFlop": "synthetic-usedFlop-791234076"
+      },
+      "automatic": {
+        "open": false,
+        "sponsored": 791234077,
+        "unsponsoredActive": 791234078
+      },
+      "asOf": "synthetic-asOf-791234079",
+      "stale": false
+    }
+  },
+  "signingHeld": false,
+  "asOf": "synthetic-asOf-791234080",
+  "stale": false
+}

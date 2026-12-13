@@ -170,7 +170,17 @@ function dataDirectory(path, exportRoot) {
     }
     if (dir === dirname(dir)) break;
   }
-  return directory;
+  return { directory, entry };
+}
+
+function checkDirectory(directory, expected) {
+  let actual;
+  try {
+    actual = fileInfo(directory);
+  } catch {
+    refuse("data directory");
+  }
+  if (!actual?.isDirectory() || !sameFile(expected, actual)) refuse("data directory");
 }
 
 function checkTail(path, expected) {
@@ -203,13 +213,18 @@ function appendLine(path, line) {
   }
 }
 
-export function runPurchaseLedger(args, _stdout, stderr) {
+/** @param {(() => void) | undefined} [between] */
+export function runPurchaseLedger(args, _stdout, stderr, between = undefined) {
   try {
     const fields = options(args);
     const terms = purchaseTerms(fields);
-    const directory = dataDirectory(fields.get("--data-dir"), fields.get("--export-root"));
+    const { directory, entry } = dataDirectory(fields.get("--data-dir"), fields.get("--export-root"));
+    if (typeof between === "function") between();
+    checkDirectory(directory, entry);
     const saved = savedLimits(directory);
-    appendLine(join(directory, "purchase-ledger.txt"), buildLine(terms, saved));
+    const line = buildLine(terms, saved);
+    checkDirectory(directory, entry);
+    appendLine(join(directory, "purchase-ledger.txt"), line);
     return 0;
   } catch (error) {
     const reason = error instanceof Refusal ? error.message : "ledger file";

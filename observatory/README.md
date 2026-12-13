@@ -1843,3 +1843,7 @@ The offline reader compares your escrow bound with each saved minimum. It report
 ## Checking a saved advertisement
 
 The offline reader checks six fields in a saved advertisement for nonempty strings and reports whether it could parse the issue time. It prints no field values. Signature validity, the genesis match and freshness remain UNKNOWN.
+
+## Checking the purchase ledger directory
+
+The purchase ledger checks the identity of the data directory before reading saved limits and again before opening the ledger. It stops if either check shows that the directory has changed.
