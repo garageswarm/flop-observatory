@@ -1,0 +1,60 @@
+{
+  "data": [
+    {
+      "offer": {
+        "feeProfile": 87123401,
+        "miner": "synthetic-miner-sentinel",
+        "modelHash": "synthetic-modelHash-sentinel",
+        "precision": 87123402,
+        "enclaveKey": "synthetic-enclaveKey-sentinel",
+        "minEscrow": "9734567890123456789",
+        "maxTurns": 87123404,
+        "maxDuration": "87123405",
+        "reattestEvery": 87123406,
+        "capacityHint": 87123407,
+        "expiry": "87123408",
+        "nonce": "87123409"
+      },
+      "minerSignature": "synthetic-minerSignature-sentinel",
+      "venue": null,
+      "publishedAt": 87123410,
+      "venueVerified": false,
+      "onChainFacts": {
+        "active": false,
+        "blacklisted": false,
+        "selfStake": "synthetic-selfStake-sentinel",
+        "delegatedStake": "synthetic-delegatedStake-sentinel",
+        "totalStake": "synthetic-totalStake-sentinel",
+        "totalSlashed": "synthetic-totalSlashed-sentinel",
+        "reliability": {
+          "miner": "synthetic-miner-sentinel",
+          "settledCount": 87123411,
+          "settledVolumeGn": "synthetic-settledVolumeGn-sentinel",
+          "timeoutCount": 87123412,
+          "voidedCount": 87123413,
+          "forceOpenExpiredCount": 87123414,
+          "lastFailedAcks": 87123415,
+          "offerOpenFailedCount": 87123416,
+          "lastFailedOfferOpens": 87123417,
+          "offerOpenFailureEvidence": "synthetic-offerOpenFailureEvidence-sentinel",
+          "ghost": {
+            "issued": 87123418,
+            "completed": 87123419,
+            "expired": 87123420,
+            "incorrect": 87123421
+          },
+          "tripwireRejections": 87123422,
+          "disputesOpened": 87123423,
+          "fraudUpheld": 87123424
+        },
+        "recentPaidSettlementAt": 87123425
+      }
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "limit": 50,
+    "offset": 0,
+    "hasMore": false
+  }
+}

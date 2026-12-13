@@ -1835,3 +1835,7 @@ For settled channels in a saved file, the offline reader compares escrow with re
 ## Checking saved offer terms
 
 The offline offers reader reports STOP when your escrow falls below a saved minimum. If the minimum is met, the saved feed still gives no unit for the maximum duration, so the duration comparison remains UNKNOWN.
+
+## Comparing a saved offer with an escrow bound
+
+The offline reader compares your escrow bound with each saved minimum. It reports PASS, STOP or UNKNOWN for escrow. Duration and overall fit remain UNKNOWN.
