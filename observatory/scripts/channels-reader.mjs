@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON, UNPARSED } from "./exact-integer-json.mjs";
 
 const RAW_PER_FLOP = 1000000000000000000n;
@@ -81,9 +81,9 @@ export function runChannelsReader(args, stdout, stderr) {
 
   let lines;
   try {
-    lines = renderRows(readFileSync(path, "utf8"), parsedPrice, undefined);
-  } catch {
-    stderr.write("Refused: expected a readable saved channels body.\n");
+    lines = renderRows(readBoundedText(path), parsedPrice, undefined);
+  } catch (error) {
+    stderr.write(error instanceof BoundedJsonRefusal ? `${BOUNDED_JSON_REFUSAL}\n` : "Refused: expected a readable saved channels body.\n");
     return 2;
   }
   if (lines.length) stdout.write(lines.join("\n") + "\n");

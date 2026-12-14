@@ -27,8 +27,15 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  BOUNDED_JSON_REFUSAL,
+  BoundedJsonRefusal,
+  loadBoundedJson,
+  MAX_TOOL_JSON_BYTES,
+  parseBoundedJson,
+} from "./bounded-json.mjs";
 import { firstFailingOf, whyNotPass } from "./mutate-why.mjs";
 import { copyTracked } from "./tracked.mjs";
 
@@ -38,20 +45,15 @@ const pkgName = basename(pkg);
 const HARNESS_ERROR = /unexpected network, write, sign or spend attempts/;
 const TIMEOUT_MS = 180_000;
 
-const args = process.argv.slice(2);
-const files = args.length
-  ? args
-  : readdirSync(join(pkg, "mutants"))
-      .filter((f) => f.endsWith(".json"))
-      .sort()
-      .map((f) => join("mutants", f));
-
-// By its real path: vitest reports test files by real path, so a temp folder reached through a
-// link (stock macOS) would otherwise turn every file name into a path that matches nothing.
-const work = realpathSync(mkdtempSync(join(tmpdir(), "obs-mutate-")));
-const copy = join(work, "repo");
-const copyPkg = join(copy, pkgName);
-const clean = (s) => String(s ?? "").split(copy).join("<copy>").split(work).join("<work>");
+let work = "";
+let copy = "";
+let copyPkg = pkg;
+const clean = (s) => {
+  let out = String(s ?? "");
+  if (copy) out = out.split(copy).join("<copy>");
+  if (work) out = out.split(work).join("<work>");
+  return out;
+};
 
 /** Runs vitest on the given test files in the copy. Returns a summary built from the JSON report. */
 function runVitest(tests, label) {
@@ -67,8 +69,13 @@ function runVitest(tests, label) {
   if (r.error && r.error.code === "ETIMEDOUT") return { exit: null, timeout: true, files: [], tail };
   let report = null;
   try {
-    report = JSON.parse(readFileSync(out, "utf8"));
-  } catch {
+    if (existsSync(out)) report = loadBoundedJson(out, { maxBytes: MAX_TOOL_JSON_BYTES });
+  } catch (e) {
+    if (e instanceof BoundedJsonRefusal) {
+      rmSync(work, { recursive: true, force: true });
+      process.stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      process.exit(2);
+    }
     report = null;
   }
   if (!report) return { exit: r.status, files: [], noReport: true, tail };
@@ -101,8 +108,13 @@ function runScript(test) {
   if (r.error && r.error.code === "ETIMEDOUT") return { exit: null, timeout: true, files: [], tail };
   let checks = null;
   try {
-    checks = JSON.parse(r.stdout);
-  } catch {
+    checks = parseBoundedJson(r.stdout, { maxBytes: MAX_TOOL_JSON_BYTES });
+  } catch (e) {
+    if (e instanceof BoundedJsonRefusal) {
+      rmSync(work, { recursive: true, force: true });
+      process.stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      process.exit(2);
+    }
     checks = null;
   }
   if (!Array.isArray(checks) || checks.length === 0) return { exit: r.status, files: [], noReport: true, tail };
@@ -136,6 +148,41 @@ function runTests(tests, label) {
   };
 }
 
+export function insidePackage(target, root = copyPkg) {
+  const child = relative(root, target);
+  return child !== "" && child !== ".." && !child.startsWith(".." + sep) && !isAbsolute(child);
+}
+
+export function mutationTarget(file, root = copyPkg) {
+  const lexicalPath = resolve(root, file);
+  if (isAbsolute(file) || win32.isAbsolute(file) || !insidePackage(lexicalPath, root)) {
+    return { error: "file must stay inside the copied package" };
+  }
+
+  let target;
+  try {
+    target = realpathSync(lexicalPath);
+  } catch {
+    return { error: "file not found" };
+  }
+  return insidePackage(target, root) ? { target } : { error: "file must stay inside the copied package" };
+}
+
+export function mutationTestTarget(test, root = copyPkg) {
+  const lexicalPath = resolve(root, test);
+  if (isAbsolute(test) || win32.isAbsolute(test) || !insidePackage(lexicalPath, root)) {
+    return { error: "test file must stay inside the copied package" };
+  }
+
+  let target;
+  try {
+    target = realpathSync(lexicalPath);
+  } catch {
+    return { error: "test file not found" };
+  }
+  return insidePackage(target, root) ? { target } : { error: "test file must stay inside the copied package" };
+}
+
 function setup() {
   const copied = copyTracked(repo, copy);
   symlinkSync(join(pkg, "node_modules"), join(copyPkg, "node_modules"));
@@ -159,11 +206,31 @@ function control(tests, label) {
   return { report, firstFailing: pass ? undefined : firstFailingOf(run, failing, missing) };
 }
 
+export function runMutateCli(args = process.argv.slice(2)) {
+const files = args.length
+  ? args
+  : readdirSync(join(pkg, "mutants"))
+      .filter((f) => f.endsWith(".json"))
+      .sort()
+      .map((f) => join("mutants", f));
+work = realpathSync(mkdtempSync(join(tmpdir(), "obs-mutate-")));
+copy = join(work, "repo");
+copyPkg = join(copy, pkgName);
 const mutants = [];
 const problems = [];
 const ids = new Set();
 for (const f of files) {
-  const list = JSON.parse(readFileSync(resolve(pkg, f), "utf8"));
+  let list;
+  try {
+    list = loadBoundedJson(resolve(pkg, f), { maxBytes: MAX_TOOL_JSON_BYTES });
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) {
+      rmSync(work, { recursive: true, force: true });
+      process.stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      process.exit(2);
+    }
+    throw error;
+  }
   for (const m of list) {
     // "replace" may be empty (a deletion); everything else must be a non-empty string.
     const bad = ["id", "file", "find", "replace", "test", "why"].filter((k) => typeof m[k] !== "string" || (m[k] === "" && k !== "replace"));
@@ -196,21 +263,22 @@ try {
     bad++;
     throw new Error("setup failed");
   }
-  // A mutant naming a test file that does not exist is reported invalid below; the control
-  // runs every named test file that does exist.
-  const tests = [...new Set(mutants.map((m) => m.test))].filter((t) => existsSync(join(copyPkg, t))).sort();
+  // A mutant naming a test file outside the copied package or missing on disk is reported invalid
+  // below; the control runs only confined test files inside copyPkg.
+  const tests = [...new Set(mutants.map((m) => m.test))].filter((t) => !mutationTestTarget(t, copyPkg).error).sort();
   ({ report: before, firstFailing: firstFailing.before } = control(tests, "control-before"));
   if (before.outcome !== "control-pass") bad++;
   for (const m of mutants) {
     const base = { id: m.id, source: m.source, file: m.file, test: m.test, why: m.why };
-    const target = join(copyPkg, m.file);
-    if (!existsSync(target)) {
-      results.push({ ...base, outcome: "invalid", detail: "file not found" });
+    const { target, error } = mutationTarget(m.file, copyPkg);
+    if (error) {
+      results.push({ ...base, outcome: "invalid", detail: error });
       bad++;
       continue;
     }
-    if (!existsSync(join(copyPkg, m.test))) {
-      results.push({ ...base, outcome: "invalid", detail: "test file not found" });
+    const { error: testError } = mutationTestTarget(m.test, copyPkg);
+    if (testError) {
+      results.push({ ...base, outcome: "invalid", detail: testError });
       bad++;
       continue;
     }
@@ -286,3 +354,10 @@ if (bad) for (const line of whyNotPass(doc, firstFailing)) console.error(line);
 // exitCode, not exit(): a caller may read this report through a pipe, where a write is
 // asynchronous and exit() could cut it short.
 process.exitCode = bad ? 1 : 0;
+return doc;
+}
+
+const invokedMutate = process.argv[1];
+if (invokedMutate !== undefined && import.meta.url === pathToFileURL(resolve(invokedMutate)).href) {
+  runMutateCli();
+}

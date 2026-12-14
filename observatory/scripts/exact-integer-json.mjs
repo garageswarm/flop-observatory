@@ -1,3 +1,5 @@
+import { assertBoundedJsonText, MAX_JSON_DEPTH, MAX_SAVED_JSON_BYTES } from "./bounded-json.mjs";
+
 // Keep the integer lexeme until it can be validated and converted to BigInt.
 export const UNPARSED = Symbol("UNPARSED");
 const canonical = /^(?:0|-?[1-9][0-9]*)(?![\s\S])/;
@@ -18,8 +20,18 @@ function integerField(key) {
 // This small reader consumes JSON syntax itself. Only quoted string tokens are
 // handed to JSON.parse, to decode escapes; bare numeric tokens go straight to BigInt
 // or UNPARSED. Quoted chain integers are checked by the same helper.
-export function parseExactJSON(text, { preserveStrings = false, preserveNumberText = false, allowMissingIntegerField } = {}) {
+export function parseExactJSON(
+  text,
+  {
+    preserveStrings = false,
+    preserveNumberText = false,
+    allowMissingIntegerField,
+    maxBytes = MAX_SAVED_JSON_BYTES,
+    maxDepth = MAX_JSON_DEPTH,
+  } = {},
+) {
   if (typeof text !== "string") throw new Error("missing JSON");
+  assertBoundedJsonText(text, { maxBytes, maxDepth });
   let at = 0;
   const stringToken = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
   const numberToken = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
@@ -92,6 +104,13 @@ export function parseExactJSON(text, { preserveStrings = false, preserveNumberTe
 }
 
 export function hasUnparsed(value) {
-  if (value === UNPARSED) return true;
-  return value !== null && typeof value === "object" && Object.values(value).some(hasUnparsed);
+  const stack = [value];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === UNPARSED) return true;
+    if (current !== null && typeof current === "object") {
+      for (const child of Object.values(current)) stack.push(child);
+    }
+  }
+  return false;
 }

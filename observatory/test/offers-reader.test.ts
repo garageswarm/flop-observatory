@@ -189,7 +189,7 @@ describe("saved offers feed", () => {
     run(saved.slice(0, -1), [pathSentinel, "100", "1", "blocks"], 2, "", fileRefusal);
     const source = readFileSync(new URL("../scripts/offers-reader.mjs", import.meta.url), "utf8");
     expect([...source.matchAll(/^import .+ from "([^"]+)";/gm)].map(match => match[1])).toEqual([
-      "node:fs", "node:path", "node:url", "./exact-integer-json.mjs",
+      "node:path", "node:url", "./bounded-json.mjs", "./exact-integer-json.mjs",
     ]);
     expect(source).not.toMatch(/\b(?:fetch|WebSocket|writeFileSync|spawnSync)\s*\(|https?:\/\/|import\s*\(/);
   });

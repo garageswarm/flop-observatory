@@ -2,13 +2,19 @@
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
-import { readRegularFile } from "../dist/files.js";
 import { readAnsweredRecording } from "../dist/recording-reader.js";
 import { decodeBlockEvents, runtimeOfBlock } from "../dist/scale/block.js";
 import { UPGRADE_KEYS } from "../dist/upgrade-watch.js";
 import { SYSTEM_EVENTS_KEY } from "../dist/channel-cost/recordings.js";
 import { readBlocks } from "../dist/channel-cost/recordings.js";
 import { distinctFees, feeInventory, feeKey, runtimeReplay } from "../dist/channel-cost/fee-projection.js";
+import {
+  assertBoundedJsonText,
+  BOUNDED_JSON_REFUSAL,
+  BoundedJsonRefusal,
+  MAX_TOOL_JSON_BYTES,
+  readBoundedText,
+} from "./bounded-json.mjs";
 
 const roots = process.argv.slice(2);
 if (!roots.length) throw Error("supply the recording roots to inventory");
@@ -17,7 +23,11 @@ const scanned = [];
 function scanWindow(dir, label, entries) {
   // The note replay uses the same contiguous-window evidence: a reviewed head
   // marker and metadata, with no System.CodeUpdated event through the window.
-  const read = path => readRegularFile(path).toString("utf8");
+  const read = path => {
+    const text = readBoundedText(path, { maxBytes: MAX_TOOL_JSON_BYTES });
+    if (path.endsWith(".json")) assertBoundedJsonText(text, { maxBytes: MAX_TOOL_JSON_BYTES });
+    return text;
+  };
   function run(name, prefix = "") {
     const where = join(dir, prefix, name);
     const files = Object.fromEntries(["run.json", "tape.jsonl", "SHA256SUMS"].map(f => [f, read(join(where, f))]));
@@ -69,15 +79,31 @@ function scanWindow(dir, label, entries) {
   }
   inputs.push({ bundle: label, scanBlocks: seen.size, basis: "contiguous window from reviewed head without a code update" });
 }
+function assertBoundedTree(root) {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const full = join(root, entry.name);
+    if (entry.isDirectory()) assertBoundedTree(full);
+    else {
+      const text = readBoundedText(full, { maxBytes: MAX_TOOL_JSON_BYTES });
+      if (entry.name.endsWith(".json")) assertBoundedJsonText(text, { maxBytes: MAX_TOOL_JSON_BYTES });
+    }
+  }
+}
+
 function visit(dir, label) {
   const entries = readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory());
   if (entries.some(e => e.name === "lists")) {
     if (!entries.some(e => e.name === "runs")) {
       if (entries.some(e => e.name === "scan")) {
-        try { scanWindow(dir, label, entries); } catch (e) { refusals.push({ bundle: label, reason: e.message }); }
+        try { scanWindow(dir, label, entries); } catch (e) {
+          if (e instanceof BoundedJsonRefusal) throw e;
+          refusals.push({ bundle: label, reason: e.message });
+        }
       } else refusals.push({ bundle: label, reason: "lists without a runs directory; session layout requires separate verification" });
     } else {
       try {
+        assertBoundedTree(join(dir, "lists"));
+        assertBoundedTree(join(dir, "runs"));
         const blocks = readBlocks(dir, true, true);
         const list = feeInventory(blocks);
         inputs.push({ bundle: label, blocks: blocks.length, fees: list.length });
@@ -85,14 +111,25 @@ function visit(dir, label) {
           bodySource: r.bodySource && label + "/runs/" + r.bodySource,
           levelSource: r.levelSource && label + "/runs/" + r.levelSource,
           metadata: r.metadata && { ...r.metadata, run: label + "/runs/" + r.metadata.run } })));
-      } catch (e) { refusals.push({ bundle: label, reason: e.message }); }
+      } catch (e) {
+        if (e instanceof BoundedJsonRefusal) throw e;
+        refusals.push({ bundle: label, reason: e.message });
+      }
     }
   }
   for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (e.name !== "runs" && e.name !== "lists") visit(join(dir, e.name), label + "/" + e.name);
   }
 }
-roots.forEach((p, i) => visit(resolve(p), "input-" + (i + 1)));
+try {
+  roots.forEach((p, i) => visit(resolve(p), "input-" + (i + 1)));
+} catch (e) {
+  if (e instanceof BoundedJsonRefusal) {
+    process.stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+    process.exit(2);
+  }
+  throw e;
+}
 const unique = new Map(), conflicts = [];
 for (const row of rows) {
   const key = feeKey(row);

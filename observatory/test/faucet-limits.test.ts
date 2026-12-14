@@ -110,9 +110,9 @@ describe("saved faucet limits", () => {
     const script = readFileSync(new URL("../scripts/faucet-limits.mjs", import.meta.url), "utf8");
     const imports = [...script.matchAll(/^import .+ from "[^"]+";/gm)].map(match => match[0]);
     expect(imports).toEqual([
-      'import { readFileSync } from "node:fs";',
       'import { resolve } from "node:path";',
       'import { pathToFileURL } from "node:url";',
+      'import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";',
       'import { parseExactJSON } from "./exact-integer-json.mjs";',
     ]);
     expect(script).not.toMatch(/\b(?:fetch|WebSocket)\s*\(|https?:\/\/|claim_faucet|@flop-labs|import\s*\(/);

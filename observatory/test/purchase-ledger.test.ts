@@ -1,4 +1,7 @@
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
+} from "node:fs";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -198,9 +201,414 @@ describe("private offline purchase ledger", () => {
     }
     const script = readFileSync(resolve(fileURLToPath(new URL("../scripts/purchase-ledger.mjs", import.meta.url))), "utf8");
     expect([...script.matchAll(/ from "([^"]+)";/g)].map(match => match[1])).toEqual([
-      "node:fs", "node:path", "node:url", "./exact-integer-json.mjs", "./faucet-limits.mjs",
+      "node:fs", "node:path", "node:url", "./bounded-json.mjs", "./exact-integer-json.mjs", "./faucet-limits.mjs",
     ]);
     expect(script).not.toMatch(/\b(?:fetch|WebSocket)\s*\(|https?:\/\/|@flop-labs|import\s*\(|flopstar/);
+  });
+});
+
+describe("directory identity, export root and private withholding hardening", () => {
+  const cjsRequire = createRequire(import.meta.url);
+
+  function callWithHook(args: string[], between?: () => void) {
+    let stdout = "", stderr = "";
+    const exit = between === undefined
+      ? runPurchaseLedger(args,
+          { write: (text: string) => { stdout += text; } },
+          { write: (text: string) => { stderr += text; } })
+      : runPurchaseLedger(args,
+          { write: (text: string) => { stdout += text; } },
+          { write: (text: string) => { stderr += text; } },
+          between);
+    return { exit, stdout, stderr };
+  }
+
+  it("refuses project markers added in the data directory after the initial check before reading limits", () => {
+    const dir = join(area, "marker-leaf-dir");
+    mkdirSync(dir, { mode: 0o700 });
+    expect(callWithHook(["--data-dir", dir, "--spend", "1.25"], () => {
+      writeFileSync(join(dir, "package.json"), "{}\n");
+      mkdirSync(join(dir, ".git"));
+    })).toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+
+    const preLimitsDir = join(area, "marker-pre-limits");
+    mkdirSync(join(preLimitsDir, "limits.json"), { recursive: true, mode: 0o700 });
+    expect(callWithHook(["--data-dir", preLimitsDir, "--spend", "1.25"], () => {
+      mkdirSync(join(preLimitsDir, ".git"));
+    })).toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+  });
+
+  it("refuses a project marker added in an ancestor directory after the initial check", () => {
+    const parent = join(area, "marker-ancestor-parent");
+    const leaf = join(parent, "leaf");
+    mkdirSync(leaf, { recursive: true, mode: 0o700 });
+    expect(callWithHook(["--data-dir", leaf, "--spend", "1.25"], () => {
+      writeFileSync(join(parent, "package.json"), "{}\n");
+    })).toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    expect(existsSync(join(leaf, "purchase-ledger.txt"))).toBe(false);
+  });
+
+  it("refuses a nested observatory package marker added after the initial check", () => {
+    const dir = join(area, "marker-nested-obs");
+    mkdirSync(dir, { mode: 0o700 });
+    expect(callWithHook(["--data-dir", dir, "--spend", "1.25"], () => {
+      mkdirSync(join(dir, "observatory"), { mode: 0o700 });
+      writeFileSync(join(dir, "observatory", "package.json"), "{}\n");
+    })).toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+  });
+
+  it("refuses an ancestor symlink replacement with saved limits as data directory rather than limits", () => {
+    const parent = join(area, "anc-limits-parent");
+    const leaf = join(parent, "leaf");
+    const moved = join(area, "anc-limits-moved");
+    mkdirSync(leaf, { recursive: true, mode: 0o700 });
+    writeFileSync(join(leaf, "limits.json"), '{"faucet":{"agent":{"minimumRefillSpendFlop":"1.00"}}}\n');
+    expect(callWithHook(["--data-dir", leaf, "--spend", "2.00"], () => {
+      renameSync(parent, moved);
+      symlinkSync(moved, parent);
+    })).toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    expect(existsSync(join(moved, "leaf", "purchase-ledger.txt"))).toBe(false);
+
+    const midParent = join(area, "anc-mid-parent");
+    const midLeaf = join(midParent, "leaf");
+    const midMoved = join(area, "anc-mid-moved");
+    mkdirSync(midLeaf, { recursive: true, mode: 0o700 });
+    writeFileSync(join(midLeaf, "limits.json"), '{"faucet":{"agent":{"minimumRefillSpendFlop":"1.00"}}}\n');
+    const fsMutable = cjsRequire("node:fs") as { lstatSync: typeof lstatSync };
+    const origLstat = fsMutable.lstatSync;
+    let swapped = false;
+    fsMutable.lstatSync = ((path: Parameters<typeof lstatSync>[0], opts?: Parameters<typeof lstatSync>[1]) => {
+      const st = origLstat(path, opts as never);
+      if (!swapped && String(path) === join(midLeaf, "limits.json")) {
+        swapped = true;
+        renameSync(midParent, midMoved);
+        symlinkSync(midMoved, midParent);
+      }
+      return st;
+    }) as typeof lstatSync;
+    syncBuiltinESMExports();
+    try {
+      expect(callWithHook(["--data-dir", midLeaf, "--spend", "2.00"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    } finally {
+      fsMutable.lstatSync = origLstat;
+      syncBuiltinESMExports();
+    }
+  });
+
+  it("refuses an ancestor symlink replacement without saved limits as data directory rather than file identity", () => {
+    const parent = join(area, "anc-nolimits-parent");
+    const leaf = join(parent, "leaf");
+    const moved = join(area, "anc-nolimits-moved");
+    mkdirSync(leaf, { recursive: true, mode: 0o700 });
+    expect(callWithHook(["--data-dir", leaf, "--spend", "2.00"], () => {
+      renameSync(parent, moved);
+      symlinkSync(moved, parent);
+    })).toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    expect(existsSync(join(moved, "leaf", "purchase-ledger.txt"))).toBe(false);
+  });
+
+  it("refuses real directory replacement before, during and after ledger open without writing any row", () => {
+    const fsMutable = cjsRequire("node:fs") as {
+      lstatSync: typeof lstatSync;
+      openSync: typeof openSync;
+      readSync: typeof readSync;
+    };
+
+    // Subcase 1: directory replaced right after 3rd lstatSync(dir).
+    const thirdDir = join(area, "swap-third-lstat");
+    const thirdAside = join(area, "swap-third-aside");
+    mkdirSync(thirdDir, { mode: 0o700 });
+    writeFileSync(join(thirdDir, "limits.json"), '{"faucet":{"agent":{"minimumRefillSpendFlop":"1.00"}}}\n');
+    const origLstat = fsMutable.lstatSync;
+    const origOpen = fsMutable.openSync;
+    let hits = 0;
+    let ledgerOpens = 0;
+    fsMutable.lstatSync = ((path: Parameters<typeof lstatSync>[0], opts?: Parameters<typeof lstatSync>[1]) => {
+      const st = origLstat(path, opts as never);
+      if (String(path) === thirdDir) {
+        hits += 1;
+        if (hits === 3) {
+          renameSync(thirdDir, thirdAside);
+          mkdirSync(thirdDir, { mode: 0o700 });
+          writeFileSync(join(thirdDir, "package.json"), "{}\n");
+        }
+      }
+      return st;
+    }) as typeof lstatSync;
+    fsMutable.openSync = ((...openArgs: Parameters<typeof openSync>) => {
+      if (String(openArgs[0]) === join(thirdDir, "purchase-ledger.txt")) ledgerOpens += 1;
+      return origOpen(...openArgs);
+    }) as typeof openSync;
+    syncBuiltinESMExports();
+    try {
+      expect(callWithHook(["--data-dir", thirdDir, "--spend", "1.50"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    } finally {
+      fsMutable.lstatSync = origLstat;
+      fsMutable.openSync = origOpen;
+      syncBuiltinESMExports();
+    }
+    expect(ledgerOpens).toBe(0);
+    expect(existsSync(join(thirdDir, "purchase-ledger.txt"))).toBe(false);
+
+    // Subcase 2: directory changed during limits read while an invalid-mode ledger sits at ledger path.
+    const postReadDir = join(area, "swap-post-read");
+    mkdirSync(postReadDir, { mode: 0o700 });
+    writeFileSync(join(postReadDir, "limits.json"), '{"faucet":{"agent":{"minimumRefillSpendFlop":"1.00"}}}\n');
+    writeFileSync(join(postReadDir, "purchase-ledger.txt"), "UNKNOWN\tUNKNOWN\tUNKNOWN\tUNKNOWN\n", { mode: 0o644 });
+    const origRead = fsMutable.readSync;
+    let marked = false;
+    fsMutable.readSync = ((...readArgs: Parameters<typeof readSync>) => {
+      const n = origRead(...readArgs);
+      if (!marked) {
+        marked = true;
+        writeFileSync(join(postReadDir, "package.json"), "{}\n");
+      }
+      return n;
+    }) as typeof readSync;
+    syncBuiltinESMExports();
+    try {
+      expect(callWithHook(["--data-dir", postReadDir, "--spend", "1.50"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    } finally {
+      fsMutable.readSync = origRead;
+      syncBuiltinESMExports();
+    }
+
+    // Subcase 3: pre-open check inside openChecked catches a swap right after appendLine's initial fileInfo(ledger).
+    const preOpenDir = join(area, "swap-pre-open");
+    const preOpenAside = join(area, "swap-pre-open-aside");
+    mkdirSync(preOpenDir, { mode: 0o700 });
+    let preOpenLedgerCalls = 0;
+    let swappedBeforeOpen = false;
+    fsMutable.lstatSync = ((path: Parameters<typeof lstatSync>[0], opts?: Parameters<typeof lstatSync>[1]) => {
+      const st = origLstat(path, opts as never);
+      if (!swappedBeforeOpen && String(path) === join(preOpenDir, "purchase-ledger.txt")) {
+        swappedBeforeOpen = true;
+        renameSync(preOpenDir, preOpenAside);
+        mkdirSync(preOpenDir, { mode: 0o700 });
+      }
+      return st;
+    }) as typeof lstatSync;
+    fsMutable.openSync = ((...openArgs: Parameters<typeof openSync>) => {
+      if (String(openArgs[0]) === join(preOpenDir, "purchase-ledger.txt")) preOpenLedgerCalls += 1;
+      return origOpen(...openArgs);
+    }) as typeof openSync;
+    syncBuiltinESMExports();
+    try {
+      expect(callWithHook(["--data-dir", preOpenDir, "--spend", "1.50"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    } finally {
+      fsMutable.lstatSync = origLstat;
+      fsMutable.openSync = origOpen;
+      syncBuiltinESMExports();
+    }
+    expect(preOpenLedgerCalls).toBe(0);
+    expect(existsSync(join(preOpenDir, "purchase-ledger.txt"))).toBe(false);
+
+    // Subcase 4: post-open check inside openChecked catches a swap between pre-open check and openSync before any writeSync.
+    const duringCreateDir = join(area, "swap-during-create");
+    const duringCreateAside = join(area, "swap-during-create-aside");
+    mkdirSync(duringCreateDir, { mode: 0o700 });
+    fsMutable.openSync = ((...openArgs: Parameters<typeof openSync>) => {
+      if (String(openArgs[0]) === join(duringCreateDir, "purchase-ledger.txt")) {
+        renameSync(duringCreateDir, duringCreateAside);
+        mkdirSync(duringCreateDir, { mode: 0o700 });
+      }
+      return origOpen(...openArgs);
+    }) as typeof openSync;
+    syncBuiltinESMExports();
+    try {
+      expect(callWithHook(["--data-dir", duringCreateDir, "--spend", "1.50"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    } finally {
+      fsMutable.openSync = origOpen;
+      syncBuiltinESMExports();
+    }
+    expect(readFileSync(join(duringCreateDir, "purchase-ledger.txt"), "utf8")).toBe("");
+    expect(existsSync(join(duringCreateAside, "purchase-ledger.txt"))).toBe(false);
+
+    // Subcase 5: missing directory right at openSync is classified as data directory rather than ledger file.
+    const enoentDir = join(area, "swap-open-enoent");
+    const enoentAside = join(area, "swap-open-enoent-aside");
+    mkdirSync(enoentDir, { mode: 0o700 });
+    writeFileSync(join(enoentDir, "purchase-ledger.txt"), "UNKNOWN\tUNKNOWN\tUNKNOWN\tUNKNOWN\n", { mode: 0o600 });
+    let threwEnoent = false;
+    fsMutable.openSync = ((...openArgs: Parameters<typeof openSync>) => {
+      if (!threwEnoent && String(openArgs[0]) === join(enoentDir, "purchase-ledger.txt")) {
+        threwEnoent = true;
+        renameSync(enoentDir, enoentAside);
+      }
+      return origOpen(...openArgs);
+    }) as typeof openSync;
+    syncBuiltinESMExports();
+    try {
+      expect(callWithHook(["--data-dir", enoentDir, "--spend", "1.50"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    } finally {
+      fsMutable.openSync = origOpen;
+      syncBuiltinESMExports();
+    }
+  });
+
+  it("refuses a missing or non-directory export root as data directory while accepting a disjoint export root", () => {
+    const dir = join(area, "export-check-dir");
+    const fileRoot = join(area, "export-file-root");
+    const disjointExport = join(area, "export-disjoint");
+    mkdirSync(dir, { mode: 0o700 });
+    writeFileSync(fileRoot, "not-a-directory\n");
+    mkdirSync(disjointExport, { mode: 0o700 });
+
+    expect(callWithHook(["--data-dir", dir, "--export-root", join(area, "missing-export-root")]))
+      .toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    expect(callWithHook(["--data-dir", dir, "--export-root", fileRoot]))
+      .toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
+    expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+
+    expect(callWithHook(["--data-dir", dir, "--export-root", disjointExport, "--spend", "1.00"]))
+      .toEqual({ exit: 0, stdout: "", stderr: "" });
+  });
+
+  it("refuses an empty export root as arguments rather than resolving it to the working directory", () => {
+    const dir = join(area, "export-empty-dir");
+    mkdirSync(dir, { mode: 0o700 });
+    expect(callWithHook(["--data-dir", dir, "--export-root", ""]))
+      .toEqual({ exit: 2, stdout: "", stderr: "Refused: arguments.\n" });
+    expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+  });
+
+  it("refuses a throwing fourth callback as callback and malformed argument shapes as arguments rather than ledger file", () => {
+    const dir = join(area, "callback-args-dir");
+    mkdirSync(dir, { mode: 0o700 });
+    expect(callWithHook(["--data-dir", dir, "--spend", "1.00"], () => {
+      throw new TypeError("synthetic-private-callback-error");
+    })).toEqual({ exit: 2, stdout: "", stderr: "Refused: callback.\n" });
+    expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+
+    let errNonFn = "";
+    expect(runPurchaseLedger(["--data-dir", dir], { write() {} }, { write: (s: string) => { errNonFn += s; } },
+      "not-a-function" as unknown as () => void)).toBe(2);
+    expect(errNonFn).toBe("Refused: arguments.\n");
+
+    let errNonArray = "";
+    expect(runPurchaseLedger({ length: 2, 0: "--data-dir", 1: dir } as unknown as string[],
+      { write() {} }, { write: (s: string) => { errNonArray += s; } })).toBe(2);
+    expect(errNonArray).toBe("Refused: arguments.\n");
+
+    let errNonString = "";
+    expect(runPurchaseLedger(["--data-dir", dir, "--channel", { toString: () => validChannel } as unknown as string],
+      { write() {} }, { write: (s: string) => { errNonString += s; } })).toBe(2);
+    expect(errNonString).toBe("Refused: arguments.\n");
+
+    const hostileArgs = new Proxy(["--data-dir", dir], {
+      get(_target, prop) {
+        if (prop === "length") throw new RangeError("synthetic-hostile-args");
+        return undefined;
+      },
+    });
+    let errHostile = "";
+    expect(runPurchaseLedger(hostileArgs, { write() {} }, { write: (s: string) => { errHostile += s; } })).toBe(2);
+    expect(errHostile).toBe("Refused: arguments.\n");
+  });
+
+  it("withholds equal-valued numeric private figures across trailing-zero, leading-zero, signed and scientific spellings", () => {
+    const dir = join(area, "numeric-tokens-dir");
+    mkdirSync(dir, { mode: 0o700 });
+    for (const secret of ["12.50", "012.500", "+12.50", "1.25e1"]) {
+      writeFileSync(join(dir, "limits.json"),
+        JSON.stringify({ faucet: { balanceFlop: secret, agent: { minimumRefillSpendFlop: "1.00" } } }) + "\n");
+      expect(callWithHook(["--data-dir", dir, "--spend", "12.5"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: private value.\n" });
+      expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+    }
+
+    // Distinct negative sign is not equal to positive 12.5.
+    writeFileSync(join(dir, "limits.json"),
+      JSON.stringify({ faucet: { balanceFlop: "-12.50", agent: { minimumRefillSpendFlop: "1.00" } } }) + "\n");
+    expect(callWithHook(["--data-dir", dir, "--spend", "12.5"]))
+      .toEqual({ exit: 0, stdout: "", stderr: "" });
+
+    // Whole-token decimal rule: a shorter decimal substring ("2.5") does not block a distinct spend ("12.50"), while equal "2.50" is withheld.
+    const wholeTokenDir = join(area, "whole-token-decimal-dir");
+    mkdirSync(wholeTokenDir, { mode: 0o700 });
+    writeFileSync(join(wholeTokenDir, "limits.json"),
+      JSON.stringify({ faucet: { balanceFlop: "2.5", agent: { minimumRefillSpendFlop: "1.00" } } }) + "\n");
+    expect(callWithHook(["--data-dir", wholeTokenDir, "--spend", "2.50"]))
+      .toEqual({ exit: 2, stdout: "", stderr: "Refused: private value.\n" });
+    expect(existsSync(join(wholeTokenDir, "purchase-ledger.txt"))).toBe(false);
+    expect(callWithHook(["--data-dir", wholeTokenDir, "--spend", "12.50"]))
+      .toEqual({ exit: 0, stdout: "", stderr: "" });
+    expect(readFileSync(join(wholeTokenDir, "purchase-ledger.txt"), "utf8")).toContain("12.50\t");
+  });
+
+  it("withholds uppercase, mixed-case, and prefix 0x-hex private identifiers as substrings and keeps plain text case-sensitive", () => {
+    const dir = join(area, "hex-substring-dir");
+    mkdirSync(dir, { mode: 0o700 });
+    for (const signer of ["0x" + "ab".repeat(20), "0x" + "AB".repeat(20), "0x" + "AB".repeat(32)]) {
+      writeFileSync(join(dir, "limits.json"), JSON.stringify({
+        faucet: { signer, agent: { minPurchaseFlop: "1.00", minimumRefillSpendFlop: "1.00" } },
+      }) + "\n");
+      expect(callWithHook(["--data-dir", dir, "--channel", validChannel, "--spend", "2.00"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: private value.\n" });
+      expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+    }
+
+    writeFileSync(join(dir, "limits.json"), JSON.stringify({
+      faucet: { agent: { minimumRefillSpendFlop: "1.00", rewardGuidance: "FLOOR MET" } },
+    }) + "\n");
+    expect(callWithHook(["--data-dir", dir, "--spend", "2.00"]))
+      .toEqual({ exit: 2, stdout: "", stderr: "Refused: private value.\n" });
+    expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+
+    writeFileSync(join(dir, "limits.json"), JSON.stringify({
+      faucet: { agent: { minimumRefillSpendFlop: "1.00", rewardGuidance: "floor met" } },
+    }) + "\n");
+    expect(callWithHook(["--data-dir", dir, "--spend", "2.00"]))
+      .toEqual({ exit: 0, stdout: "", stderr: "" });
+  });
+
+  it("withholds uppercase 0X-prefixed hex private identifiers as substrings", () => {
+    const dir = join(area, "hex-upper-prefix-dir");
+    mkdirSync(dir, { mode: 0o700 });
+    for (const signer of ["0X" + "ab".repeat(20), "0X" + "AB".repeat(20), "0X" + "AB".repeat(32)]) {
+      writeFileSync(join(dir, "limits.json"), JSON.stringify({
+        faucet: { signer, agent: { minPurchaseFlop: "1.00", minimumRefillSpendFlop: "1.00" } },
+      }) + "\n");
+      expect(callWithHook(["--data-dir", dir, "--channel", validChannel, "--spend", "2.00"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: private value.\n" });
+      expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+    }
+  });
+
+  it("allows zero spend and zero settlement block when saved limits hold zero pool figures", () => {
+    const dir = join(area, "zero-pool-dir");
+    mkdirSync(dir, { mode: 0o700 });
+    writeFileSync(join(dir, "limits.json"), JSON.stringify({
+      faucet: {
+        dailyCap: { usedFlop: "0.00" },
+        agent: { minimumRefillSpendFlop: "1.00", pools: { idlePool: { usedFlop: "0" } } },
+      },
+    }) + "\n");
+    expect(callWithHook(["--data-dir", dir, "--spend", "0"]))
+      .toEqual({ exit: 0, stdout: "", stderr: "" });
+    expect(callWithHook(["--data-dir", dir, "--spend", "0.0"]))
+      .toEqual({ exit: 0, stdout: "", stderr: "" });
+    expect(callWithHook(["--data-dir", dir, "--settlement-block", "0"]))
+      .toEqual({ exit: 0, stdout: "", stderr: "" });
+  });
+
+  it("refuses top-level arrays and primitive JSON values in saved limits", () => {
+    const dir = join(area, "limits-shape-dir");
+    mkdirSync(dir, { mode: 0o700 });
+    for (const nonObject of ["[]\n", "null\n", '"string"\n', "123\n", "true\n"]) {
+      writeFileSync(join(dir, "limits.json"), nonObject);
+      expect(callWithHook(["--data-dir", dir, "--spend", "1.00"]))
+        .toEqual({ exit: 2, stdout: "", stderr: "Refused: limits.\n" });
+      expect(existsSync(join(dir, "purchase-ledger.txt"))).toBe(false);
+    }
   });
 });
 

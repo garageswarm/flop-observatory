@@ -1826,7 +1826,7 @@ The offline purchase ledger appends one private row per accepted purchase report
 
 ## Missing escrow in saved channels
 
-The saved channels reader reports UNKNOWN for missing escrow, whether the escrow field is absent, null or an empty string. It still refuses zero and invalid amounts.
+The recognition gate leaves the escrow comparison UNKNOWN when escrow is absent. A null, empty, zero or invalid escrow makes it report `refused` for the row. The saved channels reader reports UNKNOWN for absent, null or empty escrow, and refuses zero and invalid amounts.
 
 ## Comparing saved work with escrow
 

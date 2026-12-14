@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON } from "./exact-integer-json.mjs";
 
 const FLOP_DECIMALS = 18;
@@ -88,9 +88,9 @@ export function runOffersReader(args, stdout, stderr) {
   }
   let lines;
   try {
-    lines = renderRows(readFileSync(path, "utf8"), escrow);
-  } catch {
-    stderr.write(fileRefusal);
+    lines = renderRows(readBoundedText(path), escrow);
+  } catch (error) {
+    stderr.write(error instanceof BoundedJsonRefusal ? `${BOUNDED_JSON_REFUSAL}\n` : fileRefusal);
     return 2;
   }
   if (lines.length) stdout.write(lines.join("\n") + "\n");

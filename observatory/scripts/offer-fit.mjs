@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON, UNPARSED } from "./exact-integer-json.mjs";
 
 function record(value) {
@@ -9,6 +9,15 @@ function record(value) {
 
 function keepInteger(value) {
   return typeof value === "bigint" ? value : exactInteger(value);
+}
+
+function savedPage(body) {
+  if (!record(body) || Object.keys(body).length !== 2 || !Array.isArray(body.data) || !record(body.pagination)) {
+    return false;
+  }
+  const { total, limit, offset, hasMore } = body.pagination;
+  return Object.keys(body.pagination).length === 4 && typeof hasMore === "boolean" &&
+    [total, limit, offset].every(value => typeof value === "bigint" && value >= 0n);
 }
 
 function renderRow(row, index, bound) {
@@ -31,7 +40,9 @@ function refuse(stderr, reason) {
 
 export function runOfferFit(args, stdout, stderr) {
   const [path, boundText] = args;
-  if (args.length !== 2 || !path) return refuse(stderr, "expected a saved file path and a caller bound");
+  if (args.length !== 2 || !path || path.startsWith("-")) {
+    return refuse(stderr, "expected a saved file path and a caller bound");
+  }
   const bound = exactInteger(boundText);
   if (bound === UNPARSED || bound < 0n) {
     return refuse(stderr, "caller bound must be a canonical integer of zero or above");
@@ -39,11 +50,15 @@ export function runOfferFit(args, stdout, stderr) {
 
   let body;
   try {
-    body = parseExactJSON(readFileSync(path, "utf8"));
-  } catch {
+    body = parseExactJSON(readBoundedText(path), { preserveStrings: true });
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) {
+      stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      return 2;
+    }
     return refuse(stderr, "expected a saved offer envelope");
   }
-  if (!record(body) || !Array.isArray(body.data)) return refuse(stderr, "expected a saved offer envelope");
+  if (!savedPage(body)) return refuse(stderr, "expected a saved offer envelope");
 
   const lines = body.data.map((row, index) => renderRow(row, index, bound));
   if (lines.length) stdout.write(lines.join("\n") + "\n");

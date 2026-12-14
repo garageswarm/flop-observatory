@@ -190,7 +190,7 @@ describe("dry run status", () => {
   it("uses read-only dependencies and has no ledger, child or network call", () => {
     const source = readFileSync(new URL("../scripts/dry-run-status.mjs", import.meta.url), "utf8");
     expect([...source.matchAll(/^import .+ from "([^"]+)";$/gm)].map(match => match[1])).toEqual([
-      "node:fs", "node:path", "node:url", "./exact-integer-json.mjs",
+      "node:path", "node:url", "./bounded-json.mjs", "./exact-integer-json.mjs",
     ]);
     expect(source).not.toMatch(/purchase-ledger|\b(?:fetch|WebSocket|writeFileSync|spawnSync)\s*\(|\bimport\s*\(/);
   });

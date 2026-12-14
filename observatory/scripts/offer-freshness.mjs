@@ -1,8 +1,8 @@
 // Compare saved capture directories. This reader never contacts an endpoint.
-import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
+import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, MAX_SAVED_JSON_BYTES, readBoundedText } from "./bounded-json.mjs";
 import { parseExactJSON, hasUnparsed } from "./exact-integer-json.mjs";
 
 const UNKNOWN = "UNKNOWN";
@@ -22,8 +22,13 @@ const paginationNames = ["hasMore", "limit", "offset", "total"];
 export function readCapture(directory) {
   const bundle = Object.create(null);
   for (const file of files) {
-    try { bundle[file] = readFileSync(join(directory, file), "utf8"); }
-    catch { /* An unavailable input remains unknown; do not echo its path. */ }
+    try {
+      const content = readBoundedText(join(directory, file), { maxBytes: MAX_SAVED_JSON_BYTES, allowMissing: true });
+      if (content !== undefined) bundle[file] = content;
+    } catch (error) {
+      if (error instanceof BoundedJsonRefusal) throw error;
+      /* An unavailable input remains unknown; do not echo its path. */
+    }
   }
   return bundle;
 }
@@ -33,9 +38,13 @@ function record(value) {
 }
 
 function body(bundle, file) {
+  if (typeof bundle[file] !== "string") return undefined;
   try {
     return parseExactJSON(bundle[file]);
-  } catch { return undefined; }
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) throw error;
+    return undefined;
+  }
 }
 
 function captureText(bundle, file, format) {
@@ -127,12 +136,25 @@ export function renderOfferFreshness(earlier, later) {
   return lines.join("\n") + "\n";
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [earlier, later, ...extra] = process.argv.slice(2);
+export function runOfferFreshnessCli(args, stdout, stderr) {
+  const [earlier, later, ...extra] = args;
   if (!earlier || !later || extra.length) {
-    process.stderr.write("Usage: node scripts/offer-freshness.mjs <earlier capture> <later capture>\n");
-    process.exitCode = 2;
-  } else {
-    process.stdout.write(renderOfferFreshness(readCapture(earlier), readCapture(later)));
+    stderr.write("Usage: node scripts/offer-freshness.mjs <earlier capture> <later capture>\n");
+    return 2;
   }
+  try {
+    stdout.write(renderOfferFreshness(readCapture(earlier), readCapture(later)));
+    return 0;
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) {
+      stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      return 2;
+    }
+    throw error;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const status = runOfferFreshnessCli(process.argv.slice(2), process.stdout, process.stderr);
+  if (status !== 0) process.exitCode = status;
 }

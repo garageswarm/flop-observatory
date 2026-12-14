@@ -111,7 +111,7 @@ describe("offline purchase ledger refusals", () => {
   it("refuses a directory at the limits filename", () => {
     mkdirSync(limits);
     writeFileSync(ledger, previous, { mode: 0o600 });
-    refusal("limits");
+    refusal("saved JSON file rejected by bounded loader");
     expect(trace.opens).toEqual([]);
   });
 

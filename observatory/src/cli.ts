@@ -10,8 +10,8 @@
 //
 // JSON goes to stdout. Errors go to stderr with exit 2 for bad usage or input.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CensusRefused, census, checkRequest } from "./census.js";
 import { renderWallet, walletAmount } from "./channel-cost/wallet.js";
@@ -671,25 +671,59 @@ function runCensus(pages: unknown[], opts: Parameters<typeof census>[1]) {
   }
 }
 
+function insideFixture(root: string, path: string): boolean {
+  const child = relative(root, path);
+  return child !== "" && child !== ".." && !child.startsWith(".." + sep) && !isAbsolute(child);
+}
+
+function fixtureSpecPath(dir: string, name: string): string {
+  const root = resolve(dir);
+  const path = resolve(root, name);
+  if (isAbsolute(name) || win32.isAbsolute(name) || !insideFixture(root, path)) {
+    fail("params_spec must name a file inside the fixture directory");
+  }
+
+  let physicalRoot: string;
+  let physicalPath: string;
+  try {
+    physicalRoot = realpathSync(root);
+    physicalPath = realpathSync(path);
+  } catch (error) {
+    fail(`cannot read fixture params_spec: ${(error as Error).message}`);
+  }
+  if (!insideFixture(physicalRoot, physicalPath)) {
+    fail("params_spec must name a file inside the fixture directory");
+  }
+  return physicalPath;
+}
+
 /**
  * Drift for one fixture directory at the time given. The spec is --spec, or meta.params_spec
  * relative to the directory, read only when it is a regular file (src/files.ts).
  */
 async function driftFor(src: FixtureSource, dir: string, specPath: string | undefined, now: string) {
-  const rel = specPath ?? (src.data.meta.params_spec ? resolve(dir, src.data.meta.params_spec) : undefined);
-  if (!rel) fail(`no --spec and no params_spec in ${dir}/meta.json`);
-  let text: string;
+  const name = src.data.meta.params_spec;
+  if (specPath === undefined && !name) fail(`no --spec and no params_spec in ${dir}/meta.json`);
+  const rel = specPath ?? fixtureSpecPath(dir, name!);
+  let bytes: Buffer;
   try {
-    text = readRegularFile(rel as string).toString("utf8");
+    bytes = readRegularFile(rel);
   } catch (e) {
     fail(`cannot read spec ${rel}: ${(e as Error).message}`);
   }
   try {
-    return drift(text, await src.runtimeConstants(), {
+    // Only the bundled, byte-identical copies retain the original report label.
+    // The label is never a read path. Overrides always identify their actual file.
+    const file = "flop-protocol-params.excerpt.yaml";
+    const bundled = specPath === undefined && name === file && rel === resolve(dir, file)
+      && (rel === join(PKG, "fixtures", "drift-seeded", file)
+        || rel === join(PKG, "fixtures", "drift-all-match", file))
+      && createHash("sha256").update(bytes).digest("hex") === "43286e74dd313d47a88d32c8c4033685d784d65d0dd00cf5ef818136167c0cf7";
+    return drift(bytes.toString("utf8"), await src.runtimeConstants(), {
       observedAt: now,
       trust: src.trust,
       // Relative to the package, so the report is the same in any clone.
-      specSource: relative(PKG, resolve(rel as string)),
+      specSource: bundled ? "fixtures/params/" + file : relative(PKG, resolve(rel)),
     });
   } catch (e) {
     if (e instanceof DriftSpecError) fail(e.message);

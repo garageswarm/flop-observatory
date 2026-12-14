@@ -1081,3 +1081,152 @@ it("reads numeric locator text without rounding a raw amount", () => {
   const raw = "900719925474099312345678901";
   expect(extractLocator(Buffer.from('{"amount":'+raw+'}'),"json:/amount")).toBe(raw);
 });
+
+it("omits local recording paths from recordings[].detail and gated our_source across compare.json and index.html", () => {
+  const localRoot = makeTmp("private-recordings-");
+  const localFee = join(localRoot, "fee-dir");
+  cpSync(SETTLE_BUNDLE, localFee, { recursive: true });
+  const localEscrow = makeEscrowReportDir({ height: 1200000, complete: true });
+  const rep = feeLevel(localFee);
+  const multRaw = /\(raw (0|[1-9]\d*),/.exec(rep.multiplier)![1]!;
+
+  for (const status of [200, 500]) {
+    const snap = makeSynthSnapshot([
+      { figure_id: "fee_multiplier", raw_text: multRaw, unit: "raw", definition: null, block_height: rep.height, http_status: status },
+      { figure_id: "evidence_cost", raw_text: "12000000000000000", unit: "raw", definition: "final_post_refund_fee", block_height: rep.height, http_status: status },
+      { figure_id: "stuck_escrow", raw_text: "1000000000000000000", unit: "raw", definition: "non_closed_past_pending_ack_deadline", block_height: 1200000, http_status: status },
+    ]);
+    const outDir = join(makeTmp("out-nopath-"), `run-${status}`);
+    const built = buildCompareDashboard({
+      dashboardSnapshot: snap,
+      ours: new Set([ACCT_OUR]),
+      out: outDir,
+      feeRecording: localFee,
+      evidenceRecording: localFee,
+      refundRecording: null,
+      boardRecording: null,
+      escrowRecording: localEscrow,
+    });
+    expect(built.code).toBe(EXIT.ok);
+    const jsonText = readFileSync(join(outDir, "compare.json"), "utf8");
+    const htmlText = readFileSync(join(outDir, "index.html"), "utf8");
+    expect(jsonText).not.toContain(localFee);
+    expect(jsonText).not.toContain(localEscrow);
+    expect(htmlText).not.toContain(localFee);
+    expect(htmlText).not.toContain(localEscrow);
+    expect(built.report!.recordings.map((r) => r.kind)).toEqual(["fee", "evidence", "escrow"]);
+    for (const rec of built.report!.recordings) {
+      expect(rec.detail).toMatch(/^(fee|evidence|escrow) recording \((sha256sums|lists) [0-9a-f]{16}\)$/);
+    }
+  }
+});
+
+it("refuses local paths in subject_label, locator, raw_text, unit, and definition", () => {
+  const localSample = "/" + "Users/example/private";
+  const baseSnap = makeSynthSnapshot([
+    { figure_id: "fee_multiplier", raw_text: "1", unit: "raw", definition: null, block_height: 1 },
+  ]);
+
+  // 1. subject_label
+  for (const badSubject of [localSample, "~/private-notes"]) {
+    const dir = makeTmp("bad-subject-");
+    cpSync(baseSnap, dir, { recursive: true });
+    const doc = JSON.parse(readFileSync(join(dir, "dashboard-snapshot.json"), "utf8"));
+    doc.subject_label = badSubject;
+    writeSealedFolder(dir, {
+      "raw/01-root.html": readFileSync(join(dir, "raw/01-root.html")),
+      "raw/02-metrics.json": readFileSync(join(dir, "raw/02-metrics.json")),
+      "dashboard-snapshot.json": feedText(doc),
+    });
+    expect(() => readDashboardSnapshot(dir), badSubject).toThrow("subject_label must not disclose local machine paths");
+  }
+
+  // 2. unit and definition
+  const badUnit = makeSynthSnapshot([
+    { figure_id: "fee_multiplier", raw_text: "1", unit: localSample, definition: null, block_height: 1 },
+  ]);
+  expect(() => readDashboardSnapshot(badUnit)).toThrow("fee_multiplier.unit must not disclose local machine paths");
+
+  const badDef = makeSynthSnapshot([
+    { figure_id: "fee_multiplier", raw_text: "1", unit: "raw", definition: "see " + localSample, block_height: 1 },
+  ]);
+  expect(() => readDashboardSnapshot(badDef)).toThrow("fee_multiplier.definition must not disclose local machine paths");
+
+  // 3. raw_text
+  const badRaw = makeSynthSnapshot([
+    { figure_id: "fee_multiplier", raw_text: localSample, unit: "raw", definition: null, block_height: 1 },
+  ]);
+  expect(() => readDashboardSnapshot(badRaw)).toThrow("fee_multiplier.raw_text must not disclose local machine paths");
+
+  // 4. locator disclosing an escaped local path key inside JSON
+  const badLoc = makeTmp("bad-locator-");
+  const rawJson = Buffer.from(feedText({ [localSample]: "1" }), "utf8");
+  const rawHtml = Buffer.from("<!doctype html><html><body>1</body></html>\n", "utf8");
+  const escapedKey = localSample.replace(/~/g, "~0").replace(/\//g, "~1");
+  const locManifest = feedText({
+    schema: DASHBOARD_SNAPSHOT_SCHEMA,
+    subject_label: "synthetic dashboard",
+    captured_at_utc: "2026-12-09T00:00:02Z",
+    captured_by: "manual-fetch",
+    artifacts: [
+      {
+        file: "raw/01-root.html",
+        url: "https://dashboard.example.test/",
+        http_status: 200,
+        content_type: "text/html; charset=utf-8",
+        fetched_at_utc: "2026-12-09T00:00:00Z",
+        bytes: rawHtml.length,
+        sha256: shaHex(rawHtml),
+      },
+      {
+        file: "raw/02-metrics.json",
+        url: "https://dashboard.example.test/api/metrics.json",
+        http_status: 200,
+        content_type: "application/json",
+        fetched_at_utc: "2026-12-09T00:00:01Z",
+        bytes: rawJson.length,
+        sha256: shaHex(rawJson),
+      },
+    ],
+    figures: [
+      {
+        figure_id: "fee_multiplier",
+        artifact_file: "raw/02-metrics.json",
+        locator: `json:/${escapedKey}`,
+        raw_text: "1",
+        unit: "raw",
+        definition: null,
+        block_height: 1,
+        block_span: null,
+        as_of_utc: "2026-12-09T00:00:00Z",
+        runtime_spec: null,
+        rounding_tolerance_raw: null,
+      },
+    ],
+  });
+  writeSealedFolder(badLoc, {
+    "raw/01-root.html": rawHtml,
+    "raw/02-metrics.json": rawJson,
+    "dashboard-snapshot.json": locManifest,
+  });
+  expect(() => readDashboardSnapshot(badLoc)).toThrow("fee_multiplier.locator must not disclose local machine paths");
+});
+
+it("refuses an exported-path snapshot even when reached through a symlink to the repository parent", () => {
+  const insideDir = join(PKG_ROOT, "tmp-forbidden-parent-link-snap");
+  const aliasBox = makeTmp("repo-alias-");
+  const repoAlias = join(aliasBox, "linked-repo");
+  symlinkSync(REPO_ROOT, repoAlias);
+  const viaParentLink = join(repoAlias, "observatory", "tmp-forbidden-parent-link-snap");
+  try {
+    expect(isInsideExportedPath(viaParentLink)).toBe(true);
+    makeSynthSnapshot(
+      [{ figure_id: "fee_multiplier", raw_text: "10", unit: "raw", definition: null, block_height: 1 }],
+      { rootDir: insideDir },
+    );
+    expect(isInsideExportedPath(viaParentLink)).toBe(true);
+    expect(() => readDashboardSnapshot(viaParentLink)).toThrow(/outside every exported path/);
+  } finally {
+    rmSync(insideDir, { recursive: true, force: true });
+  }
+});

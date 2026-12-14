@@ -47,8 +47,8 @@ export interface PublicSiteResult {
   reset: string | null;
 }
 
-const HEX64_TOKEN = /(?<![0-9a-fA-F])(?:0[xX])?[0-9a-fA-F]{64}(?![0-9a-fA-F])/g;
-const SS58_TOKEN = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{46,49}(?![1-9A-HJ-NP-Za-km-z])/g;
+const HEX_RUN = /[0-9a-fA-F]{64,}/g;
+const SS58_RUN = /[1-9A-HJ-NP-Za-km-z]{46,}/g;
 
 /** Parses CLI flags for the offline static page builder. */
 export function parseLivePageArgs(argv: readonly string[]): LivePageArgs | string {
@@ -100,13 +100,22 @@ export function findDeniedAccounts(artifacts: readonly (readonly [string, string
   const hits: { file: string; count: number }[] = [];
   for (const [file, text] of artifacts) {
     let count = 0;
-    for (const m of text.matchAll(HEX64_TOKEN)) {
-      const k = accountKey(m[0]);
-      if (k !== null && deniedKeys.has(k)) count++;
+    for (const [run] of text.matchAll(HEX_RUN)) {
+      const hex = run.toLowerCase();
+      for (let start = 0; start + 64 <= hex.length; start++) {
+        if (deniedKeys.has(hex.slice(start, start + 64))) count++;
+      }
     }
-    for (const m of text.matchAll(SS58_TOKEN)) {
-      const k = accountKey(m[0]);
-      if (k !== null && deniedKeys.has(k)) count++;
+    for (const [run] of text.matchAll(SS58_RUN)) {
+      for (let start = 0; start + 46 <= run.length; start++) {
+        for (let size = Math.min(49, run.length - start); size >= 46; size--) {
+          const key = accountKey(run.slice(start, start + size));
+          if (key !== null && deniedKeys.has(key)) {
+            count++;
+            break;
+          }
+        }
+      }
     }
     if (count > 0) hits.push({ file, count });
   }

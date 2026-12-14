@@ -1,9 +1,10 @@
 // Offline third-party dashboard snapshot verification and like-for-like comparison against saved FLOP Observatory recordings.
 // Offline reader: no network imports, third-party URL fetches, or exported-path snapshot reads.
+import { hasAbsoluteLocalPath } from "./compare-provenance.js";
 import { heightFromText, isBoundedInteger } from "./height.js";
 import { JsonNumberToken } from "./json-number.js";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readBlocks } from "./channel-cost/recordings.js";
@@ -60,7 +61,6 @@ const DEC_UINT = /^(0|[1-9]\d*)$/;
 const DEC_NUM = /^(0|[1-9]\d*)(?:\.(\d+))?$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const HASH32 = /^0x[0-9a-f]{64}$/;
-const LOCAL_PATH_RE = /(?:\/Users\/|\/home\/|[A-Za-z]:\\)/;
 
 const STUCK_ESCROW_DEFINITIONS = new Set([
   "non_closed_past_pending_ack_deadline",
@@ -218,16 +218,39 @@ function asUtcTimestamp(v: unknown, label: string): string {
   return s;
 }
 
-/** True iff `targetDir` equals or sits inside an exported repository root (`observatory/`, `public-root/`, `LICENSE`). */
+function canonicalPath(p: string): string {
+  const abs = resolve(p);
+  let cur = abs;
+  const tail: string[] = [];
+  while (!existsSync(cur)) {
+    const parent = resolve(cur, "..");
+    if (parent === cur) return abs;
+    tail.unshift(relative(parent, cur));
+    cur = parent;
+  }
+  try {
+    return resolve(realpathSync(cur), ...tail);
+  } catch {
+    return abs;
+  }
+}
+
+function pathWithinRoot(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel === "" || (rel !== ".." && !rel.startsWith("../") && !rel.startsWith("..\\") && resolve(root, rel) === target);
+}
+
+/** True iff `targetDir` equals or sits inside an exported repository root (`observatory/`, `public-root/`, `LICENSE`), lexically or physically. */
 export function isInsideExportedPath(targetDir: string, repoRoot: string = REPO_ROOT): boolean {
   const resolvedTarget = resolve(targetDir);
+  const physicalTarget = canonicalPath(resolvedTarget);
   const roots =
     resolve(repoRoot) === REPO_ROOT
       ? EXPORTED_ROOTS
       : [resolve(repoRoot, "observatory"), resolve(repoRoot, "public-root"), resolve(repoRoot, "LICENSE")];
   for (const root of roots) {
-    const rel = relative(root, resolvedTarget);
-    if (rel === "" || (rel !== ".." && !rel.startsWith("../") && !rel.startsWith("..\\") && resolve(root, rel) === resolvedTarget)) {
+    const physicalRoot = canonicalPath(root);
+    if (pathWithinRoot(root, resolvedTarget) || pathWithinRoot(physicalRoot, physicalTarget)) {
       return true;
     }
   }
@@ -361,9 +384,10 @@ export function readDashboardSnapshot(dir: string): DashboardSnapshot {
     refuse(`unexpected dashboard-snapshot.json schema: ${String(own(doc, "schema"))}`);
   }
   const subjectLabel = asNonEmptyStr(own(doc, "subject_label"), "subject_label");
+  if (hasAbsoluteLocalPath(subjectLabel)) refuse("subject_label must not disclose local machine paths");
   const capturedAtUtc = asUtcTimestamp(own(doc, "captured_at_utc"), "captured_at_utc");
   const capturedBy = asNonEmptyStr(own(doc, "captured_by"), "captured_by");
-  if (LOCAL_PATH_RE.test(capturedBy)) refuse("captured_by must not disclose local machine paths");
+  if (hasAbsoluteLocalPath(capturedBy)) refuse("captured_by must not disclose local machine paths");
 
   const rawArtifacts = own(doc, "artifacts");
   if (!Array.isArray(rawArtifacts) || rawArtifacts.length === 0) refuse("artifacts must be a non-empty list");
@@ -426,11 +450,18 @@ export function readDashboardSnapshot(dir: string): DashboardSnapshot {
     if (!artifact) refuse(`${figureId}.artifact_file ${artifactFile} is not in artifacts`);
     const rawBytes = fileMap.get(artifactFile)!;
     const locator = asNonEmptyStr(own(obj, "locator"), `${figureId}.locator`);
+    const locatorTarget = locator.startsWith("json:/")
+      ? locator.slice(6).replace(/~1/g, "/").replace(/~0/g, "~")
+      : locator.startsWith("json:")
+        ? locator.slice(5)
+        : locator;
+    if (hasAbsoluteLocalPath(locatorTarget)) refuse(`${figureId}.locator must not disclose local machine paths`);
     const rawText = asNonEmptyStr(own(obj, "raw_text"), `${figureId}.raw_text`);
     const extracted = extractLocator(rawBytes, locator);
     if (extracted !== rawText) {
       refuse(`${figureId}.raw_text disagrees with extracted value at ${artifactFile} ${locator}`);
     }
+    if (hasAbsoluteLocalPath(rawText)) refuse(`${figureId}.raw_text must not disclose local machine paths`);
     const spanRaw = own(obj, "block_span");
     let blockSpan: [number, number] | null = null;
     if (spanRaw !== null) {
@@ -449,13 +480,17 @@ export function readDashboardSnapshot(dir: string): DashboardSnapshot {
       if (!DEC_UINT.test(s)) refuse(`${figureId}.rounding_tolerance_raw must be a non-negative integer string`);
       roundingTolRaw = s;
     }
+    const unitVal = asNullableStr(own(obj, "unit"), `${figureId}.unit`);
+    if (unitVal !== null && hasAbsoluteLocalPath(unitVal)) refuse(`${figureId}.unit must not disclose local machine paths`);
+    const defVal = asNullableStr(own(obj, "definition"), `${figureId}.definition`);
+    if (defVal !== null && hasAbsoluteLocalPath(defVal)) refuse(`${figureId}.definition must not disclose local machine paths`);
     figures.push({
       figure_id: figureId,
       artifact_file: artifactFile,
       locator,
       raw_text: rawText,
-      unit: asNullableStr(own(obj, "unit"), `${figureId}.unit`),
-      definition: asNullableStr(own(obj, "definition"), `${figureId}.definition`),
+      unit: unitVal,
+      definition: defVal,
       block_height: asNullableHeight(own(obj, "block_height"), `${figureId}.block_height`),
       block_span: blockSpan,
       as_of_utc: own(obj, "as_of_utc") === null ? null : asUtcTimestamp(own(obj, "as_of_utc"), `${figureId}.as_of_utc`),
@@ -583,7 +618,7 @@ function compareMultiplierRow(snapshot: DashboardSnapshot, feeDir: string | null
   const gated = gateHttp200(snapshot, fig, "fee_multiplier");
   if (gated) {
     gated.our_value = rep.multiplier.startsWith("UNKNOWN") ? null : rep.multiplier;
-    gated.our_source = `feeLevel(${feeDir}).multiplier`;
+    gated.our_source = `feeLevel.multiplier (spec ${rep.spec})`;
     gated.our_block = `block ${rep.height} (parent ${rep.parent.slice(0, 10)}...)`;
     return gated;
   }
@@ -637,7 +672,7 @@ function compareEvidenceRow(snapshot: DashboardSnapshot, evidenceDir: string | n
   const rep = evidenceFeeFromBundle(evidenceDir);
   const gated = gateHttp200(snapshot, fig, "evidence_cost");
   if (gated) {
-    gated.our_source = `evidenceFeeFromBundle(${evidenceDir})`;
+    gated.our_source = `evidenceFeeFromBundle (${rep.rows.length} extrinsics)`;
     gated.our_block = `block ${rep.height} (spec ${rep.specVersion})`;
     return gated;
   }
@@ -926,7 +961,7 @@ function compareEscrowRow(snapshot: DashboardSnapshot, escrowDir: string | null)
   const escData = readVerifiedEscrowRecording(escrowDir);
   const gated = gateHttp200(snapshot, fig, "stuck_escrow");
   if (gated) {
-    gated.our_source = `escrow(${escrowDir})`;
+    gated.our_source = "stuck-escrow";
     gated.our_block = `finalized height ${escData.finalizedHeight}`;
     return gated;
   }
@@ -994,15 +1029,27 @@ function compareEscrowRow(snapshot: DashboardSnapshot, escrowDir: string | null)
   return rowBase;
 }
 
+function recordingDetail(kind: string, dir: string): string {
+  const sumsPath = join(dir, "SHA256SUMS");
+  if (existsSync(sumsPath)) {
+    return `${kind} recording (sha256sums ${sha256Hex(readRegularFile(sumsPath)).slice(0, 16)})`;
+  }
+  const listsDir = join(dir, "lists");
+  const listEntries = existsSync(listsDir)
+    ? readRealDirEntries(listsDir, `${kind} recording lists`).map((n) => [n, readRegularFile(join(listsDir, n))] as const)
+    : [];
+  return `${kind} recording (lists ${sha256Hex(Buffer.from(sumsOf(listEntries), "utf8")).slice(0, 16)})`;
+}
+
 /** Runs pure offline verification + like-for-like comparison across all 4 dashboard figures. */
 export function compareDashboardSnapshot(opts: Omit<CompareDashboardOptions, "out" | "ours">): CompareReport {
   const snapshot = readDashboardSnapshot(opts.dashboardSnapshot);
   const recordings: { kind: string; detail: string }[] = [];
-  if (opts.feeRecording !== null) recordings.push({ kind: "fee", detail: opts.feeRecording });
-  if (opts.evidenceRecording !== null) recordings.push({ kind: "evidence", detail: opts.evidenceRecording });
-  if (opts.refundRecording !== null) recordings.push({ kind: "refund", detail: opts.refundRecording });
-  if (opts.boardRecording !== null) recordings.push({ kind: "board", detail: opts.boardRecording });
-  if (opts.escrowRecording !== null) recordings.push({ kind: "escrow", detail: opts.escrowRecording });
+  if (opts.feeRecording !== null) recordings.push({ kind: "fee", detail: recordingDetail("fee", opts.feeRecording) });
+  if (opts.evidenceRecording !== null) recordings.push({ kind: "evidence", detail: recordingDetail("evidence", opts.evidenceRecording) });
+  if (opts.refundRecording !== null) recordings.push({ kind: "refund", detail: recordingDetail("refund", opts.refundRecording) });
+  if (opts.boardRecording !== null) recordings.push({ kind: "board", detail: recordingDetail("board", opts.boardRecording) });
+  if (opts.escrowRecording !== null) recordings.push({ kind: "escrow", detail: recordingDetail("escrow", opts.escrowRecording) });
 
   const rows: CompareRow[] = [
     compareMultiplierRow(snapshot, opts.feeRecording),

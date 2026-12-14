@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON } from "./exact-integer-json.mjs";
 
 function presence(value) {
@@ -22,8 +22,12 @@ export function runAdFields(args, stdout, stderr) {
 
   let ad;
   try {
-    ad = parseExactJSON(readFileSync(path, "utf8"), { preserveStrings: true });
-  } catch {
+    ad = parseExactJSON(readBoundedText(path), { preserveStrings: true });
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) {
+      stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      return 2;
+    }
     return refuse(stderr);
   }
   if (ad === null || typeof ad !== "object" || Array.isArray(ad)) return refuse(stderr);

@@ -129,7 +129,7 @@ describe("saved offer escrow bound", () => {
     run(fixture.trimEnd().slice(0, -1), [privatePath, minimum], 2, "", envelopeError);
     const source = readFileSync(new URL("../scripts/offer-fit.mjs", import.meta.url), "utf8");
     expect([...source.matchAll(/^import .+ from "([^"]+)";/gm)].map(match => match[1])).toEqual([
-      "node:fs", "node:path", "node:url", "./exact-integer-json.mjs",
+      "node:path", "node:url", "./bounded-json.mjs", "./exact-integer-json.mjs",
     ]);
     expect(source).not.toMatch(/mailbox\.raw|https?:|wss?:|\b(?:fetch|WebSocket|spawnSync|writeFileSync)\s*\(|\bimport\s*\(/);
   });

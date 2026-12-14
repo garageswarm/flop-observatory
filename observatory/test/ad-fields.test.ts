@@ -116,9 +116,10 @@ describe("saved advertisement fields", () => {
   it("uses only the named file and reads no clock or network", () => {
     const source = readFileSync(new URL("../scripts/ad-fields.mjs", import.meta.url), "utf8");
     expect([...source.matchAll(/^import .+ from "([^"]+)";/gm)].map(match => match[1])).toEqual([
-      "node:fs", "node:path", "node:url", "./exact-integer-json.mjs",
+      "node:path", "node:url", "./bounded-json.mjs", "./exact-integer-json.mjs",
     ]);
-    expect(source.match(/\breadFileSync\s*\(/g)).toHaveLength(1);
+    expect(source.match(/\breadBoundedText\s*\(/g)).toHaveLength(1);
+    expect(source).not.toMatch(/\breadFileSync\s*\(/);
     expect(source).not.toMatch(/ad\.raw|proof\.raw|genesis\.raw|\.url["']|https?:|wss?:|\b(?:fetch|WebSocket|Date|require|eval|writeFileSync|spawnSync)\s*\(|\bimport\s*\(|Date\.now|performance\.now/);
   });
 });

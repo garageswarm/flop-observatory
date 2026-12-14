@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON, UNPARSED } from "./exact-integer-json.mjs";
 
 function keepInteger(value) {
@@ -49,8 +49,12 @@ export function runRecognitionGate(args, stdout, stderr) {
 
   let decoded;
   try {
-    decoded = parseExactJSON(readFileSync(path, "utf8"));
-  } catch {
+    decoded = parseExactJSON(readBoundedText(path));
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) {
+      stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      return 2;
+    }
     return refuse(stderr, "expected a saved channels envelope");
   }
   if (decoded === null || typeof decoded !== "object" || Array.isArray(decoded) || !Array.isArray(decoded.data)) {

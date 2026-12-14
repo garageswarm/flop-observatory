@@ -1641,3 +1641,40 @@ reader can say whether the upgrade changed a prefix, a hasher or a stored value.
   `package.json`. `test/package-exports.test.ts` and `test/channel-cost-cli.test.ts` hold the
   entry points and example result. These contracts leave the read-only and evidence rules in
   sections 4, 8 and 9 unchanged.
+
+
+## 12. Shared bounded loader for caller-supplied JSON files
+
+The bounded loader is for tools that read a caller's saved file; internal check scripts that read only repository or local build files (`scripts/attempts-check.mjs`, `scripts/check-release-cut.mjs`, `scripts/consistency.mjs`, and `scripts/mcp-transcript.mjs`) do not import it. Every tool under `scripts/` that reads a caller-supplied saved JSON file or saved JSON lines
+routes through `scripts/bounded-json.mjs` (and `scripts/exact-integer-json.mjs` calls
+`assertBoundedJsonText` before parsing) so oversized files and deeply nested structures never
+reach `JSON.parse`, `parseExactJSON`, or recursive helpers:
+
+- **Nesting depth cap**: `MAX_JSON_DEPTH = 64`, enforced by an iterative structural depth check
+  before parsing (`jsonNestingDepth` / `assertBoundedJsonText`). Bracket and brace characters
+  inside JSON string literals do not add depth, and unmatched closing brackets never drive depth
+  below zero.
+- **Byte caps**:
+  - `MAX_SAVED_JSON_BYTES = 65,536` (64 KiB) for saved-response readers: `scripts/ad-fields.mjs`,
+    `scripts/channels-reader.mjs`, `scripts/dry-run-status.mjs`, `scripts/faucet-guidance.mjs`,
+    `scripts/faucet-limits.mjs`, `scripts/offer-fit.mjs`, `scripts/offer-freshness.mjs`,
+    `scripts/offers-reader.mjs`, `scripts/purchase-ledger.mjs`, and
+    `scripts/recognition-gate.mjs`.
+  - `MAX_TOOL_JSON_BYTES = 4,194,304` (4 MiB) for tooling JSON and JSONL readers:
+    `scripts/fee-inventory.mjs`, `scripts/mutate.mjs`, `scripts/shape-diff.mjs`, and
+    `scripts/timings.mjs`.
+- **Safe regular-file checks before parsing**: `readBoundedText` opens read-only with
+  `O_NOFOLLOW | O_NONBLOCK`, checks `lstat` and `fstat` regular-file status, device/inode identity,
+  and bounded size before reading, verifies descriptor size matches bytes read after reading
+  (plus single-link and resolved-directory checks when `requireSingleLink` or `requireRealDir`
+  is set), rejects leading UTF-8 BOM bytes (`0xEF 0xBB 0xBF` / `U+FEFF`), decodes strict UTF-8,
+  and rejects trailing non-whitespace tokens after a completed top-level JSON value while
+  accepting valid JSON up to and including the exact byte and depth caps.
+- **One refusal text**: Every rejection by the shared loader raises `BoundedJsonRefusal` with the
+  value-free message `"Refused: saved JSON file rejected by bounded loader."` (`BOUNDED_JSON_REFUSAL`)
+  and exits with code `2` without printing paths or file contents (`scripts/dry-run-status.mjs`
+  retains its fixed stdout-only `status: error` / `audit: dry-run-status` lines and exit `2`).
+- **Semantic type-reference bound**: `scripts/shape-diff.mjs` enforces the same
+  `MAX_JSON_DEPTH = 64` cap on semantic type-reference traversal in `structure` (tracking active
+  stack depth plus memoized subtree height) and recursive `typeDiff` comparison, raising
+  `BoundedJsonRefusal` (`BOUNDED_JSON_REFUSAL`, exit `2`) when exceeded.

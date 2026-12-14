@@ -1,9 +1,8 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { MAX_SAVED_JSON_BYTES, readBoundedText } from "./bounded-json.mjs";
 import { parseExactJSON } from "./exact-integer-json.mjs";
 
-const maxBytes = 65_536;
 const accepted = { blocked: " --file", done: " --file --ask", error: "" };
 
 function parseArgs(args) {
@@ -24,29 +23,8 @@ function parseArgs(args) {
 }
 
 function readObject(path) {
-  const entry = lstatSync(path, { bigint: true });
-  if (!entry.isFile() || entry.size > BigInt(maxBytes)) return false;
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const actual = fstatSync(fd, { bigint: true });
-    if (!actual.isFile() || actual.dev !== entry.dev || actual.ino !== entry.ino || actual.size > BigInt(maxBytes)) {
-      return false;
-    }
-
-    const bytes = Buffer.alloc(maxBytes);
-    let used = 0;
-    while (used < bytes.length) {
-      const read = readSync(fd, bytes, used, bytes.length - used, used);
-      if (read === 0) break;
-      used += read;
-    }
-    if (fstatSync(fd, { bigint: true }).size !== BigInt(used)) return false;
-
-    const decoded = parseExactJSON(bytes.toString("utf8", 0, used), { preserveNumberText: true });
-    return decoded !== null && typeof decoded === "object" && !Array.isArray(decoded);
-  } finally {
-    closeSync(fd);
-  }
+  const decoded = parseExactJSON(readBoundedText(path, { maxBytes: MAX_SAVED_JSON_BYTES }), { preserveNumberText: true });
+  return decoded !== null && typeof decoded === "object" && !Array.isArray(decoded);
 }
 
 export function runDryRunStatus(args, stdout) {

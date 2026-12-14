@@ -181,7 +181,7 @@ describe("ledger file access boundary", () => {
     symlinkSync(sentinel, limits);
     const alias = capture(() => invoke(["--data-dir", area, "--spend", "0.6"]));
     expect(openedPaths(alias.events)).toEqual([]);
-    expect(alias.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: limits.\n" });
+    expect(alias.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: saved JSON file rejected by bounded loader.\n" });
     expect(existsSync(ledger)).toBe(false);
     rmSync(limits);
     linkSync(sentinel, limits);
@@ -296,12 +296,12 @@ describe("ledger refusal branches", () => {
   });
 
   it("rejects a synthetic physical parent change before open or before any data transfer", () => {
-    for (const [mismatchAt, opened] of [[2, []], [3, [ledger]]] as const) {
+    for (const [mismatchAt, opened] of [[2, []], [3, []], [4, []], [5, [ledger]]] as const) {
       let calls = 0;
       trace.hooks.set("realpathSync", ([path], original) =>
         path === area && ++calls === mismatchAt ? join(area, "synthetic-other-parent") : original());
       const result = capture(() => invoke(["--data-dir", area]));
-      expect(result.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: file identity.\n" });
+      expect(result.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: data directory.\n" });
       expect(openedPaths(result.events)).toEqual(opened);
       expect(dataTransfers(result.events)).toEqual([]);
       if (existsSync(ledger)) {
@@ -387,7 +387,7 @@ describe("saved limits byte cap", () => {
   it("rejects an oversized file before opening it and accepts exactly the cap", () => {
     writeFileSync(limits, floor.padEnd(cap + 1, " "));
     const refused = capture(() => invoke(["--data-dir", area]));
-    expect(refused.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: limits.\n" });
+    expect(refused.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: saved JSON file rejected by bounded loader.\n" });
     expect(openedPaths(refused.events)).toEqual([]);
     expect(existsSync(ledger)).toBe(false);
 
@@ -410,7 +410,7 @@ describe("saved limits byte cap", () => {
         return ++checks === growthAt ? withMetadata(actual, { size: BigInt(cap + 1) }) : actual;
       });
       const refused = capture(() => invoke(["--data-dir", area]));
-      expect(refused.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: limits.\n" });
+      expect(refused.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: saved JSON file rejected by bounded loader.\n" });
       expect(openedPaths(refused.events)).toEqual([limits]);
       expect(refused.events.filter(([name]) => name === "readSync").map(([, , , , length]) => length))
         .toEqual(readsExpected);
@@ -483,8 +483,20 @@ describe("saved limits reads and ledger directory boundaries", () => {
     });
     const result = capture(() => invoke(["--data-dir", area]));
     expect(readPositions(result.events)).toEqual([[0, 0], [floor.length, floor.length]]);
-    expect(result.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: limits.\n" });
+    expect(result.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: saved JSON file rejected by bounded loader.\n" });
     expect(openedPaths(result.events)).toEqual([limits]);
+    expect(parser).not.toHaveBeenCalled();
+    expect(existsSync(ledger)).toBe(false);
+
+    trace.hooks.clear();
+    let eofSent = false;
+    trace.hooks.set("readSync", ([, bytes, offset, _len, position]) => {
+      if (Number(position) > 0 || eofSent) return 0;
+      eofSent = true;
+      return Buffer.from(floor.slice(0, 5)).copy(bytes as Buffer, Number(offset));
+    });
+    const shortEof = capture(() => invoke(["--data-dir", area]));
+    expect(shortEof.value).toEqual({ exit: 2, stdout: "", stderr: "Refused: saved JSON file rejected by bounded loader.\n" });
     expect(parser).not.toHaveBeenCalled();
     expect(existsSync(ledger)).toBe(false);
   });

@@ -132,9 +132,9 @@ describe("saved channels recognition gate", () => {
     const source = readFileSync(new URL("../scripts/recognition-gate.mjs", import.meta.url), "utf8");
     const imports = Array.from(source.matchAll(/^import (.+) from "([^"]+)";$/gm), match => match.slice(1));
     expect(imports).toEqual([
-      ['{ readFileSync }', 'node:fs'],
       ['{ resolve }', 'node:path'],
       ['{ pathToFileURL }', 'node:url'],
+      ['{ BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText }', './bounded-json.mjs'],
       ['{ exactInteger, parseExactJSON, UNPARSED }', './exact-integer-json.mjs'],
     ]);
     expect(source).not.toMatch(/settled\.json|CHANNELS-BODY|\b(?:fetch|require|Bun|Deno|eval)\s*\(|\bimport\s*\(|https?:|wss?:/);

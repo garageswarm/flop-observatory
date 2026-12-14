@@ -82,8 +82,8 @@
   {
     "id": "compare-allows-local-path-in-captured-by",
     "file": "src/compare-dashboard.ts",
-    "find": "  if (LOCAL_PATH_RE.test(capturedBy)) refuse(\"captured_by must not disclose local machine paths\");",
-    "replace": "  if (false && LOCAL_PATH_RE.test(capturedBy)) refuse(\"captured_by must not disclose local machine paths\");",
+    "find": "  if (hasAbsoluteLocalPath(capturedBy)) refuse(\"captured_by must not disclose local machine paths\");",
+    "replace": "  if (false && hasAbsoluteLocalPath(capturedBy)) refuse(\"captured_by must not disclose local machine paths\");",
     "test": "test/compare-dashboard.test.ts",
     "why": "captured_by must never leak local host paths."
   },

@@ -250,6 +250,19 @@ describe("buildPublicSite and renderLivePage", () => {
     // 3. Bare 64-hex detected directly by findDeniedAccounts
     const hits = findDeniedAccounts([["index.html", `<p>${ss58Lab}</p>`]], ours);
     expect(hits).toEqual([{ file: "index.html", count: 1 }]);
+
+    const simulatedHex = madeSeed("offline example alpha").toString("hex");
+    const simulatedAddress = madeSs58("offline example beta");
+    const syntheticDenied = new Set([simulatedHex, simulatedAddress]);
+    const rendered: Array<readonly [string, string]> = [
+      ["hex-example.txt", "a" + simulatedHex + "f"],
+      ["ss58-example.txt", "x" + simulatedAddress + "x"],
+      ["other-example.txt", madeSs58("offline example gamma")],
+    ];
+    expect(findDeniedAccounts(rendered, syntheticDenied)).toEqual([
+      { file: "hex-example.txt", count: 1 },
+      { file: "ss58-example.txt", count: 1 },
+    ]);
   });
 
   it("highlights reset_detected and conflicts while returning exit 3", () => {

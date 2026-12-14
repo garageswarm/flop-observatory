@@ -24,10 +24,17 @@
 // A test status vitest has but this file does not know, a missing time, or a config that sets
 // workers (which this file does not read) is an error: a number is never guessed, and the report
 // then says `timings: none`.
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import os from "node:os";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  BOUNDED_JSON_REFUSAL,
+  BoundedJsonRefusal,
+  loadBoundedJson,
+  MAX_TOOL_JSON_BYTES,
+  readBoundedText,
+} from "./bounded-json.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** A vitest config that names any of these sets how many workers run: this writer does not read it. */
@@ -81,21 +88,27 @@ export function timingsText(t) {
   return `{\n${lines.join("\n")}\n  "files": [\n${body}\n  ]\n}\n`;
 }
 
-function main(argv) {
+export function runTimingsCli(argv, stderr = process.stderr) {
   const [resultPath, outPath, sourceSha, configArg] = argv;
   if (!resultPath || !outPath || !sourceSha) {
-    process.stderr.write("usage: node scripts/timings.mjs <vitest.json> <timings.json> <source_sha> [<vitest config>]\n");
+    stderr.write("usage: node scripts/timings.mjs <vitest.json> <timings.json> <source_sha> [<vitest config>]\n");
     return 2;
   }
   try {
-    const config = readFileSync(configArg ?? resolve(PKG, "vitest.config.ts"), "utf8");
-    const result = JSON.parse(readFileSync(resultPath, "utf8"));
+    const config = readBoundedText(configArg ?? resolve(PKG, "vitest.config.ts"), { maxBytes: MAX_TOOL_JSON_BYTES });
+    const result = loadBoundedJson(resultPath, { maxBytes: MAX_TOOL_JSON_BYTES });
     writeFileSync(outPath, timingsText(timingsOf(result, { sourceSha, config })));
     return 0;
   } catch (e) {
-    process.stderr.write(`timings: ${e?.message ?? e}\n`);
+    if (e instanceof BoundedJsonRefusal) {
+      stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      return 2;
+    }
+    stderr.write(`timings: ${e?.message ?? e}\n`);
     return 1;
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  process.exitCode = runTimingsCli(process.argv.slice(2), process.stderr);
+}

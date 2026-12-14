@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { parseExactJSON } from "./exact-integer-json.mjs";
 
 const decimal = /^(0|[1-9][0-9]*)(?:\.([0-9]{1,18}))?(?![\s\S])/;
@@ -48,9 +48,9 @@ export function runFaucetLimitsCli(args, stdout, stderr) {
   }
   let report;
   try {
-    report = renderFloor(readFileSync(path, "utf8"), spend);
-  } catch {
-    stderr.write("Refused: expected a readable saved limits JSON file.\n");
+    report = renderFloor(readBoundedText(path), spend);
+  } catch (error) {
+    stderr.write(error instanceof BoundedJsonRefusal ? `${BOUNDED_JSON_REFUSAL}\n` : "Refused: expected a readable saved limits JSON file.\n");
     return 2;
   }
   stdout.write(report);

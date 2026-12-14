@@ -42,8 +42,15 @@
 // shapes/diff-tzkv-runtime-1014031-flop-testnet-1014035.txt is its output from the fifth to the sixth,
 // the line of testnet's chain, held to a fresh run by test/runtime-1014035.test.ts.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import {
+  BOUNDED_JSON_REFUSAL,
+  BoundedJsonRefusal,
+  MAX_JSON_DEPTH,
+  MAX_TOOL_JSON_BYTES,
+  parseBoundedJson,
+  readBoundedText,
+} from "./bounded-json.mjs";
 
 /** The one shape format this diff reads, as src/scale/shape.ts writes it. */
 export const SHAPE_SCHEMA = "flop-observatory/decoder-shape@5";
@@ -64,16 +71,23 @@ export function structure(types) {
   const memo = new Map();
   /** The form of a type at this place, and the highest place on the stack any of its back steps reaches. */
   const visit = (name, stack) => {
-    if (memo.has(name)) return { h: memo.get(name), low: Infinity };
-    const t = types[name];
-    if (t === undefined) return { h: `unknown ${plainName(name)}`, low: Infinity };
+    if (stack.length > MAX_JSON_DEPTH) throw new BoundedJsonRefusal();
+    if (memo.has(name)) {
+      const cached = memo.get(name);
+      if (stack.length + cached.height > MAX_JSON_DEPTH) throw new BoundedJsonRefusal();
+      return { h: cached.h, low: Infinity, height: cached.height };
+    }
+    const t = Object.hasOwn(types, name) ? types[name] : undefined;
+    if (t === undefined) return { h: `unknown ${plainName(name)}`, low: Infinity, height: 0 };
     const at = stack.indexOf(name);
-    if (at >= 0) return { h: `recursive ${stack.length - at}`, low: at };
+    if (at >= 0) return { h: `recursive ${stack.length - at}`, low: at, height: 0 };
     const next = [...stack, name];
     let low = Infinity;
+    let maxChildHeight = -1;
     const of = (n) => {
       const r = visit(n, next);
       if (r.low < low) low = r.low;
+      if (r.height > maxChildHeight) maxChildHeight = r.height;
       return r.h;
     };
     const fields = (fs) => fs.map((f) => `${f.name ?? ""}:${of(f.type)}`).join(",");
@@ -87,11 +101,12 @@ export function structure(types) {
     else if (t.kind === "compact") text = `compact ${of(t.type)}`;
     else text = `kind ${t.kind}`;
     const h = createHash("sha256").update(text).digest("hex");
+    const height = maxChildHeight < 0 ? 0 : maxChildHeight + 1;
     // Cyclic: a back step was taken somewhere below, so the form depends on where the walk entered
     // the cycle. Only a form with no back step is the same from every place, and only it is kept.
     const cyclic = low !== Infinity;
-    if (!cyclic) memo.set(name, h);
-    return { h, low };
+    if (!cyclic) memo.set(name, { h, height });
+    return { h, low, height };
   };
   return (name) => visit(name, []).h;
 }
@@ -307,8 +322,9 @@ export function checkShape(s, name) {
 export function readShape(text, name) {
   let s;
   try {
-    s = JSON.parse(text);
-  } catch {
+    s = parseBoundedJson(text, { maxBytes: MAX_TOOL_JSON_BYTES });
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) throw error;
     throw new ShapeRefused(`${name}: not JSON`);
   }
   return checkShape(s, name);
@@ -324,7 +340,7 @@ export function shapeDiff(a, b) {
   const seen = new Set();
   const fieldList = (fs) => fs.map((f) => `${f.name ?? "_"}: ${plainName(f.type)}`).join(", ");
   /** The differences between two lists of fields, compared by name and position, then type by type. */
-  const fieldsDiff = (fa, fb, label) => {
+  const fieldsDiff = (fa, fb, label, depth = 0) => {
     const na = fa.map((f) => f.name ?? "_").join(", ");
     const nb = fb.map((f) => f.name ?? "_").join(", ");
     if (na !== nb) {
@@ -332,9 +348,9 @@ export function shapeDiff(a, b) {
       return;
     }
     // A lone unnamed field (a pallet's events inside the outer event enum) adds nothing to the label.
-    fa.forEach((f, i) => typeDiff(f.type, fb[i].type, f.name !== null ? `${label}.${f.name}` : fa.length === 1 ? label : `${label}.${i}`));
+    fa.forEach((f, i) => typeDiff(f.type, fb[i].type, f.name !== null ? `${label}.${f.name}` : fa.length === 1 ? label : `${label}.${i}`, depth));
   };
-  const variantsDiff = (va, vb, label, what) => {
+  const variantsDiff = (va, vb, label, what, depth = 0) => {
     const byName = (vs) => new Map(vs.map((v) => [v.name, v]));
     const ma = byName(va);
     const mb = byName(vb);
@@ -344,31 +360,32 @@ export function shapeDiff(a, b) {
       const y = mb.get(n);
       if (y === undefined) continue;
       if (x.index !== y.index) out.add(`${label}: ${what} ${n} moved from index ${x.index} to index ${y.index}`);
-      fieldsDiff(x.fields, y.fields, `${label} ${what} ${n}`);
+      fieldsDiff(x.fields, y.fields, `${label} ${what} ${n}`, depth);
     }
   };
   /** The differences between two types, by structure, followed to where they are, each pair of types once. */
-  const typeDiff = (x, y, label) => {
+  const typeDiff = (x, y, label, depth = 0) => {
+    if (depth > MAX_JSON_DEPTH) throw new BoundedJsonRefusal();
     if (sa(x) === sb(y)) return;
     const key = JSON.stringify([x, y]);
     if (seen.has(key)) return;
     seen.add(key);
-    const ta = a.types[x];
-    const tb = b.types[y];
+    const ta = Object.hasOwn(a.types, x) ? a.types[x] : undefined;
+    const tb = Object.hasOwn(b.types, y) ? b.types[y] : undefined;
     if (ta === undefined || tb === undefined || ta.kind !== tb.kind || ta.path.join("::") !== tb.path.join("::")) {
       out.add(`${label}: type was ${plainName(x)}, now ${plainName(y)}`);
       return;
     }
-    if (ta.kind === "composite") fieldsDiff(ta.fields, tb.fields, label);
-    else if (ta.kind === "variant") variantsDiff(ta.variants, tb.variants, label, "variant");
-    else if (ta.kind === "sequence") typeDiff(ta.element, tb.element, `${label} each`);
-    else if (ta.kind === "compact") typeDiff(ta.type, tb.type, `${label} inner`);
+    if (ta.kind === "composite") fieldsDiff(ta.fields, tb.fields, label, depth + 1);
+    else if (ta.kind === "variant") variantsDiff(ta.variants, tb.variants, label, "variant", depth + 1);
+    else if (ta.kind === "sequence") typeDiff(ta.element, tb.element, `${label} each`, depth + 1);
+    else if (ta.kind === "compact") typeDiff(ta.type, tb.type, `${label} inner`, depth + 1);
     else if (ta.kind === "array") {
       if (ta.len !== tb.len) out.add(`${label}: length was ${ta.len}, now ${tb.len}`);
-      else typeDiff(ta.element, tb.element, `${label} element`);
+      else typeDiff(ta.element, tb.element, `${label} element`, depth + 1);
     } else if (ta.kind === "tuple") {
       if (ta.types.length !== tb.types.length) out.add(`${label}: type was ${plainName(x)}, now ${plainName(y)}`);
-      else ta.types.forEach((t, i) => typeDiff(t, tb.types[i], `${label}.${i}`));
+      else ta.types.forEach((t, i) => typeDiff(t, tb.types[i], `${label}.${i}`, depth + 1));
     } else out.add(`${label}: type was ${plainName(x)}, now ${plainName(y)}`);
   };
   const same = (label, x, y) => {
@@ -441,18 +458,20 @@ export function shapeDiff(a, b) {
 export const shapeDiffText = (oldText, newText, names = ["the old shape file", "the new shape file"]) => `${shapeDiff(readShape(oldText, names[0]), readShape(newText, names[1])).join("\n")}\n`;
 
 /** The command: the output on stdout and exit 0, or one line on stderr and exit 2. */
-export function main(args, read = (p) => readFileSync(p, "utf8")) {
+export function main(args, read = (p) => readBoundedText(p, { maxBytes: MAX_TOOL_JSON_BYTES })) {
   if (args.length !== 2) return { code: 2, stderr: "usage: node scripts/shape-diff.mjs <old shape file> <new shape file>\n", stdout: "" };
   try {
     const texts = args.map((p) => {
       try {
         return read(p);
-      } catch {
+      } catch (error) {
+        if (error instanceof BoundedJsonRefusal) throw error;
         throw new ShapeRefused(`${p}: cannot be read`);
       }
     });
     return { code: 0, stdout: shapeDiffText(texts[0], texts[1], args), stderr: "" };
   } catch (e) {
+    if (e instanceof BoundedJsonRefusal) return { code: 2, stdout: "", stderr: `${BOUNDED_JSON_REFUSAL}\n` };
     if (e instanceof ShapeRefused) return { code: 2, stdout: "", stderr: `shape-diff refused ${e.message}\n` };
     throw e;
   }

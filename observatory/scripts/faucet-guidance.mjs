@@ -1,7 +1,15 @@
 // Render only saved faucet reward guidance; there is no network or wallet operation here.
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { hasAbsoluteLocalPath } from "../src/compare-provenance.ts";
+import {
+  assertBoundedJsonText,
+  BOUNDED_JSON_REFUSAL,
+  BoundedJsonRefusal,
+  MAX_JSON_DEPTH,
+  MAX_SAVED_JSON_BYTES,
+  readBoundedText,
+} from "./bounded-json.mjs";
 
 const anchors = [
   ["Spend", "inference from an independent miner"],
@@ -19,12 +27,20 @@ function sentences(text) {
   return [...text.matchAll(/[\s\S]*?\.(?=\s|$)/g)].map(match => match[0].trim());
 }
 
+class GuidancePathRefusal extends Error {}
+
 function shown(matches) {
-  return matches.length === 1 ? "“" + matches[0] + "”" : "UNKNOWN";
+  if (matches.length !== 1) return "UNKNOWN";
+  const [sentence] = matches;
+  if (hasAbsoluteLocalPath(sentence)) {
+    throw new GuidancePathRefusal("Refused: saved guidance quotation contains a local path.");
+  }
+  return "“" + sentence + "”";
 }
 
 function refillRule(text) {
   if (typeof text !== "string") return "UNKNOWN";
+  assertBoundedJsonText(text, { maxBytes: MAX_SAVED_JSON_BYTES, maxDepth: MAX_JSON_DEPTH });
   let rule;
   try {
     // Protect bare JSON number tokens before JSON.parse sees them. Strings are
@@ -35,8 +51,9 @@ function refillRule(text) {
         ? token
         : JSON.stringify(token));
     rule = JSON.parse(exactText)?.faucet?.agent?.refillRule;
+  } catch {
+    return "UNKNOWN";
   }
-  catch { return "UNKNOWN"; }
 
   // The response must name finalized spend and the refill minimum explicitly.
   // Preserve decimal strings instead of converting them to floating-point numbers.
@@ -68,8 +85,12 @@ export function renderFaucetGuidance(text, limitsText) {
 }
 
 export function readGuidance(path) {
-  try { return readFileSync(path, "utf8"); }
-  catch { return undefined; }
+  try {
+    return readBoundedText(path, { maxBytes: MAX_SAVED_JSON_BYTES, allowMissing: true });
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) throw error;
+    return undefined;
+  }
 }
 
 export function runFaucetGuidanceCli(args, stdout, stderr) {
@@ -78,8 +99,20 @@ export function runFaucetGuidanceCli(args, stdout, stderr) {
     stderr.write("Usage: node scripts/faucet-guidance.mjs <saved guidance file> [saved limits JSON]\n");
     return 2;
   }
-  stdout.write(renderFaucetGuidance(readGuidance(path), limitsPath === undefined ? undefined : readGuidance(limitsPath)));
-  return 0;
+  try {
+    stdout.write(renderFaucetGuidance(readGuidance(path), limitsPath === undefined ? undefined : readGuidance(limitsPath)));
+    return 0;
+  } catch (error) {
+    if (error instanceof BoundedJsonRefusal) {
+      stderr.write(`${BOUNDED_JSON_REFUSAL}\n`);
+      return 2;
+    }
+    if (error instanceof GuidancePathRefusal) {
+      stderr.write(error.message + "\n");
+      return 2;
+    }
+    throw error;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
