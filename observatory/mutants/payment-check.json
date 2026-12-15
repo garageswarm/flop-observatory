@@ -30,5 +30,53 @@
     "replace": "false",
     "test": "test/payment-receipt-evidence.test.ts",
     "why": "Use a recorded direct parent link when the reported head is a child of the payment block."
+  },
+  {
+    "id": "receipt-integer-token",
+    "file": "src/payment-receipt.ts",
+    "find": "value instanceof JsonNumberToken ? heightFromText(value.text, \"decimal\") : null",
+    "replace": "value instanceof JsonNumberToken ? Number(value.text) : null",
+    "test": "test/payment-receipt.test.ts",
+    "why": "Check the original number spelling and safe range before comparing receipt claims."
+  },
+  {
+    "id": "receipt-number-is-not-object",
+    "file": "src/payment-receipt.ts",
+    "find": " && !(value instanceof JsonNumberToken)",
+    "replace": "",
+    "test": "test/payment-receipt.test.ts",
+    "why": "A retained number token cannot stand in for a receipt object."
+  },
+  {
+    "id": "receipt-null-object",
+    "file": "src/payment-receipt.ts",
+    "find": "return value !== null && typeof value === \"object\"",
+    "replace": "return value !== undefined && typeof value === \"object\"",
+    "test": "test/payment-receipt.test.ts",
+    "why": "A null document has a regular receipt refusal."
+  },
+  {
+    "id": "receipt-missing-settlement-field",
+    "file": "src/payment-receipt.ts",
+    "find": "number | null {\n  if (value === undefined || value === null) return null;",
+    "replace": "number | null {\n  if (value === null) return null;",
+    "test": "test/payment-receipt.test.ts",
+    "why": "A missing numeric locator stays unknown."
+  },
+  {
+    "id": "receipt-zero-settlement-field",
+    "file": "src/payment-receipt.ts",
+    "find": "heightFromText(value.text, \"decimal\")",
+    "replace": "heightFromText(value.text, \"decimal\", 1)",
+    "test": "test/payment-receipt.test.ts",
+    "why": "A zero token is a valid integer, including event index zero."
+  },
+  {
+    "id": "receipt-largest-safe-integer",
+    "file": "src/height.ts",
+    "find": "value >= min && value <= max",
+    "replace": "value >= min && value < max",
+    "test": "test/payment-receipt.test.ts",
+    "why": "The largest safe integer is accepted as a receipt token."
   }
 ]

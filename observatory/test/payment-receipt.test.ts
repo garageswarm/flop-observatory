@@ -506,7 +506,7 @@ describe("check-payment external session receipt checking", () => {
     const importMatches = [...source.matchAll(/^\s*import\s+[^;]*?\s+from\s+["']([^"']+)["'];?/gm)].map((m) => m[1]);
     expect(importMatches.length).toBeGreaterThan(0);
     for (const mod of importMatches) {
-      expect(["./files.js", "./own.js", "./transport.js"]).toContain(mod);
+      expect(["./files.js", "./height.js", "./json-number.js", "./own.js", "./transport.js"]).toContain(mod);
     }
     expect(source).not.toMatch(/https?:\/\/|wss?:\/\//i);
     expect(source).not.toMatch(/\b(child_process|spawn|exec|fetch|WebSocket)\b/);
@@ -712,6 +712,29 @@ describe("check-payment external session receipt checking", () => {
     });
     expect(escrowStates.length).toBe(3);
     expect(escrowsBefore[0]?.state).toBe("unverified");
+  });
+
+  it.each(["settledBlock", "eventIndex"])("receipt refuses a noncanonical or unsafe %s before comparing it", (field) => {
+    const dir = join(FIXTURES_DIR, "payment-396572-with-channel");
+    const template = JSON.stringify(makeReceipt());
+    for (const token of ["1.00000000000000001", "1e0", "9007199254740992"]) {
+      const json = template.replace(`"${field}":null`, `"${field}":${token}`);
+      const file = writeReceipt(json);
+      expect(() => checkPayment(dir, CH396572, "2.975", file), token).toThrow(
+        `receipt refused: invalid flopSettlement.${field}`,
+      );
+    }
+  });
+
+  it("receipt refuses number tokens where it expects objects", () => {
+    const dir = join(FIXTURES_DIR, "payment-396572-with-channel");
+    for (const [field, error] of [
+      ["request", "invalid request"],
+      ["flopSettlement", "missing flopSettlement object"],
+    ] as const) {
+      const file = writeReceipt(makeReceipt({ root: { [field]: 0 } }));
+      expect(() => checkPayment(dir, CH396572, "2.975", file)).toThrow(`receipt refused: ${error}`);
+    }
   });
 
   it("receipt reader refuses invalid files, malformed JSON, duplicate keys, wrong schema, and invalid field types", async () => {
@@ -1002,5 +1025,77 @@ describe("check-payment external session receipt checking", () => {
         expect(c.evidence.startsWith("receipt's word only; "), f).toBe(true);
       }
     });
+  });
+});
+
+
+const receipt396572Dir = join(FIXTURES_DIR, "payment-396572-with-channel");
+const receipt318078Dir = join(FIXTURES_DIR, "payment-318078");
+// This absent-channel receipt fixture is made data, not a recorded channel.
+const ABSENT_RECEIPT_CHANNEL = `0x${Buffer.from("fixture:ABSENT-RECEIPT-CHANNEL").toString("hex").padEnd(64, "0")}`;
+const maxSafeIntegerToken = "9007199254740991";
+type ReceiptFields = Record<string, string | undefined>;
+function receiptSettlement(over: ReceiptFields, gen = TESTNET_GENESIS, ch = CH396572): string {
+  const f: ReceiptFields = { genesis: '"' + gen + '"', channelId: '"' + ch + '"', settledBlock: "396572", settledBlockHash: '"' + "0x22f85019bd7233ff879c5661bd899b3170ce7939c7df95f6c536b81835fd4fe3" + '"',
+    eventIndex: "11", agent: "null", miner: "null", modelHash: "null", aggregateGn: '"688"', minerPaid: "null", burned: '"0"',
+    escrow: "null", settleTx: "null", cooperative: "true", complete: "false", completeWith: '"x"', ...over };
+  return "{" + Object.entries(f).filter(([, v]) => v !== undefined).map(([k, v]) => '"' + k + '":' + v).join(",") + "}";
+}
+function receiptDocument(s: string, top = ""): string { return '{"v":"justweight-receipt/1","flopSettlement":' + s + top + "}"; }
+const full = ',"request":{"maxUsd":"0","budget":512},"caps":{"a":1},"route":{"b":2},"cost":{"chargedUsd":"0","chargedFlop":"1","escrowFlop":"2"},"outputSha256":"o","prev":"p","hash":"h"';
+const nulls = ',"request":null,"caps":null,"route":null,"cost":null,"outputSha256":null';
+const receiptContractCases: [string, string, string, string][] = [
+  ["null doc", receipt396572Dir, CH396572, "null"],
+  ["malformed", receipt396572Dir, CH396572, "{"],
+  ["array doc", receipt396572Dir, CH396572, "[1]"],
+  ["settlement null", receipt396572Dir, CH396572, '{"v":"justweight-receipt/1","flopSettlement":null}'],
+  ["settlement number", receipt396572Dir, CH396572, '{"v":"justweight-receipt/1","flopSettlement":5}'],
+  ["exact full", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({}), full)],
+  ["exact nulls", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({}), nulls)],
+  ["eventIndex zero", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ eventIndex: "0" }))],
+  ["settledBlock zero", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ settledBlock: "0" }))],
+  ["eventIndex minus zero", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ eventIndex: "-0" }))],
+  ["settledBlock max safe", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ settledBlock: maxSafeIntegerToken }))],
+  ["settledBlock key missing", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ settledBlock: undefined }))],
+  ["eventIndex key missing", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ eventIndex: undefined }))],
+  ["three null", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ settledBlock: "null", settledBlockHash: "null", eventIndex: "null" }))],
+  ["block null others set", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ settledBlock: "null" }))],
+  ["hash null others set", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ settledBlockHash: "null" }))],
+  ["index null others set", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ eventIndex: "null" }))],
+  ["modelHash text", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ modelHash: '"model-description"' }))],
+  ["modelHash hash", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ modelHash: '"0x' + "ab".repeat(32) + '"' }))],
+  ["all party fields", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ agent: '"0x' + "33".repeat(32) + '"', miner: '"0x' + "44".repeat(32) + '"', minerPaid: '"1"', escrow: '"2"', settleTx: '"t"', cooperative: "false", complete: "true" }))],
+  ["wrong genesis", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({}, "0x" + "11".repeat(32)))],
+  ["wrong channel", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({}, TESTNET_GENESIS, OTHER_CHANNEL))],
+  ["bad maxUsd", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({}), ',"request":{"maxUsd":5}')],
+  ["bad chargedUsd", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({}), ',"cost":{"chargedUsd":5}')],
+  ["bad chargedFlop", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({}), ',"cost":{"chargedFlop":5}')],
+  ["bad escrowFlop", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({}), ',"cost":{"escrowFlop":5}')],
+  ["bad schema", receipt396572Dir, CH396572, '{"v":"other","flopSettlement":{}}'],
+  ["no settled event", receipt318078Dir, ABSENT_RECEIPT_CHANNEL, receiptDocument(receiptSettlement({ settledBlock: "318078", settledBlockHash: '"' + "0x5157e6285d1ea28ea523ea49cdfc8248a1e1214c4c68c1ad9e503f8b013b048d" + '"', eventIndex: "5", minerPaid: '"100"', escrow: '"200"' }, TESTNET_GENESIS, ABSENT_RECEIPT_CHANNEL), full)],
+  ["optional fields null", receipt396572Dir, CH396572, receiptDocument(receiptSettlement({ burned: "null", aggregateGn: '""', cooperative: "null", completeWith: "null", complete: "null" }))],
+  ["no settled event nulls", receipt318078Dir, ABSENT_RECEIPT_CHANNEL, receiptDocument(receiptSettlement({ settledBlock: "null", settledBlockHash: "null", eventIndex: "null" }, TESTNET_GENESIS, ABSENT_RECEIPT_CHANNEL))],
+];
+
+describe("external receipt result contract", () => {
+  it.each(receiptContractCases)("preserves the receipt result for %s", (name, dir, channel, text) => {
+    const file = writeReceipt(text);
+    const amount = dir === receipt318078Dir ? "0.085" : "2.975";
+    const outcome = (() => {
+      try {
+        return { report: checkPayment(dir, channel, amount, file).receipt };
+      } catch (error) {
+        if (!(error instanceof Error)) throw error;
+        return { refusal: error.message, type: error.name };
+      }
+    })();
+    expect(outcome, name).toMatchSnapshot();
+  });
+
+  it("reports the exact refusal for an unreadable receipt path", () => {
+    const directory = makeTempDir("obs-unreadable-receipt-");
+    expect(() => checkPayment(receipt396572Dir, CH396572, "2.975", directory)).toThrow(
+      /^receipt refused: cannot read regular file$/,
+    );
   });
 });

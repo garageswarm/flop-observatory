@@ -1,5 +1,7 @@
 // Local reader and comparer for external session receipts built from the documented field shape.
 import { readRegularFile } from "./files.js";
+import { heightFromText } from "./height.js";
+import { JsonNumberToken } from "./json-number.js";
 import { own } from "./own.js";
 import { strictJson } from "./transport.js";
 
@@ -51,7 +53,7 @@ export interface ChainFactsForReceipt {
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof JsonNumberToken);
 }
 
 function parseOptionalObject(value: unknown, name: string): Record<string, unknown> | null {
@@ -62,7 +64,8 @@ function parseOptionalObject(value: unknown, name: string): Record<string, unkno
 
 function parseOptionalInt(value: unknown, name: string): number | null {
   if (value === undefined || value === null) return null;
-  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+  const number = value instanceof JsonNumberToken ? heightFromText(value.text, "decimal") : null;
+  if (number !== null) return number;
   throw Error("receipt refused: invalid " + name);
 }
 
@@ -153,7 +156,7 @@ export function checkPaymentReceipt(receiptPath: string, chain: ChainFactsForRec
   } catch {
     throw Error("receipt refused: cannot read regular file");
   }
-  const parsed = strictJson(bytes);
+  const parsed = strictJson(bytes, true);
   if ("problem" in parsed) throw Error("receipt refused: " + parsed.problem);
   if (!isPlainObject(parsed.value)) throw Error("receipt refused: expected a JSON object");
 
