@@ -1851,3 +1851,63 @@ The purchase ledger checks the identity of the data directory before reading sav
 ## Checking an offline dry run
 
 The dry run reports its status without printing file contents or paths. It checks the saved file only when you supply --ask.
+
+## Find a sampled channel exit without a block number
+
+If you have a channel ID but no closing block, use the sampled reader to find two adjacent heights where the channel changed from `Open` to `Settling` or `Closed`. The sampled reader takes decoded observations and opens no network connection.
+
+### Try a sampled search offline
+
+From `observatory/` with dependencies installed, run this sampled example using invented hashes and channel data.
+
+```sh
+npm run build
+node --input-type=module <<'JS'
+import { readSampledClosures, sampledResultText } from './dist/close-read.js'
+
+const id = n => '0x' + n.toString(16).padStart(64, '0')
+const channel = id(8)
+const states = [null, null, 'PendingAck', 'Open', 'Open', 'Settling']
+const source = {
+  async finalized() { return { height: 5, hash: id(5) } },
+  async probe(key, height) {
+    if (key !== channel || height < 1 || height > 5) throw Error('Missing sampled read')
+    const variant = states[height]
+    const value = variant === null ? null : {
+      agent: id(6), miner: id(7), opened_at: 2, state: { variant }
+    }
+    return { channel, height, hash: id(height), parent: id(height - 1), value }
+  },
+  async block(hash) {
+    if (hash !== id(5)) throw Error('Missing sampled block')
+    return { hash, calls: [], events: [] }
+  }
+}
+const rows = await readSampledClosures([{ channel, start: 1 }], source)
+const [row] = rows
+for (const name of ['creationBoundary', 'ackBoundary', 'boundary']) {
+  const edge = row[name]
+  if (edge) console.log('sampled', name, edge.from, '->', edge.height)
+}
+JS
+```
+
+The sampled example prints these three lines after the build.
+
+```text
+sampled creationBoundary 1 -> 2
+sampled ackBoundary 2 -> 3
+sampled boundary 4 -> 5
+```
+
+In this sampled example the channel appears at height 2, enters `Open` at 3 and leaves it at 5. The sampled block at 5 contains no events, so these observations cannot show who received funds.
+
+### Use your own sampled observations
+
+Replace the sample source with a decoded recording adapter implementing `SampleSource` in `src/close-read.ts` for the finalized head, each sampled storage value and header, and the exit block body. Return `value: null` only for observed absence and throw for a missing sampled read. If the sampled search stops, keep the original observations and identify the missing or conflicting read.
+
+For a sampled search, pass one to 16 distinct IDs as `[{ channel }]`, each written as `0x` followed by 64 lowercase hexadecimal digits. Omit `start` to use the opening height stored at the sampled head, or supply a known lower height with `[{ channel, start }]`. A null creation or acknowledgement boundary means the sampled search did not cross that phase. Changes between sampled heights can be missed, so the reader cannot establish the first exit ever.
+
+Each sampled row lists the probes, boundary heights and hashes, matching `ComputeChannel` events and calls selected by their indexes. A sampled call can have a null signer for an unsupported encoding, and same-index `Balances` events can involve other channels. The sampled reader uses the supplied block body without checking its extrinsics root.
+
+For full sampled records, replace everything after the `const rows =` line with `process.stdout.write(sampledResultText(rows))`. Save only that output in `result.txt`, one sampled JSON record per line, with build messages and instructions kept outside the file.

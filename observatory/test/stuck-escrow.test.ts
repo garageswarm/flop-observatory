@@ -924,3 +924,339 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
     expect(badRecCli.err).toContain("is not empty");
   });
 });
+
+import { readSampledClosures, sampledResultText, type SampleSource } from "../src/close-read.js";
+
+describe("sampled channel boundaries", () => {
+  const id = (n: number) => "0x" + n.toString(16).padStart(64, "0");
+  const channel = id(500);
+  const request = [{ channel }];
+  function recorder(): SampleSource {
+    return {
+      async finalized() { return { height: 24, hash: id(24) }; },
+      async probe(key, height) {
+        return { channel: key, height, hash: id(height), parent: id(height - 1),
+          value: height < 5 ? null : { agent: id(300), miner: id(301),
+            opened_at: height < 10 ? 2 : 4,
+            state: { variant: height < 10 ? "PendingAck" : height < 17 ? "Open" : "Settling" } } };
+      },
+      async block(hash) {
+        return { hash, events: [
+          { pallet: "Other", name: "Noise", fields: { channel_id: channel }, index: 0 },
+          { pallet: "ComputeChannel", name: "Noise", fields: { topic: channel }, index: 0 },
+          { pallet: "ComputeChannel", name: "CloseRequested", fields: { channel_id: channel }, index: 1 },
+          { pallet: "Balances", name: "Transfer", fields: { amount: "9007199254740993" }, index: 1 },
+          { pallet: "Balances", name: "Transfer", fields: { amount: "1" }, index: 0 }
+        ], calls: [
+          { pallet: "Other", call: "other", signer: null, encoding: "Unsigned" },
+          { pallet: "Utility", call: "batch", signer: null, encoding: "Address20" }
+        ] };
+      }
+    };
+  }
+  it("records sampled creation, acknowledgement and exit across an opened_at change", async () => {
+    const source = recorder();
+    const [row, next] = await readSampledClosures([...request, { channel: id(501), start: 11 }], source);
+    expect(row).toMatchObject({ creationBoundary: { from: 4, height: 5 }, ackBoundary: { from: 9, height: 10 },
+      boundary: { from: 16, height: 17, hash: id(17), parent: id(16) } });
+    expect(row!.events.map(e => e.name)).toEqual(["CloseRequested"]);
+    expect(row!.extrinsics).toEqual([{ index: 1, pallet: "Utility", call: "batch", signer: null, encoding: "Address20",
+      balances: [{ pallet: "Balances", name: "Transfer", fields: { amount: "9007199254740993" }, index: 1 }] }]);
+    expect(row!.scope).toContain("sampled");
+    expect(row!.scope).toContain("node supplied");
+    expect(next).toMatchObject({ creationBoundary: null, ackBoundary: null, events: [], extrinsics: [] });
+    expect(row!.probes.length).toBeLessThanOrEqual(92);
+  });
+  it("keeps a sampled pending lower probe with a different earlier opening height", async () => {
+    const [row] = await readSampledClosures([{ channel, start: 7 }], recorder());
+    expect(row).toMatchObject({ creationBoundary: null, ackBoundary: { height: 10 }, boundary: { height: 17 } });
+  });
+  for (const fault of ["missing", "reversion", "parent", "agent", "miner", "opening", "head", "height", "channel", "phase", "body", "index"]) {
+    it("refuses inconsistent sampled " + fault, async () => {
+      const source = recorder();
+      const { probe, block } = source;
+      source.probe = async (key, h) => {
+        const row = await probe(key, h);
+        if (h === 24 && fault === "head") row.hash = id(99);
+        if (h === 17 && fault === "parent") row.parent = id(99);
+        if (h === 17 && row.value) {
+          if (fault === "missing") row.value = null;
+          else if (fault === "agent") row.value.agent = id(33);
+          else if (fault === "miner") row.value.miner = id(33);
+          else if (fault === "opening") row.value.opened_at++;
+          else if (fault === "height") row.height++;
+          else if (fault === "channel") row.channel = id(33);
+          else if (fault === "phase") row.value.state.variant = "Other";
+          else if (fault === "reversion") row.value.state.variant = "PendingAck";
+        }
+        return row;
+      };
+      source.block = async hash => {
+        const body = await block(hash);
+        if (fault === "body") body.hash = id(20);
+        if (fault === "index") body.events[2]!.index = 2;
+        return body;
+      };
+      await expect(readSampledClosures([{ channel, start: 11 }], source)).rejects.toThrow(/sampled/);
+    });
+  }
+  it("limits sampled work and rejects malformed or repeated requests before reading", async () => {
+    const source = recorder();
+    const head = vi.spyOn(source, "finalized");
+    for (const bad of [[], [...request, ...request], [{ channel: "0x11" }], [{ channel, start: 1.1 }],
+      Array.from({ length: 17 }, (_, i) => ({ channel: id(i) }))]) {
+      await expect(readSampledClosures(bad, source)).rejects.toThrow(/sampled/);
+    }
+    expect(head).not.toHaveBeenCalled();
+  });
+  it("rejects sampled pending to exit without an open bracket", async () => {
+    const source = recorder();
+    const { probe } = source;
+    source.probe = async (key, h) => {
+      const row = await probe(key, h);
+      if (row.value?.state.variant === "Open") {
+        row.value.state.variant = "PendingAck";
+        row.value.opened_at = 2;
+      }
+      return row;
+    };
+    await expect(readSampledClosures(request, source)).rejects.toThrow(/sampled/);
+  });
+  it("logs a sampled closed edge without inventing a signer or charging a call twice", async () => {
+    const source = recorder();
+    const { probe, block } = source;
+    source.probe = async (key, h) => {
+      const row = await probe(key, h);
+      if (row.value?.state.variant === "Settling") row.value.state.variant = "Closed";
+      return row;
+    };
+    source.block = async hash => {
+      const body = await block(hash);
+      body.events.push(body.events[2]!, { ...body.events[2]!, index: null });
+      body.calls[1] = { pallet: "Utility", call: "batch", signer: id(22), encoding: "Id" };
+      return body;
+    };
+    const answer = readSampledClosures(request, source);
+    await expect(answer).resolves.toMatchObject([{ channel }]);
+    const [row] = await answer;
+    expect(row!.events).toHaveLength(3);
+    expect(row!.extrinsics).toHaveLength(1);
+    expect(row!.extrinsics[0]?.signer).toEqual(id(22));
+    expect(row!.probes.map(p => p.height)).toEqual([...new Set(row!.probes.map(p => p.height))]);
+  });
+  it("preserves the sampled pending opening value before acknowledgement", async () => {
+    const source = recorder();
+    source.finalized = async () => ({ height: 1335001, hash: id(1335001) });
+    source.probe = async (key, h) => ({
+      channel: key, height: h, hash: id(h), parent: id(h - 1),
+      value: { agent: id(1), miner: id(2), opened_at: h < 1334883 ? 1334591 : 1334882,
+        state: { variant: h < 1334883 ? "PendingAck" : h < 1335000 ? "Open" : "Closed" } }
+    });
+    const answer = readSampledClosures(request, source);
+    await expect(answer).resolves.toMatchObject([{ channel }]);
+    const [row] = await answer;
+    expect(row).toMatchObject({ ackBoundary: { from: 1334882, height: 1334883 }, boundary: { height: 1335000 } });
+  });
+  it("takes sampled absent storage at the stored opening height as a lower guess", async () => {
+    const source = recorder();
+    source.finalized = async () => ({ height: 1335610, hash: id(1335610) });
+    source.probe = async (key, h) => ({
+      channel: key, height: h, hash: id(h), parent: id(h - 1),
+      value: h === 1335605 ? null : { agent: id(1), miner: id(2), opened_at: 1335605,
+        state: { variant: h < 1335608 ? "Open" : "Settling" } }
+    });
+    const answer = readSampledClosures(request, source);
+    await expect(answer).resolves.toMatchObject([{ channel }]);
+    const [row] = await answer;
+    expect(row).toMatchObject({ creationBoundary: { from: 1335605, height: 1335606 }, ackBoundary: null,
+      boundary: { from: 1335607, height: 1335608 } });
+  });
+  it("limits a sampled reopened channel to its later interval", async () => {
+    const source = recorder();
+    source.finalized = async () => ({ height: 130, hash: id(130) });
+    source.probe = async (key, h) => ({
+      channel: key, height: h, hash: id(h), parent: id(h - 1),
+      value: { agent: id(1), miner: id(2), opened_at: h < 120 ? 100 : 120,
+        state: { variant: h === 130 || (h >= 110 && h < 120) ? "Closed" : "Open" } }
+    });
+    const answer = readSampledClosures(request, source);
+    await expect(answer).resolves.toMatchObject([{ channel }]);
+    const [row] = await answer;
+    expect(row!.boundary.height).toBe(130);
+    expect(Math.min(...row!.probes.map(r => r.height))).toBe(120);
+    expect(row!.scope).toBe("sampled interval only, gaps may hide changes, node supplied body without a root check");
+    await expect(readSampledClosures([{ channel, start: 100 }], source)).rejects.toThrow(/sampled/);
+  });
+  const incomplete = (detail: string) => new Error("Incomplete sampled evidence for " + detail);
+  it("checks sampled input types and limits before any read", async () => {
+    const src = recorder();
+    const head = vi.spyOn(src, "finalized");
+    const invalidList = { length: 1, [Symbol.iterator]: () => request.values() };
+    await expect(readSampledClosures(invalidList as never, src)).rejects.toThrow(incomplete("list size"));
+    for (const bad of ["0x" + "AF".repeat(32), "z" + channel, channel + "z", "0x" + "g".repeat(64), channel + "0", [channel]]) {
+      await expect(readSampledClosures([{ channel: bad as string }], src)).rejects.toThrow(incomplete("distinct channel IDs"));
+    }
+    await expect(readSampledClosures([...request, ...request], src)).rejects.toThrow(incomplete("distinct channel IDs"));
+    await expect(readSampledClosures([{ channel, start: 0 }], src)).rejects.toThrow(incomplete("lower bound"));
+    await expect(readSampledClosures([{ channel, start: 2 ** 53 }], src)).rejects.toThrow(incomplete("lower bound"));
+    expect(head).not.toHaveBeenCalled();
+    const keys = Array.from({ length: 16 }, (_, n) => ({ channel: id(100 + n) }));
+    await expect(readSampledClosures(keys, src).then(rows => rows.map(r => r.channel))).resolves.toEqual(keys.map(k => k.channel));
+  });
+  it("requires a positive integral sampled head before probing", async () => {
+    const noHeight = recorder();
+    noHeight.finalized = async () => ({ hash: id(24) } as never);
+    await expect(readSampledClosures(request, noHeight)).rejects.toThrow(incomplete("head height"));
+    for (const n of [0, 1.5, 2 ** 53]) {
+      const src = recorder();
+      src.finalized = async () => ({ height: n, hash: id(24) });
+      const probe = vi.spyOn(src, "probe");
+      await expect(readSampledClosures(request, src)).rejects.toThrow(incomplete("head height"));
+      expect(probe).not.toHaveBeenCalled();
+    }
+  });
+  it("respects sampled interval endpoints and depth", async () => {
+    const src = recorder();
+    const end = 2 ** 30 + 12;
+    src.finalized = async () => ({ height: end, hash: id(end) });
+    for (const start of [11, end, end + 1]) {
+      await expect(readSampledClosures([{ channel, start }], src)).rejects.toThrow(incomplete("search interval"));
+    }
+    await expect(readSampledClosures([{ channel, start: 12 }], src)).resolves.toMatchObject([{ boundary: { height: 17 } }]);
+    await expect(readSampledClosures([{ channel, start: end - 1 }], src)).rejects.toThrow(incomplete("open bracket"));
+  });
+  it("makes each sampled probe once and uses lower midpoints", async () => {
+    const src = recorder(), read = src.probe;
+    const seen = new Set<number>();
+    src.probe = async (key, h) => {
+      if (seen.has(h)) throw new Error("repeat sampled probe");
+      seen.add(h);
+      return read(key, h);
+    };
+    await expect(readSampledClosures(request, src)).resolves.toMatchObject([{ channel }]);
+    expect([...seen].slice(0, 4)).toEqual([24, 4, 14, 9]);
+    await expect(readSampledClosures([{ channel, start: 11 }], recorder()).then(rows =>
+      rows[0]!.probes.map(r => r.height))).resolves.toEqual([24, 11, 17, 14, 15, 16]);
+  });
+  type Probe = Awaited<ReturnType<SampleSource["probe"]>>;
+  const sampleFaults: [string, number, (r: Probe) => void, string][] = [
+    ["phase", 24, r => { r.value!.state.variant = "Other"; }, "unknown"],
+    ["absent", 17, r => { r.value = null; }, "phase order"],
+    ["pending", 17, r => { r.value!.state.variant = "PendingAck"; }, "phase order"],
+    ["agent", 11, r => { r.value!.agent = id(9); }, "parties"],
+    ["opening", 11, r => { r.value!.opened_at = 5; }, "opening height"],
+    ["identity", 11, r => { r.height = 12; }, "probe identity"],
+    ["parent", 11, r => { r.parent = "bad"; }, "header consistency"],
+    ["parent mismatch", 17, r => { r.parent = id(33); }, "header consistency"],
+    ["opening zero", 24, r => { r.value!.opened_at = 0; }, "storage"],
+    ["opening fraction", 24, r => { r.value!.opened_at = 1.5; }, "storage"],
+    ["future", 24, r => { r.value!.opened_at = 25; }, "storage"],
+    ["bad agent", 24, r => { r.value!.agent = "bad"; }, "storage"],
+    ["bad miner", 24, r => { r.value!.miner = "bad"; }, "storage"],
+    ["absent head", 24, r => { r.value = null; }, "exit at head"],
+    ["pending head", 24, r => { r.value!.state.variant = "PendingAck"; }, "exit at head"],
+    ["open head", 24, r => { r.value!.state.variant = "Open"; }, "exit at head"],
+  ];
+  for (const [name, n, edit, reason] of sampleFaults) {
+    it("identifies sampled " + name + " failure", async () => {
+      const src = recorder(), read = src.probe;
+      src.probe = async (key, h) => {
+        const r = await read(key, h);
+        if (h === n) edit(r);
+        return r;
+      };
+      const error = reason === "unknown" ? new Error("Unknown sampled channel phase") : incomplete(reason);
+      await expect(readSampledClosures([{ channel, start: 11 }], src)).rejects.toThrow(error);
+    });
+  }
+  it("allows equal sampled opening heights but rejects a decrease or a change within pending", async () => {
+    for (const mode of ["equal", "decrease", "drift"]) {
+      const src = recorder(), read = src.probe;
+      src.probe = async (key, h) => {
+        const r = await read(key, h);
+        if (h < 10) r.value!.opened_at = mode === "equal" ? 4 : mode === "decrease" ? 5 : h - 5;
+        return r;
+      };
+      const answer = readSampledClosures([{ channel, start: 6 }], src);
+      if (mode === "equal") await expect(answer).resolves.toMatchObject([{ ackBoundary: { height: 10 } }]);
+      else await expect(answer).rejects.toThrow(incomplete("opening height"));
+    }
+  });
+  type Body = Awaited<ReturnType<SampleSource["block"]>>;
+  const bodyFaults: [string, (b: Body) => void, string][] = [
+    ["body", b => { b.hash = id(6); }, "body hash"],
+    ["negative", b => { b.events[2]!.index = -1; }, "call index"],
+    ["fraction", b => { b.events[2]!.index = 1.5; }, "call index"],
+    ["past", b => { b.events[2]!.index = 2; }, "call index"],
+    ["pallet", b => { b.calls[1]!.pallet = ""; }, "call data"],
+    ["method", b => { b.calls[1]!.call = ""; }, "call data"],
+    ["encoding", b => { b.calls[1]!.encoding = ""; }, "call data"],
+    ["missing signer", b => { b.calls[1]!.encoding = "Id"; }, "signer encoding"],
+    ["bad signer", b => { Object.assign(b.calls[1]!, { encoding: "Id", signer: "bad" }); }, "signer encoding"],
+    ["unsigned", b => { Object.assign(b.calls[1]!, { encoding: "Unsigned", signer: id(4) }); }, "signer encoding"],
+  ];
+  for (const [name, edit, reason] of bodyFaults) {
+    it("identifies sampled body " + name + " failure", async () => {
+      const src = recorder(), read = src.block;
+      src.block = async hash => { const b = await read(hash); edit(b); return b; };
+      await expect(readSampledClosures(request, src)).rejects.toThrow(incomplete(reason));
+    });
+  }
+  it("retains sampled Address32 calls at index zero", async () => {
+    const src = recorder(), read = src.block;
+    src.block = async hash => {
+      const b = await read(hash);
+      b.events[2]!.index = 0;
+      Object.assign(b.calls[0]!, { encoding: "Address32", signer: id(31) });
+      return b;
+    };
+    await expect(readSampledClosures(request, src)).resolves.toMatchObject([{ extrinsics: [{ index: 0, signer: id(31) }] }]);
+  });
+  it("writes only sampled evidence lines to result.txt", async () => {
+    const missing = recorder();
+    const block = missing.block;
+    missing.block = async hash => {
+      const body = await block(hash);
+      Object.assign(body.calls[1]!, { call: undefined });
+      return body;
+    };
+    await expect(readSampledClosures(request, missing)).rejects.toThrow(incomplete("call data"));
+    const rows = await readSampledClosures([...request, { channel: id(501) }], recorder());
+    expect(() => sampledResultText(rows)).not.toThrow();
+    const text = sampledResultText(rows);
+    const encoded = new TextEncoder().encode(text);
+    expect(encoded.at(-1)).toBe(10);
+    expect(encoded.filter(byte => byte === 10).length).toBe(rows.length);
+    expect(text).not.toContain("\\n");
+    expect(text).toBe(rows.map(row => JSON.stringify(row) + "\n").join(""));
+    expect(text.trimEnd().split("\n").every(line => line.includes("sampled"))).toBe(true);
+    const one = [rows[0]!];
+    expect(() => sampledResultText(one)).not.toThrow();
+    expect(sampledResultText(one)).toBe(JSON.stringify(one[0]) + "\n");
+    expect(() => sampledResultText([])).toThrow(/^Incomplete sampled evidence for result list$/);
+    const fields = rows[0]!.events[0]!.fields;
+    const prior = { ...fields };
+    fields.reward = 9007199254740995n;
+    fields.parts = [1n, 9007199254740997n];
+    fields.optional = undefined;
+    expect(() => sampledResultText(one)).not.toThrow();
+    const expected = { ...rows[0]!, events: rows[0]!.events.map((event, i) => i === 0
+      ? { ...event, fields: { ...prior, reward: "9007199254740995", parts: ["1", "9007199254740997"] } }
+      : event) };
+    expect(sampledResultText(one)).toBe(JSON.stringify(expected) + "\n");
+    const refusal = /^Incomplete sampled evidence for result list$/;
+    expect(() => sampledResultText([rows[0]!, { ...rows[0]! }])).toThrow(refusal);
+    expect(() => sampledResultText([...rows, { ...rows[1]!, channel: rows[0]!.channel }])).toThrow(refusal);
+    const format = sampledResultText as (input?: unknown) => string;
+    const bytes = Uint8Array.of(97, 98, 99);
+    for (const bad of [bytes, "abc", null, undefined, { length: 1 }, { length: -1 }, { length: NaN },
+      [null], [undefined], [one[0], null], Array(1), [bytes], [{}], [{ channel: "bad" }]]) {
+      expect.soft(() => format(bad)).toThrow(refusal);
+    }
+    expect(() => format()).toThrow(refusal);
+    rows[0]!.events[0]!.fields.amount = 9007199254740993n;
+    expect(() => sampledResultText(rows)).not.toThrow();
+    const firstLine = sampledResultText(rows).split("\n")[0]!;
+    expect(JSON.parse(firstLine).events[0].fields.amount).toBe("9007199254740993");
+  });
+});
