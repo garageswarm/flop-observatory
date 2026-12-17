@@ -3,7 +3,9 @@
 // Does not read or parse git's index, starts no child process, and uses Node built-ins only.
 //
 // - Candidate export mode (default, `mode: "candidate"`): runs on the plain door export folder
-//   holding `LICENSE` and `observatory/`, with no `.git`, no `node_modules` and no `dist`. Every
+//   holding `LICENSE` and `observatory/`, with no `.git`, no `node_modules` and no `dist`. A root
+//   entry named `docs` is allowed only when it is a real directory whose listing is exactly the
+//   regular file `payment-evidence-and-open-questions.md`. Every
 //   entry in the folder is visited; `.git`, `node_modules`, `dist` and `__pycache__` at any depth,
 //   dot entries other than `observatory/.gitignore` and the one recorded census dotfile fixture,
 //   and symbolic links other than the two recorded census fixture links are named and refused.
@@ -59,9 +61,12 @@ const REQUIRED_CANDIDATE_ROOT_FILES = [
   "AGENTS.md",
 ];
 
+const ALLOWED_DOCS_ROOT_FILES = ["payment-evidence-and-open-questions.md"];
+
 const ALLOWED_CANDIDATE_ROOT_ENTRIES = new Set([
   ...REQUIRED_CANDIDATE_ROOT_FILES,
   "observatory",
+  "docs",
 ]);
 
 const FORBIDDEN_CANDIDATE_NAMES = new Set([".git", "node_modules", "dist", "__pycache__"]);
@@ -108,6 +113,33 @@ export const REPLACED_TOKEN_SHA256 = new Set([
 
 const isRegularFile = (p) => existsSync(p) && lstatSync(p).isFile();
 
+function pushDocsRootFailures(root, failures) {
+  const docsPath = join(root, "docs");
+  const docsStat = lstatSync(docsPath);
+  if (docsStat.isSymbolicLink() || !docsStat.isDirectory()) {
+    failures.push("docs root entry is not a real directory");
+    return;
+  }
+  const present = new Set(readdirSync(docsPath));
+  for (const name of [...present].sort()) {
+    if (ALLOWED_DOCS_ROOT_FILES.includes(name)) continue;
+    const child = lstatSync(join(docsPath, name));
+    if (child.isSymbolicLink()) failures.push(`docs entry is a symbolic link: ${name}`);
+    else if (child.isDirectory()) failures.push(`docs entry is a subfolder: ${name}`);
+    else failures.push(`unexpected docs entry: ${name}`);
+  }
+  for (const name of ALLOWED_DOCS_ROOT_FILES) {
+    if (!present.has(name)) {
+      failures.push(`missing regular docs file: ${name}`);
+      continue;
+    }
+    const child = lstatSync(join(docsPath, name));
+    if (child.isSymbolicLink()) failures.push(`docs entry is a symbolic link: ${name}`);
+    else if (child.isDirectory()) failures.push(`docs entry is a subfolder: ${name}`);
+    else if (!child.isFile()) failures.push(`docs entry is not a regular file: ${name}`);
+  }
+}
+
 /**
  * @param {string} targetDir
  * @param {{ mode?: "candidate" | "package" }} [options]
@@ -152,6 +184,7 @@ export function checkReleaseCut(targetDir, options = {}) {
       }
     }
     if (!existsSync(obsDir) || !lstatSync(obsDir).isDirectory()) failures.push("missing observatory directory at candidate root");
+    if (topNames.includes("docs")) pushDocsRootFailures(root, failures);
   }
 
   const toObsRel = (rel) => {

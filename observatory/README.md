@@ -2,11 +2,22 @@
 
 Check a payment on the FLOP test network (testnet) from a saved copy of one block, on your own machine. Or inspect saved status, escrow and event data from the FLOP development network (devnet).
 
-The observatory now checks block heights through one guarded helper, so malformed or out-of-range heights are rejected before they can be used to read or compare blocks.
+Current capabilities are exact integer payment receipts, missing block channel close lookup, and fail closed UNKNOWN verdicts offline.
+
+## Verify the bundled fixture offline
+
+From the `observatory` directory, with Node.js 22.18 or later, run this one command. It checks the shipped recording `fixtures/payment-456258-with-channel`. The script compares the digest of every file in that recording to the digest pinned in the script. It compares the calls in each of the four request lists to the calls pinned in the script. It does not install packages, does not build, and does not contact a network. A match prints `FIXTURE MATCH`. Any other result is a refusal.
+
+```sh
+node scripts/verify-bundled-fixture.mjs
+```
+
+This command checks the bytes of the bundled fixture and the calls in the four request lists. It does not decide whether a payment was paid. Later sections show the build that prints a receipt from a saved recording.
 
 ## Contents
 
-- [Try the saved payment at block 456258](#try-the-saved-payment-at-block-456258)
+- [Verify the bundled fixture offline](#verify-the-bundled-fixture-offline)
+- [Safety and Claim Boundaries](#safety-and-claim-boundaries)
 - [Check your own job](#check-your-own-job)
 - [Try a payment check](#try-a-payment-check)
 - [Commands](#commands)
@@ -28,22 +39,18 @@ The observatory now checks block heights through one guarded helper, so malforme
 - [Finding the details for your own payment (Release 9)](#finding-the-details-for-your-own-payment-release-9)
 - [Replay the runtime 1014049 note](#replay-the-runtime-1014049-note)
 
-## Try the saved payment at block 456258
+## Safety and Claim Boundaries
 
-If you have no job of your own, do not invent a height or a channel. Run this saved example as written, from the repository root, with Node.js 22.18 or later and npm. If you do not have them, install Node.js 22.18 or later from the Node.js project's own website, which installs npm with it. It checks the recording of the sample job below, which ships in this package, and names that job's buyer, miner, gross settlement and fees. Only `npm ci` needs the npm registry or a filled npm cache. If you are already in `observatory`, skip the `cd observatory` line. Give flags as `--flag value`, with a space rather than `=`. After building, run `node dist/cli.js --help` (or `-h`) from `observatory/` to list commands, or `node dist/cli.js check-payment --help` (or `-h`) for a command's options; the build does not put `flop-observatory` on your PATH.
+Each row names the file or test that makes the claim true.
 
-```sh
-cd observatory
-npm ci
-npm run build
-node dist/cli.js check-payment --recording fixtures/payment-456258-with-channel --channel 0xb9cf90c5cbe33c93aa50e8d97bb270efb78a38e130cfa8ff4095f572aea7f6ba --amount 2.975 --format text
-```
-
-Use `--format human` instead of `--format text` to show native FLOP amounts as decimals beside their exact raw integers.
-
-[Try a payment check](#try-a-payment-check) runs a second saved example, block 318078, whose answer shows what an unknown looks like: `null` in its JSON, and `UNKNOWN` with its reason when you add `--format text`.
-
-From `observatory/`, run `npm ci && npm run build` once, then `node dist/cli.js self-check`. The self-check runs offline and prints `PASS` when the receipts for blocks 456258 and 318078 match the expected text.
+| Claim | File or test |
+| --- | --- |
+| Keyless | `src/payment-check.ts` has no key, wallet, seed, or sign handling. `test/first-five-minutes.test.ts` rejects a documented command that adds a key flag. |
+| Read only | `test/record-payment.test.ts` keeps the read only RPC method list and expects zero socket sends when a write method is offered. `src/payment-check.ts` writes no file. |
+| Exact 18 decimal integers | `src/units.ts` exports `NATIVE_TOKEN_DECIMALS` as 18. `test/fee-level.test.ts` requires that constant to equal the token decimals recorded in the testnet anchor. `test/payment-check.test.ts` rejects a fraction past that scale. |
+| Pinned runtime | `test/runtime-testnet-1014042-reader.test.ts` refuses an unreviewed runtime and does not open a missing shape file. |
+| UNKNOWN fail closed | `test/payment-unknown-reasons.test.ts` requires a missing miner amount to print UNKNOWN with a reason. `test/payment-check.test.ts` leaves a channel missing from the tape as null rather than a zero amount. |
+| Zero telemetry | `test/payment-delivery-link.test.ts` requires the checker and the receipt reader to import no transport and to record zero network attempts. `scripts/verify-bundled-fixture.mjs` imports no network module. |
 
 ## Check your own job
 

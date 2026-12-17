@@ -117,4 +117,117 @@ describe("standalone observatory release cut", () => {
     expect(dirRes.ok).toBe(false);
     expect(dirRes.failures).toContain("missing regular root file: AGENTS.md");
   });
+
+  const DOCS_FILE = "payment-evidence-and-open-questions.md";
+
+  function candidateRoot(): string {
+    const root = makeScratch();
+    mkdirSync(join(root, "observatory"), { recursive: true });
+    for (const f of ["LICENSE", "README.md", "AGENTS.md"]) writeFileSync(join(root, f), `${f}\n`);
+    return root;
+  }
+
+  function docsRuleFailures(failures: string[]): string[] {
+    return failures.filter(
+      (x) =>
+        x.startsWith("docs ") ||
+        x.startsWith("missing regular docs file:") ||
+        x.startsWith("unexpected docs entry:") ||
+        x === "unexpected root entry: docs",
+    );
+  }
+
+  it("refuses a docs root entry that is a symbolic link", () => {
+    const root = candidateRoot();
+    const target = makeScratch();
+    mkdirSync(join(target, DOCS_FILE), { recursive: true });
+    symlinkSync(target, join(root, "docs"));
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain("docs root entry is not a real directory");
+    expect(res.failures).toContain("symbolic link refused: docs");
+    expect(res.failures.join("\n")).not.toContain(target);
+  });
+
+  it("refuses a docs root entry that is a regular file", () => {
+    const root = candidateRoot();
+    writeFileSync(join(root, "docs"), "not a directory\n");
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain("docs root entry is not a real directory");
+    expect(docsRuleFailures(res.failures)).toEqual(["docs root entry is not a real directory"]);
+  });
+
+  it("refuses an empty docs directory", () => {
+    const root = candidateRoot();
+    mkdirSync(join(root, "docs"));
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain(`missing regular docs file: ${DOCS_FILE}`);
+  });
+
+  it("refuses a docs directory that holds a different file name", () => {
+    const root = candidateRoot();
+    mkdirSync(join(root, "docs"));
+    writeFileSync(join(root, "docs", "other-name.md"), "other\n");
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain("unexpected docs entry: other-name.md");
+    expect(res.failures).toContain(`missing regular docs file: ${DOCS_FILE}`);
+  });
+
+  it("refuses a docs directory that holds the allowed file and another name", () => {
+    const root = candidateRoot();
+    mkdirSync(join(root, "docs"));
+    writeFileSync(join(root, "docs", DOCS_FILE), "brief\n");
+    writeFileSync(join(root, "docs", "extra.md"), "extra\n");
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain("unexpected docs entry: extra.md");
+    expect(docsRuleFailures(res.failures)).toEqual(["unexpected docs entry: extra.md"]);
+  });
+
+  it("refuses a docs directory that holds a subfolder", () => {
+    const root = candidateRoot();
+    mkdirSync(join(root, "docs", "notes"), { recursive: true });
+    writeFileSync(join(root, "docs", DOCS_FILE), "brief\n");
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain("docs entry is a subfolder: notes");
+    expect(docsRuleFailures(res.failures)).toEqual(["docs entry is a subfolder: notes"]);
+  });
+
+  it("refuses the allowed docs name when it is a symbolic link", () => {
+    const root = candidateRoot();
+    mkdirSync(join(root, "docs"));
+    const secretTarget = "0x" + "cd".repeat(32);
+    symlinkSync(secretTarget, join(root, "docs", DOCS_FILE));
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain(`docs entry is a symbolic link: ${DOCS_FILE}`);
+    expect(res.failures).toContain(`symbolic link refused: docs/${DOCS_FILE}`);
+    expect(res.failures.join("\n")).not.toContain(secretTarget);
+  });
+
+  it("refuses the allowed docs name when it is a directory", () => {
+    const root = candidateRoot();
+    mkdirSync(join(root, "docs", DOCS_FILE), { recursive: true });
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain(`docs entry is a subfolder: ${DOCS_FILE}`);
+  });
+
+  it("allows a real docs directory that holds exactly the one regular file", () => {
+    const root = candidateRoot();
+    mkdirSync(join(root, "docs"));
+    writeFileSync(join(root, "docs", DOCS_FILE), "brief\n");
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(docsRuleFailures(res.failures)).toEqual([]);
+    expect(res.failures.filter((x) => x.startsWith("unexpected root entry:"))).toEqual([]);
+
+    writeFileSync(join(root, "EXTRA.md"), "extra\n");
+    const extra = checkReleaseCut(root, { mode: "candidate" });
+    expect(extra.failures).toContain("unexpected root entry: EXTRA.md");
+    expect(docsRuleFailures(extra.failures)).toEqual([]);
+  });
 });
