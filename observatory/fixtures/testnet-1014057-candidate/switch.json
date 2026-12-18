@@ -1,0 +1,15 @@
+{
+  "genesis": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+  "carrier": {
+    "height": 1497059,
+    "hash": "0x4593e42ed0424ab2308e34671ad349b7d4abd6f873bf33f94e8f2ac0bef865fc",
+    "lastRuntimeUpgrade": "0x86e43d0030666c6f702d746573746e6574"
+  },
+  "firstExecution": {
+    "height": 1497060,
+    "hash": "0x0bf3f2a366d4afde19e35dab97ff3b6fa2ff34d4791f28da85f07f0939ea8858",
+    "parent": "0x4593e42ed0424ab2308e34671ad349b7d4abd6f873bf33f94e8f2ac0bef865fc",
+    "number": "0x16d7e4",
+    "lastRuntimeUpgrade": "0xa6e43d0030666c6f702d746573746e6574"
+  }
+}

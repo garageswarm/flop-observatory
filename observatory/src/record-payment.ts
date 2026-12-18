@@ -215,7 +215,7 @@ function extractAnchorHashes(
   return { genesis, blockHash, prevHash, finalizedHead };
 }
 
-interface VoucherPinInput {
+export interface VoucherPinInput {
   specName: string;
   specVersion: number;
   genesisHash: string;
@@ -258,7 +258,7 @@ function validOptionalHexAnswers(calls: readonly AnsweredCall[]): boolean {
   return true;
 }
 
-function collectVoucherContext(
+export function collectVoucherContext(
   height: number,
   pin: VoucherPinInput,
   eventsBytes: Uint8Array,

@@ -1,0 +1,25 @@
+specs: flop-testnet 1014049 to flop-testnet 1014057
+Aleph: no difference in what the shapes state
+Assets: no difference in what the shapes state
+Balances: no difference in what the shapes state
+Campaign: no difference in what the shapes state
+ComputeChannel events: event CooperativeCreditRecorded added at index 65 (channel_id: H256, miner: AccountId32, weight: u64)
+ComputeChannel events: event CooperativeCreditSkipped added at index 66 (channel_id: H256, miner: AccountId32, reason: CooperativeCreditSkipReason)
+ComputeChannel events: event CooperativeSettleCreditUpdated added at index 64 (enabled: bool)
+EmergencyPause: no difference in what the shapes state
+FlopSessionKeys: no difference in what the shapes state
+Holder: no difference in what the shapes state
+HwCalibration: no difference in what the shapes state
+Ledger: no difference in what the shapes state
+MinerStaking: no difference in what the shapes state
+ModelRegistry: no difference in what the shapes state
+RetainedBootstrap: no difference in what the shapes state
+RetainedMint: no difference in what the shapes state
+System.Events value each.event variant ComputeChannel: variant CooperativeCreditRecorded added at index 65 (channel_id: H256, miner: AccountId32, weight: u64)
+System.Events value each.event variant ComputeChannel: variant CooperativeCreditSkipped added at index 66 (channel_id: H256, miner: AccountId32, reason: CooperativeCreditSkipReason)
+System.Events value each.event variant ComputeChannel: variant CooperativeSettleCreditUpdated added at index 64 (enabled: bool)
+System.Events value each.event variant MeteringVerifier: variant HybridProfileDerived added at index 6 (arch_hash: H256, reference_arch: H256, image_id: H256)
+System.Events value each.event variant Validators: variant FeePoolDistributed added at index 28 (pool: AccountId32, available: u128, paid: u128, recipients: u32)
+System.Events value each.event: variant ProducerCommittee added at index 111 (_: Event)
+Timestamp: no difference in what the shapes state
+TransactionPayment: no difference in what the shapes state

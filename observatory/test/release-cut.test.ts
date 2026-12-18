@@ -118,7 +118,8 @@ describe("standalone observatory release cut", () => {
     expect(dirRes.failures).toContain("missing regular root file: AGENTS.md");
   });
 
-  const DOCS_FILE = "payment-evidence-and-open-questions.md";
+  const PAYMENT_PAGE = "payment-evidence-and-open-questions.md";
+  const RETRY_PAGE = "retry-before-another-payment.md";
 
   function candidateRoot(): string {
     const root = makeScratch();
@@ -137,10 +138,15 @@ describe("standalone observatory release cut", () => {
     );
   }
 
+  function writeRegularDocs(root: string, names: string[]): void {
+    mkdirSync(join(root, "docs"), { recursive: true });
+    for (const name of names) writeFileSync(join(root, "docs", name), "brief\n");
+  }
+
   it("refuses a docs root entry that is a symbolic link", () => {
     const root = candidateRoot();
     const target = makeScratch();
-    mkdirSync(join(target, DOCS_FILE), { recursive: true });
+    mkdirSync(join(target, PAYMENT_PAGE), { recursive: true });
     symlinkSync(target, join(root, "docs"));
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
@@ -163,7 +169,26 @@ describe("standalone observatory release cut", () => {
     mkdirSync(join(root, "docs"));
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
-    expect(res.failures).toContain(`missing regular docs file: ${DOCS_FILE}`);
+    expect(docsRuleFailures(res.failures)).toEqual([
+      `missing regular docs file: ${PAYMENT_PAGE}`,
+      `missing regular docs file: ${RETRY_PAGE}`,
+    ]);
+  });
+
+  it("refuses a docs directory that holds only the payment page", () => {
+    const root = candidateRoot();
+    writeRegularDocs(root, [PAYMENT_PAGE]);
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(docsRuleFailures(res.failures)).toEqual([`missing regular docs file: ${RETRY_PAGE}`]);
+  });
+
+  it("refuses a docs directory that holds only the retry page", () => {
+    const root = candidateRoot();
+    writeRegularDocs(root, [RETRY_PAGE]);
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(docsRuleFailures(res.failures)).toEqual([`missing regular docs file: ${PAYMENT_PAGE}`]);
   });
 
   it("refuses a docs directory that holds a different file name", () => {
@@ -172,55 +197,78 @@ describe("standalone observatory release cut", () => {
     writeFileSync(join(root, "docs", "other-name.md"), "other\n");
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
-    expect(res.failures).toContain("unexpected docs entry: other-name.md");
-    expect(res.failures).toContain(`missing regular docs file: ${DOCS_FILE}`);
+    expect(docsRuleFailures(res.failures)).toEqual([
+      "unexpected docs entry: other-name.md",
+      `missing regular docs file: ${PAYMENT_PAGE}`,
+      `missing regular docs file: ${RETRY_PAGE}`,
+    ]);
   });
 
-  it("refuses a docs directory that holds the allowed file and another name", () => {
+  it("refuses a docs directory that holds both approved pages and another name", () => {
     const root = candidateRoot();
-    mkdirSync(join(root, "docs"));
-    writeFileSync(join(root, "docs", DOCS_FILE), "brief\n");
+    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE]);
     writeFileSync(join(root, "docs", "extra.md"), "extra\n");
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
-    expect(res.failures).toContain("unexpected docs entry: extra.md");
     expect(docsRuleFailures(res.failures)).toEqual(["unexpected docs entry: extra.md"]);
   });
 
-  it("refuses a docs directory that holds a subfolder", () => {
+  it("refuses a docs directory that holds both approved pages and a subfolder", () => {
     const root = candidateRoot();
-    mkdirSync(join(root, "docs", "notes"), { recursive: true });
-    writeFileSync(join(root, "docs", DOCS_FILE), "brief\n");
+    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE]);
+    mkdirSync(join(root, "docs", "notes"));
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
-    expect(res.failures).toContain("docs entry is a subfolder: notes");
     expect(docsRuleFailures(res.failures)).toEqual(["docs entry is a subfolder: notes"]);
   });
 
-  it("refuses the allowed docs name when it is a symbolic link", () => {
+  it("refuses the payment page name when it is a symbolic link", () => {
     const root = candidateRoot();
-    mkdirSync(join(root, "docs"));
+    writeRegularDocs(root, [RETRY_PAGE]);
     const secretTarget = "0x" + "cd".repeat(32);
-    symlinkSync(secretTarget, join(root, "docs", DOCS_FILE));
+    symlinkSync(secretTarget, join(root, "docs", PAYMENT_PAGE));
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
-    expect(res.failures).toContain(`docs entry is a symbolic link: ${DOCS_FILE}`);
-    expect(res.failures).toContain(`symbolic link refused: docs/${DOCS_FILE}`);
+    expect(res.failures).toContain(`docs entry is a symbolic link: ${PAYMENT_PAGE}`);
+    expect(res.failures).toContain(`symbolic link refused: docs/${PAYMENT_PAGE}`);
+    expect(docsRuleFailures(res.failures)).toEqual([`docs entry is a symbolic link: ${PAYMENT_PAGE}`]);
     expect(res.failures.join("\n")).not.toContain(secretTarget);
   });
 
-  it("refuses the allowed docs name when it is a directory", () => {
+  it("refuses the retry page name when it is a symbolic link", () => {
     const root = candidateRoot();
-    mkdirSync(join(root, "docs", DOCS_FILE), { recursive: true });
+    writeRegularDocs(root, [PAYMENT_PAGE]);
+    const secretTarget = "0x" + "cd".repeat(32);
+    symlinkSync(secretTarget, join(root, "docs", RETRY_PAGE));
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
-    expect(res.failures).toContain(`docs entry is a subfolder: ${DOCS_FILE}`);
+    expect(res.failures).toContain(`docs entry is a symbolic link: ${RETRY_PAGE}`);
+    expect(res.failures).toContain(`symbolic link refused: docs/${RETRY_PAGE}`);
+    expect(docsRuleFailures(res.failures)).toEqual([`docs entry is a symbolic link: ${RETRY_PAGE}`]);
+    expect(res.failures.join("\n")).not.toContain(secretTarget);
   });
 
-  it("allows a real docs directory that holds exactly the one regular file", () => {
+  it("refuses the payment page name when it is a directory", () => {
     const root = candidateRoot();
-    mkdirSync(join(root, "docs"));
-    writeFileSync(join(root, "docs", DOCS_FILE), "brief\n");
+    writeRegularDocs(root, [RETRY_PAGE]);
+    mkdirSync(join(root, "docs", PAYMENT_PAGE));
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(docsRuleFailures(res.failures)).toEqual([`docs entry is a subfolder: ${PAYMENT_PAGE}`]);
+  });
+
+  it("refuses the retry page name when it is a directory", () => {
+    const root = candidateRoot();
+    writeRegularDocs(root, [PAYMENT_PAGE]);
+    mkdirSync(join(root, "docs", RETRY_PAGE));
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(res.ok).toBe(false);
+    expect(docsRuleFailures(res.failures)).toEqual([`docs entry is a subfolder: ${RETRY_PAGE}`]);
+  });
+
+  it("allows a real docs directory that holds exactly the two regular files", () => {
+    const root = candidateRoot();
+    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE]);
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(docsRuleFailures(res.failures)).toEqual([]);
     expect(res.failures.filter((x) => x.startsWith("unexpected root entry:"))).toEqual([]);
@@ -229,5 +277,12 @@ describe("standalone observatory release cut", () => {
     const extra = checkReleaseCut(root, { mode: "candidate" });
     expect(extra.failures).toContain("unexpected root entry: EXTRA.md");
     expect(docsRuleFailures(extra.failures)).toEqual([]);
+  });
+
+  it("allows a candidate root that has no docs directory", () => {
+    const root = candidateRoot();
+    const res = checkReleaseCut(root, { mode: "candidate" });
+    expect(docsRuleFailures(res.failures)).toEqual([]);
+    expect(res.failures.filter((x) => x.startsWith("unexpected root entry:"))).toEqual([]);
   });
 });

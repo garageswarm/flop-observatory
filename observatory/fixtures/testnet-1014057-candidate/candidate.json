@@ -1,0 +1,9 @@
+{
+  "specName": "flop-testnet",
+  "specVersion": 1014057,
+  "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+  "metadataBytes": 513805,
+  "metadataSha256": "013a786e3a7d14d959a93afdd2731a231bb6447ab79727ef372298235a4b6602",
+  "shapeSha256": "0528373c5d66ce2f6cc964818a2dc969d238b7004eae0b1c20a9d4c721aaece8",
+  "shapeFile": "shapes/flop-testnet-1014057.json"
+}

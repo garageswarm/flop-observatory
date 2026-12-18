@@ -1423,12 +1423,13 @@ below.
   the block before, and each executed 1014040 by its own `System.LastRuntimeUpgrade`. So section
   10's step 1 was not followed: the window does not locate the block that carried the upgrade
   (section 10's recorded window exception).
-- Later reviewed testnet rows are 1014042, 1014047 and 1014049. The exact metadata lengths,
+- Later reviewed testnet rows are 1014042, 1014047, 1014049 and 1014057. The exact metadata lengths,
   digests, shape filenames and genesis pins are in `REVIEWED`. The candidate fixtures and the
-  corresponding `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts`
-  and `test/runtime-testnet-1014049-review.test.ts` hold the reviewed metadata and switch evidence.
+  corresponding `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts`,
+  `test/runtime-testnet-1014049-review.test.ts` and `test/runtime-testnet-1014057-pin.test.ts` hold the reviewed metadata and switch evidence.
   The carrier in the 1014049 transition is 1024892, executed by 1014047; the recorded first
-  1014049 block is 1024893. Post-state version alone is not the executing runtime. The fixture
+  1014049 block is 1024893. The carrier in the 1014057 transition is 1497059, executed by 1014049; the recorded first
+  1014057 block is 1497060. These answers come from one node. They are no consensus proof. Post-state version alone is not the executing runtime. The fixture
   and `test/runtime-switch-block.test.ts` distinguish them. No unreviewed intermediate or later
   version is admitted by this list.
 - Which runtime reads a block is the decoder's decision, never the caller's: `runtimeOfBlock` in

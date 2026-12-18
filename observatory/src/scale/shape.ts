@@ -578,6 +578,17 @@ export const REVIEWED: readonly ReviewedShape[] = Object.freeze([
     "shapeSha256": "a5bcfbc8a1c647feec17b34463e1054456bd61b288c7cb7554e6be70c2233585",
     "shapeFile": "shapes/flop-testnet-1014049.json"
   }),
+  // Carrier block 1497059 still executed 1014049. First execution block is 1497060.
+  // The boundary and the metadata were sampled from one node, with no independent consensus or finality proof.
+  Object.freeze({
+    "specName": "flop-testnet",
+    "specVersion": 1014057,
+    "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+    "metadataBytes": 513805,
+    "metadataSha256": "013a786e3a7d14d959a93afdd2731a231bb6447ab79727ef372298235a4b6602",
+    "shapeSha256": "0528373c5d66ce2f6cc964818a2dc969d238b7004eae0b1c20a9d4c721aaece8",
+    "shapeFile": "shapes/flop-testnet-1014057.json"
+  }),
 ]);
 
 /** A fresh copy of a reviewed line: the one way a line leaves src/scale, so a write to an answer changes no line. */

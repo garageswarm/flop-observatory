@@ -5,7 +5,8 @@
 // - Candidate export mode (default, `mode: "candidate"`): runs on the plain door export folder
 //   holding `LICENSE` and `observatory/`, with no `.git`, no `node_modules` and no `dist`. A root
 //   entry named `docs` is allowed only when it is a real directory whose listing is exactly the
-//   regular file `payment-evidence-and-open-questions.md`. Every
+//   two regular files `payment-evidence-and-open-questions.md` and
+//   `retry-before-another-payment.md`, and no other entry. Every
 //   entry in the folder is visited; `.git`, `node_modules`, `dist` and `__pycache__` at any depth,
 //   dot entries other than `observatory/.gitignore` and the one recorded census dotfile fixture,
 //   and symbolic links other than the two recorded census fixture links are named and refused.
@@ -61,7 +62,10 @@ const REQUIRED_CANDIDATE_ROOT_FILES = [
   "AGENTS.md",
 ];
 
-const ALLOWED_DOCS_ROOT_FILES = ["payment-evidence-and-open-questions.md"];
+const ALLOWED_DOCS_ROOT_FILES = [
+  "payment-evidence-and-open-questions.md",
+  "retry-before-another-payment.md",
+];
 
 const ALLOWED_CANDIDATE_ROOT_ENTRIES = new Set([
   ...REQUIRED_CANDIDATE_ROOT_FILES,

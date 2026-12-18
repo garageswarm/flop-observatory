@@ -811,7 +811,7 @@ recording of 2026-11-24, or for 1014038 the try `metadata` of the runtime
 move's recordings of 2026-11-26, or for `flop-testnet` 1014039 call 64 of the
 recorded boundary `fixtures/testnet-1014039-boundary-try-1/`, or for `flop-testnet` 1014040 the run
 `meta-304224` of the recorded window `fixtures/testnet-1014040-window/`), read through `test/helpers/recorded-facts.ts` (not in this repository), and reported whether the committed file matched, exit 0 or
-1, or with `--write` wrote it. It refused with exit 2 and one line a `--spec` with a leading zero and a tape that did not hold the metadata. In the lab, `scripts/cli-checks.mjs` (not in this repository) ran that compare across the earlier nine lines; `REVIEWED` in this repository now holds twelve reviewed lines (`12` shape files in `shapes/*.json` and `11` diff files in `shapes/diff-*.txt`). A file
+1, or with `--write` wrote it. It refused with exit 2 and one line a `--spec` with a leading zero and a tape that did not hold the metadata. In the lab, `scripts/cli-checks.mjs` (not in this repository) ran that compare across the earlier nine lines; `REVIEWED` in this repository now holds thirteen reviewed lines (`13` shape files in `shapes/*.json` and `12` diff files in `shapes/diff-*.txt`). A file
 of another format (the two `decoder-shape@2` files are kept in `fixtures/shapes-at-2`) is refused
 by the pin, the diff and the writer's compare, each naming both formats. `pinShape` refuses, and says why, when the spec is not reviewed, the
 chain's genesis is not the one its line was reviewed for, the metadata bytes or the shape file are
@@ -825,7 +825,7 @@ recording of 2026-11-19 for 1014027 and 1014029, at call 02 of the set of 2026-1
 1014031, and in the genesis try of the runtime move's recordings of 2026-11-26 for 1014038, equal to `DEVNET_GENESIS` of `src/status.ts`; the line of testnet, flop-testnet 1014035:
 `0x918abd58...d800`, at p1 of the testnet recording of 2026-11-24; the second line of testnet, flop-testnet 1014039:
 `0x918abd58...d800`, at call 01 of the recorded boundary `fixtures/testnet-1014039-boundary-try-1/`; the third line of testnet, flop-testnet 1014040:
-`0x918abd58...d800`, at anchor 0 of the recorded window `fixtures/testnet-1014040-window/`; and the fourth, fifth and sixth lines of testnet, flop-testnet 1014042, 1014047 and 1014049, all on `0x918abd58...d800`, making twelve reviewed lines in all, six of devnet and six of testnet; `test/genesis-pin.test.ts`, not in this repository, held the earlier lines, while `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts` and `test/runtime-testnet-1014049-review.test.ts` hold the later three). Every pin input carries `genesisHash`, the
+`0x918abd58...d800`, at anchor 0 of the recorded window `fixtures/testnet-1014040-window/`; and the fourth, fifth, sixth and seventh lines of testnet, flop-testnet 1014042, 1014047, 1014049 and 1014057, all on `0x918abd58...d800`, making thirteen reviewed lines in all, six of devnet and seven of testnet; `test/genesis-pin.test.ts`, not in this repository, held the earlier lines, while `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts` and `test/runtime-testnet-1014049-review.test.ts` hold the later three). Every pin input carries `genesisHash`, the
 chain's block 0 hash as the node the block was read from answered it, and `pinShape` together with the five pin-input doors in `src/scale/block.ts` (`decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf`, `decodeConstantValue` and `escrowAccountOf`)
 refuse any other, right after the spec is found and before any byte is hashed or
 parsed: a reset devnet or a testnet running the same runtime answers the same spec, metadata and
@@ -1371,7 +1371,7 @@ What it does, in order:
 - Needs exactly one `System.Events` read in it, and takes that block's hash, header and height from
   the same recording.
 - Names the runtime that executed the block from `System.LastRuntimeUpgrade` at that hash, through
-  `runtimeOfBlock`. The [reviewed rows](src/scale/shape.ts) list the exact runtime and genesis. This tree includes testnet 1014035, 1014039, 1014040, 1014042, 1014047 and 1014049. Other rows require their own review.
+  `runtimeOfBlock`. The [reviewed rows](src/scale/shape.ts) list the exact runtime and genesis. This tree includes testnet 1014035, 1014039, 1014040, 1014042, 1014047 and 1014049. This tree also includes testnet 1014057. Other rows require their own review.
 - Requires metadata recorded at the payment block’s parent hash and decodes the block’s events with it.
 - Accepts the reported head’s direct parent link to the payment block. A different head at or above that height without the link refuses when its header is present.
 - Looks for the `Settled` event of the channel. One is `settled`. None is `not seen`. Two are refused.
@@ -1424,6 +1424,12 @@ Its 503668 metadata bytes have SHA-256 a796db3dac165c1096650c2f8f50021196eb46260
 The flop-testnet 1014049 shape is shapes/flop-testnet-1014049.json, SHA-256
 a5bcfbc8a1c647feec17b34463e1054456bd61b288c7cb7554e6be70c2233585 (a5bcfbc8...3585).
 Its 507590 metadata bytes have SHA-256 b3cb09f811e244396085f184a266a31293b4d63c43d798ce5b90efe4b289b128.
+
+The flop-testnet 1014057 shape is shapes/flop-testnet-1014057.json, SHA-256
+0528373c5d66ce2f6cc964818a2dc969d238b7004eae0b1c20a9d4c721aaece8 (0528373c...ece8).
+Its 513805 metadata bytes have SHA-256 013a786e3a7d14d959a93afdd2731a231bb6447ab79727ef372298235a4b6602.
+Carrier block 1497059 still executed 1014049. The first execution block is 1497060.
+These answers come from one node. They are no consensus proof.
 
 On the reviewed 1014042, 1014047 and 1014049 testnet shapes, the constant reader decodes
 `Balances.ExistentialDeposit` from pinned metadata as a 16-byte unsigned integer.

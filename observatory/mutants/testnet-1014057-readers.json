@@ -1,0 +1,34 @@
+[
+  {
+    "id": "note-1014057-one-node",
+    "file": "fixtures/testnet-1014057-candidate/README.md",
+    "find": "These answers come from one node. They are no consensus proof.\n",
+    "replace": "",
+    "test": "test/runtime-testnet-1014057-readers.test.ts",
+    "why": "The 1014057 fixture note says the answers come from one node and are no consensus proof."
+  },
+  {
+    "id": "wallet-companion-admits-credit",
+    "file": "src/channel-cost/wallet.ts",
+    "find": "const companion = new Set([\"CalibrationSnapshotted\", \"ChannelFeeProfilePinned\", \"AssuranceClassPinned\", \"ValidatorFeeAccrued\", \"AuditFeeEarmarked\"]);",
+    "replace": "const companion = new Set([\"CalibrationSnapshotted\", \"ChannelFeeProfilePinned\", \"AssuranceClassPinned\", \"ValidatorFeeAccrued\", \"AuditFeeEarmarked\", \"CooperativeCreditRecorded\", \"CooperativeCreditSkipped\"]);",
+    "test": "test/runtime-testnet-1014057-readers.test.ts",
+    "why": "A wallet step that also emits a cooperative credit event stays refused."
+  },
+  {
+    "id": "evidence-bookkeeping-admits-credit",
+    "file": "src/evidence-fee.ts",
+    "find": "  \"System.ExtrinsicSuccess\",\n]);",
+    "replace": "  \"System.ExtrinsicSuccess\",\n  \"ComputeChannel.CooperativeCreditRecorded\",\n]);",
+    "test": "test/runtime-testnet-1014057-readers.test.ts",
+    "why": "An evidence extrinsic that also emits an added event is dropped."
+  },
+  {
+    "id": "outcomes-credit-counts-as-settled",
+    "file": "src/channel-cost/outcomes.ts",
+    "find": "  [\"TimedOutRefunded\", \"timed out\"],\n]);",
+    "replace": "  [\"TimedOutRefunded\", \"timed out\"],\n  [\"CooperativeCreditRecorded\", \"settled\"],\n]);",
+    "test": "test/runtime-testnet-1014057-readers.test.ts",
+    "why": "outcomes.ts names Settled, ChannelOpened and TimedOutRefunded only."
+  }
+]
