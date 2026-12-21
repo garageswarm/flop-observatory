@@ -1,0 +1,202 @@
+[
+  {
+    "id": "jf-height-regress",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"height-regress\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a later event at a lower height is a contradiction"
+  },
+  {
+    "id": "jf-identity-change",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"identity-change\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a changed id, expiry or escrow is a contradiction"
+  },
+  {
+    "id": "jf-same-height-open-closed",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"same-height-open-closed\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "two states at one height are a contradiction"
+  },
+  {
+    "id": "jf-open-after-closed",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"open-after-closed\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "an open view after a closed view is a contradiction"
+  },
+  {
+    "id": "jf-open-after-terminal",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"open-after-terminal\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "an open view beside a terminal is a contradiction"
+  },
+  {
+    "id": "jf-receipt-count",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"receipt-count\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "more than one receipt is a contradiction"
+  },
+  {
+    "id": "jf-receipt-mismatch",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"receipt-mismatch\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a receipt for another channel or amount is a contradiction"
+  },
+  {
+    "id": "jf-early-refund",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"early-refund\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a refund at or below expiry is a contradiction"
+  },
+  {
+    "id": "jf-settle-on-expired-open",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"settle-on-expired-open\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a settle on an open view above expiry is a contradiction"
+  },
+  {
+    "id": "jf-settle-after-open",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"settle-after-open\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a settle after an open view with no terminal is a contradiction"
+  },
+  {
+    "id": "jf-terminal-conflict",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"terminal-conflict\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a terminal that differs from a recorded one is a contradiction"
+  },
+  {
+    "id": "jf-refund-without-open",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"refund-without-open\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a refund with no earlier open view is a contradiction"
+  },
+  {
+    "id": "jf-refund-repeated",
+    "file": "src/job-facts.ts",
+    "find": "contradictions.add(\"refund-repeated\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a second refund is a contradiction"
+  },
+  {
+    "id": "jf-hold-unreadable",
+    "file": "src/job-facts.ts",
+    "find": "holds.add(\"unreadable\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "an event that cannot be read is a hold"
+  },
+  {
+    "id": "jf-hold-expired-open",
+    "file": "src/job-facts.ts",
+    "find": "holds.add(\"expired-open\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "an open view above expiry is a hold"
+  },
+  {
+    "id": "jf-hold-closed-no-receipt",
+    "file": "src/job-facts.ts",
+    "find": "holds.add(\"closed-no-receipt\")",
+    "replace": "void 0",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a closed view with no receipt and no earlier terminal is a hold"
+  },
+  {
+    "id": "jf-clean-height",
+    "file": "src/job-facts.ts",
+    "find": "terminalFact.h > expiredFact.h",
+    "replace": "terminalFact.h >= expiredFact.h",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a terminal lifts an expired open view only from a strictly greater height"
+  },
+  {
+    "id": "jf-row-t0",
+    "file": "src/job-facts.ts",
+    "find": "return [false, null, null, null, null, \"asserted\", true, null];",
+    "replace": "return [false, null, null, null, null, \"missing\", true, null];",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "asserted evidence is its own row"
+  },
+  {
+    "id": "jf-row-t1",
+    "file": "src/job-facts.ts",
+    "find": "return [false, null, null, null, null, \"missing\", true, null];",
+    "replace": "return [false, null, null, null, null, \"asserted\", true, null];",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a job with no events is its own row"
+  },
+  {
+    "id": "jf-row-t2",
+    "file": "src/job-facts.ts",
+    "find": "return [false, null, null, null, \"reconcile\", \"reconcile\", true, state];",
+    "replace": "return [false, null, null, null, null, \"open-view\", true, state];",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "any contradiction selects the reconcile row"
+  },
+  {
+    "id": "jf-row-t3",
+    "file": "src/job-facts.ts",
+    "find": "return [false, null, null, null, name, name, true, state];",
+    "replace": "return [false, null, null, null, \"expired-open\", \"expired-open\", true, state];",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "a blocking hold is named in the fixed order"
+  },
+  {
+    "id": "jf-row-t4",
+    "file": "src/job-facts.ts",
+    "find": "return [false, null, null, null, null, \"open-view\", true, state];",
+    "replace": "return [false, null, null, null, null, \"missing\", true, state];",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "no terminal selects the open view row"
+  },
+  {
+    "id": "jf-row-t5",
+    "file": "src/job-facts.ts",
+    "find": "return [\"UNKNOWN\", \"UNKNOWN\", \"UNKNOWN\", \"UNKNOWN\", null, \"finality\", true, null];",
+    "replace": "return [true, \"miner\", chosen[1].toString(), \"ComputeChannel.Settled\", null, null, false, \"Closed\"];",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "finality other than the trusted fixture is unknown"
+  },
+  {
+    "id": "jf-row-t6",
+    "file": "src/job-facts.ts",
+    "find": "return [true, \"miner\", chosen[1].toString(), \"ComputeChannel.Settled\", null, null, false, \"Closed\"];",
+    "replace": "return [true, \"buyer\", chosen[1].toString(), \"ComputeChannel.TimedOutRefunded\", null, null, false, \"Closed\"];",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "one trusted settle pays the miner"
+  },
+  {
+    "id": "jf-row-t7",
+    "file": "src/job-facts.ts",
+    "find": "return [true, \"buyer\", chosen[1].toString(), \"ComputeChannel.TimedOutRefunded\", null, null, false, \"Closed\"];",
+    "replace": "return [true, \"miner\", chosen[1].toString(), \"ComputeChannel.Settled\", null, null, false, \"Closed\"];",
+    "test": "test/job-facts-rules.test.ts",
+    "why": "one trusted refund pays the buyer"
+  }
+]

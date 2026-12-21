@@ -1,0 +1,372 @@
+{
+  "v": "job-cases/1",
+  "cases": [
+    {
+      "id": "GS-01",
+      "title": "Evidence registrations succeeded while the client timed out",
+      "kind": "public_report",
+      "input": {
+        "worker": "0.1.800",
+        "independent_attempts": [
+          {
+            "tx_id": "0x7d224d1f84d46ffb3ccd5ca3fa3b7ba28a21dd329befe355accf4fd225166d2c",
+            "operation": "activation",
+            "reported_result": "finalized_success"
+          },
+          {
+            "tx_id": "0x05be60c3801a06690e36b50276da5626ca71d38bc9ca177a2fa010b64e30c172",
+            "operation": "transcript",
+            "reported_result": "finalized_success"
+          },
+          {
+            "tx_id": "0x633764e3914d17eaf3fb3ec8a281b386258aea3b4949499c723949e129179eec",
+            "operation": "settle",
+            "reported_result": "BadState"
+          }
+        ],
+        "reported_paid_count": 3,
+        "reported_sample_size": 17,
+        "independently_verified": false
+      },
+      "expected": {
+        "job_payment": "UNKNOWN",
+        "infer_single_job": false,
+        "assume_miner_paid": false
+      }
+    },
+    {
+      "id": "GS-02",
+      "title": "Reported refund updates an earlier open observation",
+      "kind": "public_report",
+      "input": {
+        "reported_pairs": [
+          {
+            "channel_id": "0x81497fc0c6efbd903f7337093f95077dd3b73678865267afebe4e80fe5e1bb72",
+            "reported_refund_tx": "0xd245ea20c4732be4120fdc9f99d9c2f2d9b68f3088a81d94b8b556c87cd0c851",
+            "escrow_display_flop": "0.505"
+          },
+          {
+            "channel_id": "0x2b8a98b7b28a9413252694827d806d7bbe5099987cf75fce2b737db876a0c654",
+            "reported_refund_tx": "0xe8c4f34c00a2c3296538ec7554a147f21b46706c28514bad490fae936486d40a",
+            "escrow_display_flop": "0.505"
+          }
+        ],
+        "second_channel_observation_height": 1640490,
+        "second_channel_reported_expiry": 1641557,
+        "independently_verified": false
+      },
+      "expected": {
+        "second_blocks_before_reported_expiry": 1067,
+        "refund_claim": "REPORTED",
+        "refund_verified": false,
+        "fee_payer_verified": false,
+        "economic_outcome": "UNKNOWN"
+      }
+    },
+    {
+      "id": "GS-03",
+      "title": "Four escrows and insufficient liquid balance for one timeout",
+      "kind": "public_report",
+      "input": {
+        "amounts_display_flop": {
+          "0x8bcd9976b80be2762cdb4722a3d993aecd0ee21bc6a0f8debebbc9b1cbc82a0e": "9.7500",
+          "0x80f25a84467375641aa3598775a4ad29b5ff98dcc65dff350dcf3de2a4c27249": "9.7500",
+          "0x9c35a6e82e1fe3768e19afc1002f8a977b8bac7beca490f225b2697dffb4465b": "9.7500",
+          "0x19237a545c73568de05814e272d33cd8497ca1afd47a44f8d90af4a4e5edba9f": "8.1545"
+        },
+        "free_display_flop": "0.1763",
+        "single_timeout_quote_display_flop": "1.3563",
+        "reported_height": 1667815
+      },
+      "expected": {
+        "reported_escrow_total_display_flop": "37.4045",
+        "illustrative_first_fee_gap_display_flop": "1.1800",
+        "covers_first_fee_at_snapshot": false,
+        "terminal_outcome": "UNKNOWN"
+      }
+    },
+    {
+      "id": "GS-04",
+      "title": "A rejected transaction can leave a channel open",
+      "kind": "public_report",
+      "input": {
+        "source_kind": "commenter mock",
+        "sdk": "0.17.2",
+        "mock_close": "finalized_rejection",
+        "mock_channel": "OPEN",
+        "required_evidence": "absent",
+        "mock_calls_after_classification_only_change": 2
+      },
+      "expected": {
+        "mock_transaction": "REJECTED",
+        "mock_channel": "OPEN",
+        "job_payment": "UNKNOWN",
+        "second_close_allowed": false
+      }
+    },
+    {
+      "id": "GS-05",
+      "title": "Long slot reservations compared with seven other miners",
+      "kind": "public_report",
+      "input": {
+        "sample_channel": "0x437760718e40c4ff985b2f15cd513088ed47a2c8f64142f9fd50c93ad2092c7d",
+        "reported_reserved": 14,
+        "capacity": 16,
+        "other_miners": 7,
+        "operator_log_bundle_provided": false
+      },
+      "expected": {
+        "reported_reserved_fraction": "0.875",
+        "handshake_independently_confirmed": false,
+        "root_cause": "UNKNOWN"
+      }
+    },
+    {
+      "id": "GS-06",
+      "title": "A fee spike is a timestamped report",
+      "kind": "public_report",
+      "input": {
+        "reported_open_fee_display_flop": "1.16",
+        "example_escrow_display_flop": "0.5",
+        "fresh_quote": false
+      },
+      "expected": {
+        "illustrative_fee_over_escrow": "2.32",
+        "live_fee": "UNKNOWN",
+        "current_affordability": "UNKNOWN"
+      }
+    },
+    {
+      "id": "GS-07",
+      "title": "Two jobs share a channel and allocation is incomplete",
+      "kind": "synthetic",
+      "input": {
+        "jobs": [
+          "A",
+          "B"
+        ],
+        "channels": [
+          {
+            "id": "C",
+            "finality": "fixture_trusted",
+            "payment": "SETTLED",
+            "payable_atomic": "1000000000000000000"
+          }
+        ],
+        "bindings": {
+          "A": "C",
+          "B": "C"
+        },
+        "allocation_evidence": null
+      },
+      "expected": {
+        "settled_channel_count": 1,
+        "aggregate_payable_atomic": "1000000000000000000",
+        "job_costs_atomic": {
+          "A": null,
+          "B": null
+        },
+        "request_allocation": "UNKNOWN"
+      }
+    },
+    {
+      "id": "GS-08",
+      "title": "Two jobs with a complete agreed split",
+      "kind": "synthetic",
+      "input": {
+        "jobs": [
+          "A",
+          "B"
+        ],
+        "channel": "C",
+        "finality": "fixture_trusted",
+        "payment": "SETTLED",
+        "payable_atomic": "1000000000000000000",
+        "accepted_split_atomic": {
+          "A": "400000000000000000",
+          "B": "600000000000000000"
+        },
+        "open_fee_atomic": "10000000000000000",
+        "open_fee_payer": "broker",
+        "other_fees_atomic": "0"
+      },
+      "expected": {
+        "settled_channel_count": 1,
+        "aggregate_payable_atomic": "1000000000000000000",
+        "request_allocation": "MATCHED",
+        "broker_total_outflow_atomic": "1010000000000000000"
+      }
+    },
+    {
+      "id": "GS-09",
+      "title": "A receipt lookup failed after a connection drop",
+      "kind": "synthetic",
+      "input": {
+        "request_id": "local-A",
+        "http": 404,
+        "broker_error": "receipt_not_found",
+        "channel_id": null
+      },
+      "expected": {
+        "payment": "UNKNOWN",
+        "next_read": "ORIGINAL_REQUEST_AND_WALLET_HISTORY",
+        "new_request_allowed": false
+      }
+    },
+    {
+      "id": "GS-10",
+      "title": "Two affordable opens compete for one account",
+      "kind": "synthetic",
+      "input": {
+        "spendable_after_minimum_atomic": "1000000000000000000",
+        "already_committed_unreflected_atomic": "600000000000000000",
+        "next_open_with_recovery_atomic": "600000000000000000",
+        "same_payer": true
+      },
+      "expected": {
+        "uncommitted_atomic": "400000000000000000",
+        "shortfall_atomic": "200000000000000000",
+        "within_policy": false
+      }
+    },
+    {
+      "id": "GS-11",
+      "title": "Saved state root matches without a trusted finality anchor",
+      "kind": "synthetic",
+      "input": {
+        "root_matches": true,
+        "header_matches": true,
+        "finality": "RPC_REPORTED",
+        "trusted_checkpoint": null,
+        "claimed_result": "SETTLED"
+      },
+      "expected": {
+        "state_consistency": "MATCH",
+        "independent_finality": false,
+        "verified_payment": "UNKNOWN"
+      }
+    },
+    {
+      "id": "GS-12",
+      "title": "A mint from sponsored free work",
+      "kind": "synthetic",
+      "input": {
+        "observed_mint_atomic": "15000",
+        "sponsored_free_work": "confirmed_by_broker_records",
+        "as_of_rules": "2026-12-17"
+      },
+      "expected": {
+        "observed_mint_atomic": "15000",
+        "campaign_treatment": "EXCLUDED_UNDER_STATED_RULE",
+        "mainnet_amount_atomic": null
+      }
+    },
+    {
+      "id": "GS-13",
+      "title": "Broker quota response without a payment challenge",
+      "kind": "synthetic",
+      "input": {
+        "http": 402,
+        "code": "quota_exceeded",
+        "payment_challenge_present": false
+      },
+      "expected": {
+        "mpp_challenge": false,
+        "new_charge_allowed": false
+      }
+    },
+    {
+      "id": "GS-14",
+      "title": "Tempo authentication has a receipt and no transfer",
+      "kind": "synthetic",
+      "input": {
+        "method": "tempo",
+        "intent": "charge",
+        "amount_atomic": "0",
+        "receipt": "success",
+        "mode": "proof"
+      },
+      "expected": {
+        "financial_transfer": false,
+        "amount_paid_atomic": "0",
+        "flop_delivery": "UNKNOWN"
+      }
+    },
+    {
+      "id": "GS-15",
+      "title": "Optimistic success precedes confirmation",
+      "kind": "synthetic",
+      "input": {
+        "method": "tempo",
+        "amount_atomic": "10000",
+        "waitForConfirmation": false,
+        "receipt": "success",
+        "confirmation": null
+      },
+      "expected": {
+        "payment": "UNCONFIRMED",
+        "payment_final": false,
+        "new_charge_allowed": false
+      }
+    },
+    {
+      "id": "GS-16",
+      "title": "Timeout after charge and response loss",
+      "kind": "synthetic",
+      "input": {
+        "report_id": "R1",
+        "original_broadcast": "UNKNOWN",
+        "transaction_reference": "T1",
+        "retry_same_authorized_customer": true,
+        "stored_result": true
+      },
+      "expected": {
+        "next_read": "RECONCILE_T1",
+        "new_charge_allowed": false,
+        "after_confirmed": "REDELIVER_STORED_R1"
+      }
+    },
+    {
+      "id": "GS-17",
+      "title": "The paid report would have no answer",
+      "kind": "synthetic",
+      "input": {
+        "product": "individual_report",
+        "report_outcome": "UNKNOWN",
+        "challenge_sent": false
+      },
+      "expected": {
+        "challenge_allowed": false,
+        "report_fee_atomic": "0"
+      }
+    },
+    {
+      "id": "GS-18",
+      "title": "A proven subset is incomplete",
+      "kind": "synthetic",
+      "input": {
+        "buyer_manifest": [
+          "A",
+          "B",
+          "C"
+        ],
+        "reported_rows": [
+          "A",
+          "A",
+          "C"
+        ],
+        "calculation_proof": "valid_for_supplied_input"
+      },
+      "expected": {
+        "missing": [
+          "B"
+        ],
+        "duplicates": [
+          "A"
+        ],
+        "complete_manifest": false,
+        "invoice_accepted": false
+      }
+    }
+  ]
+}

@@ -65,6 +65,7 @@ const REQUIRED_CANDIDATE_ROOT_FILES = [
 const ALLOWED_DOCS_ROOT_FILES = [
   "payment-evidence-and-open-questions.md",
   "retry-before-another-payment.md",
+  "job-reconciliation.md",
 ];
 
 const ALLOWED_CANDIDATE_ROOT_ENTRIES = new Set([

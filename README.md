@@ -75,6 +75,8 @@ From `observatory/`, run `npm test` to build and test, or `npm run check` to typ
 
 [Retry only after reconciliation](docs/retry-before-another-payment.md)
 
+[Which jobs finished](docs/job-reconciliation.md)
+
 For testnet runtime 1014047 metadata changes, settlement amounts, and observed fees, see [Runtime 1014047](observatory/README.md#runtime-1014047). To reproduce the runtime 1014049 figures from the saved recordings, see [Replay the runtime 1014049 note](observatory/README.md#replay-the-runtime-1014049-note).
 
 If you use a coding agent, point it at [AGENTS.md](AGENTS.md).

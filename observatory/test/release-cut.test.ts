@@ -120,6 +120,7 @@ describe("standalone observatory release cut", () => {
 
   const PAYMENT_PAGE = "payment-evidence-and-open-questions.md";
   const RETRY_PAGE = "retry-before-another-payment.md";
+  const JOB_PAGE = "job-reconciliation.md";
 
   function candidateRoot(): string {
     const root = makeScratch();
@@ -172,6 +173,7 @@ describe("standalone observatory release cut", () => {
     expect(docsRuleFailures(res.failures)).toEqual([
       `missing regular docs file: ${PAYMENT_PAGE}`,
       `missing regular docs file: ${RETRY_PAGE}`,
+      `missing regular docs file: ${JOB_PAGE}`,
     ]);
   });
 
@@ -180,7 +182,10 @@ describe("standalone observatory release cut", () => {
     writeRegularDocs(root, [PAYMENT_PAGE]);
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
-    expect(docsRuleFailures(res.failures)).toEqual([`missing regular docs file: ${RETRY_PAGE}`]);
+    expect(docsRuleFailures(res.failures)).toEqual([
+      `missing regular docs file: ${RETRY_PAGE}`,
+      `missing regular docs file: ${JOB_PAGE}`,
+    ]);
   });
 
   it("refuses a docs directory that holds only the retry page", () => {
@@ -188,7 +193,10 @@ describe("standalone observatory release cut", () => {
     writeRegularDocs(root, [RETRY_PAGE]);
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
-    expect(docsRuleFailures(res.failures)).toEqual([`missing regular docs file: ${PAYMENT_PAGE}`]);
+    expect(docsRuleFailures(res.failures)).toEqual([
+      `missing regular docs file: ${PAYMENT_PAGE}`,
+      `missing regular docs file: ${JOB_PAGE}`,
+    ]);
   });
 
   it("refuses a docs directory that holds a different file name", () => {
@@ -201,12 +209,13 @@ describe("standalone observatory release cut", () => {
       "unexpected docs entry: other-name.md",
       `missing regular docs file: ${PAYMENT_PAGE}`,
       `missing regular docs file: ${RETRY_PAGE}`,
+      `missing regular docs file: ${JOB_PAGE}`,
     ]);
   });
 
   it("refuses a docs directory that holds both approved pages and another name", () => {
     const root = candidateRoot();
-    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE]);
+    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE, JOB_PAGE]);
     writeFileSync(join(root, "docs", "extra.md"), "extra\n");
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
@@ -215,7 +224,7 @@ describe("standalone observatory release cut", () => {
 
   it("refuses a docs directory that holds both approved pages and a subfolder", () => {
     const root = candidateRoot();
-    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE]);
+    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE, JOB_PAGE]);
     mkdirSync(join(root, "docs", "notes"));
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
@@ -224,7 +233,7 @@ describe("standalone observatory release cut", () => {
 
   it("refuses the payment page name when it is a symbolic link", () => {
     const root = candidateRoot();
-    writeRegularDocs(root, [RETRY_PAGE]);
+    writeRegularDocs(root, [RETRY_PAGE, JOB_PAGE]);
     const secretTarget = "0x" + "cd".repeat(32);
     symlinkSync(secretTarget, join(root, "docs", PAYMENT_PAGE));
     const res = checkReleaseCut(root, { mode: "candidate" });
@@ -237,7 +246,7 @@ describe("standalone observatory release cut", () => {
 
   it("refuses the retry page name when it is a symbolic link", () => {
     const root = candidateRoot();
-    writeRegularDocs(root, [PAYMENT_PAGE]);
+    writeRegularDocs(root, [PAYMENT_PAGE, JOB_PAGE]);
     const secretTarget = "0x" + "cd".repeat(32);
     symlinkSync(secretTarget, join(root, "docs", RETRY_PAGE));
     const res = checkReleaseCut(root, { mode: "candidate" });
@@ -250,7 +259,7 @@ describe("standalone observatory release cut", () => {
 
   it("refuses the payment page name when it is a directory", () => {
     const root = candidateRoot();
-    writeRegularDocs(root, [RETRY_PAGE]);
+    writeRegularDocs(root, [RETRY_PAGE, JOB_PAGE]);
     mkdirSync(join(root, "docs", PAYMENT_PAGE));
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
@@ -259,16 +268,16 @@ describe("standalone observatory release cut", () => {
 
   it("refuses the retry page name when it is a directory", () => {
     const root = candidateRoot();
-    writeRegularDocs(root, [PAYMENT_PAGE]);
+    writeRegularDocs(root, [PAYMENT_PAGE, JOB_PAGE]);
     mkdirSync(join(root, "docs", RETRY_PAGE));
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(res.ok).toBe(false);
     expect(docsRuleFailures(res.failures)).toEqual([`docs entry is a subfolder: ${RETRY_PAGE}`]);
   });
 
-  it("allows a real docs directory that holds exactly the two regular files", () => {
+  it("allows a real docs directory that holds exactly the three regular files", () => {
     const root = candidateRoot();
-    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE]);
+    writeRegularDocs(root, [PAYMENT_PAGE, RETRY_PAGE, JOB_PAGE]);
     const res = checkReleaseCut(root, { mode: "candidate" });
     expect(docsRuleFailures(res.failures)).toEqual([]);
     expect(res.failures.filter((x) => x.startsWith("unexpected root entry:"))).toEqual([]);

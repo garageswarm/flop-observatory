@@ -1642,6 +1642,14 @@ reader can say whether the upgrade changed a prefix, a hasher or a stored value.
   `package.json`. `test/package-exports.test.ts` and `test/channel-cost-cli.test.ts` hold the
   entry points and example result. These contracts leave the read-only and evidence rules in
   sections 4, 8 and 9 unchanged.
+- `scripts/reconcile-jobs.mjs` reads one saved `job-reconciliation/1` file, or one saved file of
+  stated examples, and it does not contact a network. A finished job, the payee, and a reconcile
+  hold come only from observed events in that file. Asserted events do not name a payee.
+  A payee is named only when the saved job carries finality fixture_trusted. Without that
+  field the payee is unknown. The
+  command does not infer retry permission and does not grant a new paid request. Unknown stays
+  unknown. See `test/job-reconcile.test.ts`, `test/job-case.test.ts`,
+  `test/job-promotion-rules.test.ts`, and `test/reconcile-jobs-command.test.ts`.
 
 
 ## 12. Shared bounded loader for caller-supplied JSON files
@@ -1659,8 +1667,8 @@ reach `JSON.parse`, `parseExactJSON`, or recursive helpers:
   - `MAX_SAVED_JSON_BYTES = 65,536` (64 KiB) for saved-response readers: `scripts/ad-fields.mjs`,
     `scripts/channels-reader.mjs`, `scripts/dry-run-status.mjs`, `scripts/faucet-guidance.mjs`,
     `scripts/faucet-limits.mjs`, `scripts/offer-fit.mjs`, `scripts/offer-freshness.mjs`,
-    `scripts/offers-reader.mjs`, `scripts/purchase-ledger.mjs`, and
-    `scripts/recognition-gate.mjs`.
+    `scripts/offers-reader.mjs`, `scripts/purchase-ledger.mjs`,
+    `scripts/recognition-gate.mjs`, and `scripts/reconcile-jobs.mjs`.
   - `MAX_TOOL_JSON_BYTES = 4,194,304` (4 MiB) for tooling JSON and JSONL readers:
     `scripts/fee-inventory.mjs`, `scripts/mutate.mjs`, `scripts/shape-diff.mjs`, and
     `scripts/timings.mjs`.

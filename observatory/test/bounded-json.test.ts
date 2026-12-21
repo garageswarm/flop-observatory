@@ -369,6 +369,7 @@ describe("structural wiring and RULES.md documentation contract", () => {
       "offers-reader.mjs",
       "purchase-ledger.mjs",
       "recognition-gate.mjs",
+      "reconcile-jobs.mjs",
       "shape-diff.mjs",
       "timings.mjs",
     ];

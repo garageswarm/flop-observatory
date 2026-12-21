@@ -21,6 +21,7 @@ This command checks the bytes of the bundled fixture and the calls in the four r
 - [Check your own job](#check-your-own-job)
 - [Try a payment check](#try-a-payment-check)
 - [Commands](#commands)
+- [Job reconciliation](#job-reconciliation)
 - [Live network status](#live-network-status)
 - [Recordings](#recordings)
 - [Decoder](#decoder)
@@ -176,6 +177,10 @@ the head unusable until its best height is back within the lag limit, since a re
 same. If a reading that later proves wrong keeps every later
 snapshot degraded, start a new log (a new `--log` path) and keep the old one for audit: the floor
 starts again from the first snapshot in the new log.
+
+## Job reconciliation
+
+`node scripts/reconcile-jobs.mjs --file saved.json` reads one saved `job-reconciliation/1` file and prints which jobs finished, who was paid, and what still needs checking. It is offline. It does not read a payment recording and it does not change `check-payment`. Asserted evidence does not name a payee. A payee is named only when the saved job carries finality fixture_trusted. Without that field the payee is unknown. A reconcile hold stays in place when a later refund or a later closed view arrives. Unknown stays unknown and is never 0. The result does not infer retry permission and does not grant a new paid request. See [docs/job-reconciliation.md](../docs/job-reconciliation.md).
 
 ## Live network status
 
