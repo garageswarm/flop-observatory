@@ -14,6 +14,9 @@ import { offRpcList } from "./rpc-address.js";
 import { EXIT, readFlags } from "./run-command.js";
 import { scaleUtf8Bytes } from "./payment-voucher.js";
 import {
+  REVIEWED_CHANNEL_DECODERS,
+  STATE_CLEANUP_VERSION,
+  channelDecoderApproved,
   decodeBlockEvents,
   decodeStorageValue,
   runtimeOfBlock,
@@ -144,6 +147,7 @@ export const defaultPlanner: PaymentPlanner = {
       { method: "state_getMetadata", params: [parentHash], why: "Read metadata at this exact parent state." },
       { method: "state_getRuntimeVersion", params: [parentHash], why: "Identify the runtime at this exact parent state." },
       { method: "state_getStorage", params: [NEXT_FEE_MULTIPLIER_KEY, parentHash], why: "Read TransactionPayment.NextFeeMultiplier at the parent that prices this block." },
+      { method: "state_getStorage", params: [UPGRADE_KEYS.lastRuntimeUpgrade, parentHash], why: "Read LastRuntimeUpgrade at the parent, which names the runtime its channel record is encoded in." },
     ];
   },
   channel(storageKeyHex: string, parentHash: string, blockHash: string, channelId: string): RequestCall[] {
@@ -175,6 +179,23 @@ export const defaultPlanner: PaymentPlanner = {
     }));
   },
 };
+
+function grandparentHashCalls(height: number): RequestCall[] {
+  return [{ method: "chain_getBlockHash", params: [height - 2], why: `Read the hash this node gives for grandparent height ${height - 2}.` }];
+}
+
+function grandparentMetadataCalls(grandparentHash: string): RequestCall[] {
+  return [
+    { method: "state_getRuntimeVersion", params: [grandparentHash], why: "Identify the runtime at this exact grandparent state." },
+    { method: "state_getMetadata", params: [grandparentHash], why: "Read metadata at this exact grandparent state, which the parent block ran with." },
+  ];
+}
+
+function namesRuntimeVersion(value: unknown): boolean {
+  // A list, a text or a number has neither member, so only null needs a stand in.
+  const { specName, specVersion } = (value ?? {}) as Record<string, unknown>;
+  return typeof specName === "string" && specName.trim().length > 0 && isBoundedInteger(specVersion, 0, U32_MAX);
+}
 
 export interface RecordPaymentOptions extends RecordPaymentArgs {
   clock: () => string;
@@ -513,6 +534,14 @@ export async function runRecordPayment(
       cleanup();
       return { code: EXIT.crashed, reason: "parent-metadata stage did not return valid metadata bytes", summary: null };
     }
+    // The parent's channel record names accounts to ask about only where its channel decoder is reviewed and the
+    // parent ran the runtime whose metadata is read here. A plan that does not ask for the parent's marker is
+    // read as the payment check reads it: with the block's own runtime, up to the state cleanup runtime.
+    const parentMarker = metaRes.calls.find((c) => c.method === "state_getStorage" && c.params[0] === UPGRADE_KEYS.lastRuntimeUpgrade && c.params[1] === parentHash)?.result;
+    const parentRuntime = typeof parentMarker === "string" && HEX_BYTES.test(parentMarker) ? runtimeOfBlock(hex(parentMarker), genesis) : null;
+    const { specVersion } = execution.reviewed;
+    const readsParentChannel = channelDecoderApproved(execution.reviewed, REVIEWED_CHANNEL_DECODERS) &&
+      (parentMarker === undefined ? specVersion < STATE_CLEANUP_VERSION : parentRuntime?.found === true && parentRuntime.reviewed.specVersion === specVersion);
 
     const runs = ["anchor", "head-header", "block", "parent-metadata"];
     let parentChannelHex: string | null = null;
@@ -562,6 +591,42 @@ export async function runRecordPayment(
       parentChannelKeyHex = keyHex;
       parentChannelHex = typeof chanValue === "string" ? chanValue : null;
       runs.push("channel");
+
+      // The state at a block holds the metadata the next block runs with. In the first block after an upgrade the
+      // parent's state already holds the new runtime's, so the metadata that reads the parent's channel record is
+      // asked for one block earlier.
+      if (
+        parentChannelHex !== null && opts.height >= 2 && parentRuntime?.found === true &&
+        parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && parentRuntime.reviewed.specVersion !== specVersion
+      ) {
+        const hashRes = await recordStage("grandparent-hash", grandparentHashCalls(opts.height));
+        if (!hashRes.ok) {
+          cleanup();
+          return { code: hashRes.code, reason: hashRes.reason, summary: null };
+        }
+        const grandparentHash = hashRes.calls[0]!.result;
+        if (typeof grandparentHash !== "string" || !HASH32.test(grandparentHash)) {
+          cleanup();
+          return { code: EXIT.crashed, reason: "grandparent-hash stage did not return a valid block hash", summary: null };
+        }
+        runs.push("grandparent-hash");
+
+        const grandparentRes = await recordStage("grandparent-metadata", grandparentMetadataCalls(grandparentHash));
+        if (!grandparentRes.ok) {
+          cleanup();
+          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };
+        }
+        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {
+          cleanup();
+          return { code: EXIT.crashed, reason: "grandparent-metadata stage did not return a valid runtime version", summary: null };
+        }
+        const grandparentMetadata = grandparentRes.calls[1]!.result;
+        if (typeof grandparentMetadata !== "string" || !HEX_BYTES.test(grandparentMetadata)) {
+          cleanup();
+          return { code: EXIT.crashed, reason: "grandparent-metadata stage did not return valid metadata bytes", summary: null };
+        }
+        runs.push("grandparent-metadata");
+      }
     }
 
     if (opts.voucher === true && statesTestnetVoucher(pinInput.specName, pinInput.specVersion)) {
@@ -612,7 +677,7 @@ export async function runRecordPayment(
         pinInput,
         hex(eventsResult),
         opts.channel,
-        parentChannelHex,
+        readsParentChannel ? parentChannelHex : null,
         parentChannelKeyHex,
         voucherStateRes.calls,
         stateKeys[0]!.keyHex,

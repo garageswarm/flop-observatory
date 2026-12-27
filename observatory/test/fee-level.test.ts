@@ -13,6 +13,7 @@ import * as scale from "../src/scale/block.js";
 import { twox128 } from "../src/scale/storage-key.js";
 import { defaultPlanner } from "../src/record-payment.js";
 import type { AnsweredCall } from "../src/recording-reader.js";
+import { UPGRADE_KEYS } from "../src/upgrade-watch.js";
 
 const fixture = new URL("../fixtures/payment-456258-with-channel", import.meta.url).pathname;
 const source = bundles.paymentCalls(fixture);
@@ -28,11 +29,12 @@ function use(calls: AnsweredCall[]) {
 }
 afterEach(() => vi.restoreAllMocks());
 
-it("derives the plain storage key and appends exactly one parent read", () => {
+it("derives the plain storage key and asks for the parent's metadata, version, multiplier and marker", () => {
   const derived = Buffer.concat(["TransactionPayment", "NextFeeMultiplier"].map(s => twox128(Buffer.from(s))));
   expect(key).toBe("0x" + derived.toString("hex"));
   expect(defaultPlanner.parentMetadata(parent).map(c => [c.method, ...c.params])).toEqual([
     ["state_getMetadata", parent], ["state_getRuntimeVersion", parent], ["state_getStorage", key, parent],
+    ["state_getStorage", UPGRADE_KEYS.lastRuntimeUpgrade, parent],
   ]);
 });
 it("replays a legacy bundle with observed fees and an unknown multiplier", () => {

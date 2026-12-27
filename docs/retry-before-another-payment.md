@@ -68,7 +68,9 @@ Exit 2 by itself is not a verdict.
 
 ## Worked examples
 
-Run the commands below from the repository root.
+The commands below ran from the root of the source checkout this page was written in, where io/ and fixtures/ are top level folders.
+This repository holds neither folder, so it holds neither the command nor the three example files.
+Each line after a command is what that command printed there.
 The command uses Node and the TypeScript compiler in observatory/node_modules, or the compiler in the directory named by the DEPS variable.
 The local tool reconcile_before_retry calls the same function.
 Its result is a surrounding message, and the command prints the function answer alone.

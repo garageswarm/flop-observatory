@@ -11,6 +11,7 @@ import { blake2b } from "../hash/blake2b.js";
 import { checkPayment } from "../payment-check.js";
 import { readAnsweredRecording } from "../recording-reader.js";
 import { readBlocks, type CostEvent } from "./recordings.js";
+import { type HeadObservation, headLine, readFinalityWindow, strictDisclosure } from "./recordings.js";
 
 const OUTCOMES: ReadonlyMap<string, Outcome> = new Map([
   ["ChannelOpened", "opened"],
@@ -135,4 +136,83 @@ export function renderOutcomes(rows: readonly OutcomeRow[]): string {
     "UNKNOWN is never 0.",
   ];
   return lines.join("\n");
+}
+
+// Strict finality: no status from one endpoint's report. The event the block holds, the header match
+// and the head as reported stand beside an UNKNOWN status as three separate facts.
+
+export interface StrictOutcomeRow {
+  bundle: string;
+  height: number;
+  runtime: string;
+  channelStorage: "present" | "UNKNOWN";
+  status: "UNKNOWN";
+  recordedEvent: string;
+  atOrUnderFinalizedHead: boolean | null;
+  finality: HeadObservation;
+  role?: Role;
+  instrument?: "UNKNOWN";
+  reasons: string[];
+}
+
+/** The raw name of the one channel event that names this channel in the block, or UNKNOWN. */
+export function recordedEventOf(events: readonly Pick<CostEvent, "pallet" | "event" | "fields">[], channel: string): string {
+  const found = events.filter((e) => e.pallet === "ComputeChannel" && OUTCOMES.has(e.event) && e.fields.channel_id === channel);
+  return found.length === 1 ? found[0]!.event : "UNKNOWN";
+}
+
+export function readStrictOutcome(dir: string, role?: Role, position = 1): StrictOutcomeRow {
+  if (role !== undefined && role !== "buyer" && role !== "miner") throw Error("role must be buyer or miner");
+  const read = readFinalityWindow(dir);
+  if (read.blocks.length !== 1) throw Error(`recording ${position}: expected one recorded block, found ${read.blocks.length}`);
+  const block = read.blocks[0]!;
+  const reads = channelReads(dir);
+  const nulls = reads.filter((c) => typeof c.result !== "string").map((c) => `channel tape seq ${c.seq} answered null`);
+  const channels = new Set(reads.map((c) => channelOfKey(c.params[0])));
+  const channel = channels.size === 1 ? [...channels][0]! : null;
+  const readAtBlock = reads.some((c) => c.params[1] === block.hash);
+  const reasons = [...nulls];
+  if (reads.length === 0) reasons.push("no channel storage read recorded");
+  if (channel === null) reasons.push("the channel reads do not name exactly one ComputeChannel.Channels key");
+  else if (!readAtBlock) reasons.push("the channel was not read at the recorded block");
+  if (block.reason) reasons.push(block.reason);
+  reasons.push("strict finality takes no status from one endpoint's report");
+  return {
+    // A folder name is the caller's text and could word an outcome, so a strict row is numbered instead.
+    bundle: String(position),
+    height: block.height,
+    runtime: `${block.specName} ${block.specVersion}`,
+    channelStorage: reads.length > 0 && nulls.length === 0 ? "present" : "UNKNOWN",
+    status: "UNKNOWN",
+    recordedEvent: channel === null || !readAtBlock ? "UNKNOWN" : recordedEventOf(block.events, channel),
+    atOrUnderFinalizedHead: block.atOrUnderFinalizedHead,
+    finality: read.observation,
+    ...(role === undefined ? {} : { role, instrument: "UNKNOWN" as const }),
+    reasons,
+  };
+}
+
+export function strictOutcomeReport(dirs: readonly string[], role?: Role) {
+  return {
+    schema: "flop-observatory/channel-outcomes-strict@1",
+    disclosure: strictDisclosure(),
+    outcomes: dirs.map((dir, i) => readStrictOutcome(dir, role, i + 1)),
+  };
+}
+
+export function renderStrictOutcomes(report: { disclosure: string; outcomes: readonly StrictOutcomeRow[] }): string {
+  const rows = report.outcomes;
+  if (new Set(rows.map((r) => r.role)).size > 1) throw Error("every row of one view names the same role, or none");
+  const role = rows[0]?.role;
+  return [
+    "| recording | height | runtime | channel storage | status | finality: at or under the reported finalized head |" + (role ? ` instrument (${role}) |` : ""),
+    "|---|---|---|---|---|---|" + (role ? "---|" : ""),
+    ...rows.map((r) => `| ${r.bundle} | ${r.height} | ${r.runtime} | ${r.channelStorage} | UNKNOWN | ${r.atOrUnderFinalizedHead} |` +
+      (role ? " UNKNOWN |" : "")),
+    "",
+    ...rows.flatMap((r) => [`recording: ${r.bundle}`, `recorded event: ${r.recordedEvent}`, headLine(r.finality)]),
+    "",
+    ...rows.flatMap((r) => r.reasons.map((why) => `recording ${r.bundle}: UNKNOWN because ${why}.`)),
+    report.disclosure,
+  ].join("\n");
 }

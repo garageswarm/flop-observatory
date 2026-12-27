@@ -6,6 +6,7 @@ import { accountKey } from "./account-key.js";
 import { feedText, statusFeed, upgradeFeed } from "./feed.js";
 import { NotARegularFile, readRegularFile } from "./files.js";
 import { minerBoard } from "./miner-board.js";
+import { strictBoard } from "./miner-board.js";
 import { DEFAULT_LIVE_PAGE_NETWORK, type NetworkName, type NetworkProfile, networkProfile, parseNetworkName } from "./network-profile.js";
 import { PAGE_CSS, cell, esc, listCell, renderStatusSection, renderUpgradeSection, row } from "./page-sections.js";
 import { judgeLatest } from "./published.js";
@@ -27,6 +28,7 @@ export interface LivePageArgs {
   network: NetworkName;
   maxAgeSeconds: number;
   boardRecording: string | null;
+  strictFinality?: boolean;
 }
 
 export interface PublicSiteOptions {
@@ -37,6 +39,15 @@ export interface PublicSiteOptions {
   network?: NetworkName;
   maxAgeSeconds?: number;
   boardRecording?: string | null;
+  strictFinality?: boolean;
+}
+
+/** What the strict site does at two points of the ordinary build. Only this file builds with it. */
+interface StrictSteps {
+  /** Reads the strict board and refuses one that cannot be shown. */
+  board(): PublicSiteResult | null;
+  /** Refuses the files about to be written when any of them speaks of strict finality. */
+  words(artifacts: readonly (readonly [string, string])[], snapshot: Snapshot): PublicSiteResult | null;
 }
 
 export interface PublicSiteResult {
@@ -52,7 +63,7 @@ const SS58_RUN = /[1-9A-HJ-NP-Za-km-z]{46,}/g;
 
 /** Parses CLI flags for the offline static page builder. */
 export function parseLivePageArgs(argv: readonly string[]): LivePageArgs | string {
-  const got = readFlags(argv, ["--recording", "--out", "--ours", "--now", "--network", "--max-age", "--board-recording"], "live-page");
+  const got = readFlags(argv, ["--recording", "--out", "--ours", "--now", "--network", "--max-age", "--board-recording", "--strict-finality"], "live-page");
   if (typeof got === "string") return got;
   const recording = got.get("--recording");
   if (recording === undefined) return "missing --recording";
@@ -74,6 +85,9 @@ export function parseLivePageArgs(argv: readonly string[]): LivePageArgs | strin
     if (!isSafeInt(parsed)) return "--max-age is too large";
     maxAgeSeconds = parsed;
   }
+  const rawStrict = got.get("--strict-finality");
+  if (rawStrict !== undefined && rawStrict !== "yes" && rawStrict !== "no") return "--strict-finality takes yes or no";
+  const strictFinality = rawStrict === "yes";
   return {
     recording,
     out,
@@ -82,6 +96,7 @@ export function parseLivePageArgs(argv: readonly string[]): LivePageArgs | strin
     network,
     maxAgeSeconds,
     boardRecording: got.get("--board-recording") ?? null,
+    strictFinality,
   };
 }
 
@@ -236,7 +251,10 @@ function readRecordingFolder(dir: string): Readonly<Record<string, string>> | st
 }
 
 /** Verifies one recording with judgeLatest, builds the static site, refuses withheld accounts, and writes site/. */
-export function buildPublicSite(o: PublicSiteOptions): PublicSiteResult {
+export function buildPublicSite(o: PublicSiteOptions | (Omit<PublicSiteOptions, "strictFinality"> & { strictFinality: StrictSteps })): PublicSiteResult {
+  if (o.strictFinality === true) {
+    return buildStrictSite(o);
+  }
   const fail = (code: number, reason: string): PublicSiteResult => ({ code, reason, files: [], snapshotHash: null, reset: null });
   if (existsSync(o.out)) {
     try {
@@ -298,11 +316,21 @@ export function buildPublicSite(o: PublicSiteOptions): PublicSiteResult {
     ]);
   }
 
+  if (o.strictFinality) {
+    const refused = o.strictFinality.board();
+    if (refused !== null) return refused;
+  }
+
   // Fail closed on any denied account BEFORE creating or writing the output folder.
   const denied = findDeniedAccounts(artifacts, o.ours);
   if (denied.length > 0) {
     const summary = denied.map((d) => `${d.file} (${d.count})`).join(", ");
     return fail(EXIT.refused, `refused: withheld account present in ${summary}`);
+  }
+
+  if (o.strictFinality) {
+    const refused = o.strictFinality.words(artifacts, judged.snapshot);
+    if (refused !== null) return refused;
   }
 
   mkdirSync(o.out, { recursive: true });
@@ -320,4 +348,124 @@ export function buildPublicSite(o: PublicSiteOptions): PublicSiteResult {
     snapshotHash: judged.snapshot.hash,
     reset: judged.reset,
   };
+}
+
+/** The page with the strict board: its file linked, and its block in place of the miner board, the page's last. */
+function strictPage(page: string, b: ReturnType<typeof strictBoard>): string {
+  const at = page.indexOf("<h2>Miner board</h2>");
+  if (at < 0) throw new Error("the page has no miner board block");
+  const facts: [string, string | number][] = [
+    ["status", b.status],
+    ["finalized_head_height", b.finality.finalizedHead.height],
+    ["finalized_head_hash", b.finality.finalizedHead.hash],
+    ["basis", b.finality.basis],
+    ["consensus_finality", b.finality.consensusFinality],
+    ["linked", b.headerMatch.linked],
+    ["not_linked", b.headerMatch.notLinked],
+    ["no_chain", b.headerMatch.noChain],
+  ];
+  const sums = '<a href="SHA256SUMS">SHA256SUMS</a>';
+  const head = page.slice(0, at).replace(sums, '<a href="board.json">board.json</a> · ' + sums);
+  return head + [
+    "<h2>Miner board</h2>",
+    "<p><strong>Strict finality applies only to this miner board and board.json. Everything else may contain text and line breaks supplied by the recording or caller.</strong></p>",
+    `<p class="note">Source: <a href="board.json">board.json</a> (heights ${esc(b.span.first)} to ${esc(b.span.last)}, ${esc(b.span.blocks)} blocks). ${esc(b.disclosure)}</p>`,
+    `<div class="card"><table data-section="board">`,
+    ...facts.map(([name, value]) => row(`board.${name}`, cell(`board.${name}`, value), "board.")),
+    `</table></div>`,
+    `</body></html>`,
+  ].join("\n") + "\n";
+}
+
+/**
+ * Text with its character references decoded once, as far as one can stand for a letter or a space
+ * of the words looked for. Any other reference parts two words as well undecoded as decoded.
+ */
+function decodeOnce(text: string): string {
+  const reference = /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|(nbsp;?|(?:Tab|NewLine|NonBreakingSpace|ensp|emsp|emsp13|emsp14|numsp|puncsp|thinsp|ThinSpace|hairsp|VeryThinSpace|MediumSpace|ThickSpace);)|(?:imath|inodot|Idot);)/g;
+  return text.replace(reference, (ref: string, hex?: string, decimal?: string, space?: string) => {
+    if (space !== undefined) return " ";
+    if (hex === undefined && decimal === undefined) return "i";
+    const n = hex !== undefined ? parseInt(hex, 16) : Number(decimal);
+    // Numbers that name no character of their own, then those that are dropped.
+    if (n === 0 || (n >= 0x80 && n <= 0x9f) || n > 0x10ffff) return "\ufffd";
+    if (n <= 0x08 || n === 0x0b || (n >= 0x0e && n <= 0x1f) || n === 0x7f || (n >= 0xfdd0 && n <= 0xfdef) || (n & 0xfffe) === 0xfffe) return "";
+    return String.fromCodePoint(n);
+  });
+}
+
+/** Whether a text speaks of strict finality, as it stands or as a page shows it: no tags, references decoded. */
+function speaksOfStrict(text: string): boolean {
+  // The spaces of Python and of ECMAScript together, and the letters that differ from s or i by case alone in either.
+  const words = /[s\u017f]tr[i\u0130\u0131]ct[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+f[i\u0130\u0131]nal[i\u0130\u0131]ty/i;
+  return words.test(text) || words.test(decodeOnce(text.replace(/<[^>]*>/g, "")));
+}
+
+/** Every string in a parsed JSON value, the names of its fields too. */
+function jsonStrings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (value === null || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([name, held]) => [name, ...jsonStrings(held)]);
+}
+
+/** Whether a file about to be written speaks of strict finality, in its text or, for JSON, in one of its strings. */
+function fileSpeaksOfStrict(name: string, text: string): boolean {
+  return speaksOfStrict(text) || (name.endsWith(".json") && jsonStrings(JSON.parse(text)).some(speaksOfStrict));
+}
+
+/** The strict page with a line feed for its miner board, the one block that may speak of strict finality. */
+function outsideBoard(page: string): string {
+  const end = "</table></div>", at = page.indexOf("<h2>Miner board</h2>");
+  return page.slice(0, at) + "\n" + page.slice(page.indexOf(end, at) + end.length);
+}
+
+/**
+ * The strict site: the site as built without a miner board, then the strict board in the board's
+ * place. The ordinary build makes the one list of files and refuses what it always refuses, in its
+ * own order. Its last check before it writes is that nothing but the board speaks of strict finality.
+ */
+function buildStrictSite(o: PublicSiteOptions): PublicSiteResult {
+  const fail = (code: number, reason: string): PublicSiteResult => ({ code, reason, files: [], snapshotHash: null, reset: null });
+  const held: { board: ReturnType<typeof strictBoard> | null; snapshot: Snapshot | null; page: string; files: Map<string, string> } =
+    { board: null, snapshot: null, page: "", files: new Map() };
+  const built = buildPublicSite({ ...o, boardRecording: null, strictFinality: {
+    board() {
+      if (o.boardRecording === undefined || o.boardRecording === null) return null;
+      try {
+        held.board = strictBoard(o.boardRecording);
+      } catch (e) {
+        return fail(EXIT.refused, `refused board recording: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      const denied = findDeniedAccounts([["board.json", JSON.stringify(held.board)]], o.ours);
+      return denied.length > 0 ? fail(EXIT.refused, "refused: withheld account present in board.json") : null;
+    },
+    words(artifacts, snapshot) {
+      held.snapshot = snapshot;
+      held.files = new Map(artifacts);
+      const checked = new Map(artifacts);
+      if (held.board !== null) {
+        held.page = strictPage(held.files.get("index.html") as string, held.board);
+        checked.set("index.html", outsideBoard(held.page));
+      }
+      return [...checked].some(([name, text]) => fileSpeaksOfStrict(name, text)) ? fail(EXIT.refused, "refused: strict finality outside the miner board") : null;
+    },
+  } });
+  if (held.board === null || held.snapshot === null || built.files.length === 0) return built;
+
+  // Each file is read back before the board is written beside it or into it: it must be the one checked.
+  const unchanged = (name: string) => {
+    if (!readRegularFile(join(o.out, name)).equals(Buffer.from(held.files.get(name) as string))) throw new Error(`${name} changed after it was written`);
+  };
+  unchanged("snapshot.json");
+  writeFileSync(join(o.out, "board.json"), feedText({
+    schema: "flop-observatory/feed-miner-board-strict@0",
+    snapshot_hash: held.snapshot.hash,
+    observed_at: held.snapshot.observed_at,
+    trust: held.snapshot.trust,
+    board: held.board,
+  }));
+  unchanged("index.html");
+  writeFileSync(join(o.out, "index.html"), held.page);
+  writeFileSync(join(o.out, "SHA256SUMS"), sumsText(o.out));
+  return { ...built, files: [...built.files, "board.json"].sort() };
 }

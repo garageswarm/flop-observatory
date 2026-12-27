@@ -138,8 +138,8 @@
   {
     "id": "cost-reader-metadata-by-sha",
     "file": "src/channel-cost/recordings.ts",
-    "find": "?? metadataBySha.get(metadataSha256);",
-    "replace": "?? undefined;",
+    "find": "?? metadataBySha.get(metadataSha256));",
+    "replace": "?? undefined);",
     "test": "test/runtime-testnet-1014042-reader.test.ts",
     "why": "Fallback metadata is matched by the reviewed row's metadataSha256 when state_getRuntimeVersion was not asked at the metadata hash."
   },

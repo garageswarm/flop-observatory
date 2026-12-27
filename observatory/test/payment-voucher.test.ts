@@ -141,6 +141,8 @@ function loadBundleEnv(name: string, suffix: string, blockRun = `block-${suffix}
   const lruHex = blockRows.find(
     (r) => r.request.method === "state_getStorage" && r.request.params[0] === UPGRADE_KEYS.lastRuntimeUpgrade,
   )!.answer.result as string;
+  // The fixtures were recorded before the parent's marker was asked for. Parent and block ran one runtime.
+  answers.set(JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, parentHash]]), lruHex);
   return {
     genesis,
     blockHash,

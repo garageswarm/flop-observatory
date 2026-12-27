@@ -209,7 +209,12 @@ describe("offline saved channels reader", () => {
         status: 2, stdout: "", stderr: "Refused: expected a readable saved channels body.\n",
       });
       writeFileSync(emptyFile, "[]");
-      expect(run([emptyFile, "4"])).toEqual({ status: 0, stdout: "", stderr: "" });
+      expect(run([emptyFile, "4"])).toEqual({ status: 0, stdout: "UNKNOWN (no rows in saved response)\n", stderr: "" });
+      for (const none of ["[]", '{"data":[]}', '{"data":[],"error":"unavailable"}', '{"data":[],"pages":3}']) {
+        expect(renderSavedChannels(none, "1")).toEqual(["UNKNOWN (no rows in saved response)"]);
+        writeFileSync(emptyFile, none);
+        expect(run([emptyFile, "1"])).toEqual({ status: 0, stdout: "UNKNOWN (no rows in saved response)\n", stderr: "" });
+      }
       const bareFixture = join(scratch, "bare.json");
       writeFileSync(bareFixture, '[{"status":"synthetic-settled","escrow":"10","aggregateGn":"6"}]');
       expect(run([bareFixture, "4"])).toEqual({ status: 0, stdout: "Row 1: UNKNOWN\n", stderr: "" });

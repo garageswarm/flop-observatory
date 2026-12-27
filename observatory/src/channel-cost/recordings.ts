@@ -7,8 +7,9 @@ import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRegularFile } from "../files.js";
+import { own } from "../own.js";
 import { type AnsweredCall, readAnsweredRecording } from "../recording-reader.js";
-import { decodeBlockEvents, decodeConstantValue, decodeStorageValue, escrowAccountOf, hasExactExtrinsicLength, runtimeOfBlock } from "../scale/block.js";
+import { STATE_CLEANUP_VERSION, decodeBlockEvents, decodeConstantValue, decodeStorageValue, escrowAccountOf, hasExactExtrinsicLength, runtimeOfBlock } from "../scale/block.js";
 import { UPGRADE_KEYS } from "../upgrade-watch.js";
 
 /** The parent-state fee multiplier for the next block. */
@@ -226,8 +227,10 @@ function feeBody(call: AnsweredCall | undefined, header: unknown) {
 export function readFeeTarget(dir: string) {
   const { index } = loadBundle(dir, "target/runs/");
   const get = (method: string, ...params: unknown[]) => index.get(key(method, params));
+  // A payment recording reads the parent's own marker beside the parent's metadata. That one names the parent, not a target.
   const markers = [...index.values()].filter(c => c.method === "state_getStorage" &&
-    c.params.length === 2 && c.params[0] === UPGRADE_KEYS.lastRuntimeUpgrade);
+    c.params.length === 2 && c.params[0] === UPGRADE_KEYS.lastRuntimeUpgrade &&
+    get("state_getMetadata", c.params[1])?.attemptName !== c.attemptName);
   if (markers.length !== 1) throw Error("fee target needs one execution marker");
   const marker = markers[0]!, hash = text(marker.params[1]);
   const headerCall = get("chain_getHeader", hash);
@@ -303,7 +306,9 @@ function decodeBundle({ index, vectors }: ReturnType<typeof loadBundle>, withWal
       }
       reviewedDigests.add(metadataSha256);
       const exact = index.get(key("state_getMetadata", [parentHash]));
-      const metadata = exact ?? metadataByVersion.get(JSON.stringify([specName, specVersion])) ?? metadataBySha.get(metadataSha256);
+      // From the state cleanup runtime on, only metadata read at the exact parent answers for this block.
+      const metadata = exact ?? (specVersion >= STATE_CLEANUP_VERSION ? undefined
+        : metadataByVersion.get(JSON.stringify([specName, specVersion])) ?? metadataBySha.get(metadataSha256));
       if (!metadata) throw Error("missing recorded runtime metadata");
       if (!shapeCache.has(shapeFile)) shapeCache.set(shapeFile, read(join(dirname(fileURLToPath(import.meta.url)), "../..", shapeFile)));
       const input = {
@@ -344,4 +349,201 @@ function decodeBundle({ index, vectors }: ReturnType<typeof loadBundle>, withWal
     if (!reviewedDigests.has(digest)) throw Error("conflicting runtime metadata");
   }
   return blocks;
+}
+
+// Strict finality reads its own window. The path above refuses a window whose recorded height
+// anchors disagree; here the only ancestry is the parent links walked down from the reported
+// finalized head, so a forked, repeated or gapped window is read and each block is matched alone.
+
+export interface HeadObservation {
+  finalizedHead: { height: number | "UNKNOWN"; hash: string | "UNKNOWN" };
+  basis: "single_endpoint_rpc_reported";
+  consensusFinality: "not checked";
+}
+
+export interface HeaderMatch {
+  atOrUnderFinalizedHead: boolean | null;
+  reason: string | null;
+}
+
+export interface StrictBlock extends HeaderMatch {
+  height: number;
+  hash: string;
+  run: number;
+  seq: number;
+  specName: string;
+  specVersion: number;
+  events: Pick<CostEvent, "pallet" | "event" | "fields">[];
+}
+
+export interface FinalityWindow {
+  observation: HeadObservation;
+  blocks: StrictBlock[];
+}
+
+interface WalkHeader {
+  height: number;
+  parent: string;
+}
+
+/** The one sentence set every strict view carries. */
+export function strictDisclosure(): string {
+  return "Status is UNKNOWN in strict finality: one endpoint's report proves no outcome. " +
+    "The header match says only whether recorded parent links from the reported finalized head reach the block. " +
+    "Consensus finality is not checked. UNKNOWN is never 0.";
+}
+
+export function headLine(o: HeadObservation): string {
+  return `reported finalized head: height ${o.finalizedHead.height}, hash ${o.finalizedHead.hash}; ` +
+    `basis ${o.basis}; consensus finality ${o.consensusFinality}`;
+}
+
+function isBlockHash(value: unknown): value is string {
+  return typeof value === "string" && /^0x[0-9a-f]{64}$/.test(value);
+}
+
+/** A recorded value's field, or undefined when the value is not an object. */
+function fieldOf(value: unknown, name: string): unknown {
+  return value && typeof value === "object" && !Array.isArray(value) ? own(value, name) : undefined;
+}
+
+/** A header's height, when its number is canonical. */
+function canonicalHeight(header: unknown): number | null {
+  const number = fieldOf(header, "number");
+  return typeof number === "string" && /^0x(?:0|[1-9a-f][0-9a-f]*)$/.test(number) ? heightFromText(number) : null;
+}
+
+/** A recorded header as the walk reads it: a canonical number and a block hash as parentHash. */
+function walkHeader(header: unknown): WalkHeader | null {
+  const height = canonicalHeight(header), parent = fieldOf(header, "parentHash");
+  return height === null || !isBlockHash(parent) ? null : { height, parent };
+}
+
+/**
+ * Where a recorded block sits, from its recorded header or, when that one gives no height, from the
+ * header inside the recorded block. A header that does not read for the walk is not a refusal here.
+ */
+function ownHeader(header: unknown, block: unknown): { height: number; parent: unknown } {
+  for (const value of [header, fieldOf(fieldOf(block, "block"), "header")]) {
+    const height = canonicalHeight(value);
+    if (height !== null) return { height, parent: fieldOf(value, "parentHash") };
+  }
+  throw Error("invalid recorded header height");
+}
+
+/**
+ * Height to hash from the reported head down: each parent link is one height lower, until a break
+ * or `lowest`. No link gives height 0, so only a head at height 0 has an entry there.
+ */
+function headerChain(headHash: string, head: WalkHeader, headerOf: (hash: string) => unknown, lowest: number): Map<number, string> {
+  const chain = new Map<number, string>([[head.height, headHash]]);
+  let { height, parent } = head;
+  while (height > lowest && height > 1) {
+    chain.set(height - 1, parent);
+    const next = walkHeader(headerOf(parent));
+    if (next === null || next.height !== height - 1) break;
+    ({ height, parent } = next);
+  }
+  return chain;
+}
+
+function noChain(height: number): HeaderMatch {
+  return { atOrUnderFinalizedHead: null, reason: `no recorded header chain from the reported finalized head down to block ${height}` };
+}
+
+function offChain(height: number): HeaderMatch {
+  return { atOrUnderFinalizedHead: false, reason: `recorded header chain from the reported finalized head does not pass through block ${height}` };
+}
+
+function headerMatch(height: number, hash: string, head: WalkHeader, chain: ReadonlyMap<number, string>): HeaderMatch {
+  if (head.height < height) return offChain(height);
+  const linked = chain.get(height);
+  if (linked === undefined) return noChain(height);
+  if (linked !== hash) return offChain(height);
+  return { atOrUnderFinalizedHead: true, reason: null };
+}
+
+/**
+ * Each run's place among the recording's request lists, in name order. Strict output names a run by
+ * this number: a folder name is the caller's text and could word an outcome, a payee or an amount.
+ */
+function runPlaces(dir: string): ReadonlyMap<string, number> {
+  const lists = readdirSync(join(dir, "lists")).sort().filter((n) => n.endsWith(".json"));
+  return new Map(lists.map((n, i) => [n.slice(0, -5), i + 1]));
+}
+
+/** Each recorded block read, decoded in the runtime that executed it, lowest height first. */
+function decodeObserved({ index, vectors }: ReturnType<typeof loadBundle>, places: ReturnType<typeof runPlaces>): Omit<StrictBlock, keyof HeaderMatch>[] {
+  if (!vectors.length) throw Error("no recorded event vectors");
+  const get = (m: string, ...p: unknown[]) => index.get(key(m, p))?.result;
+  const genesisHash = text(get("chain_getBlockHash", 0));
+  const recorded = [...index.values()].filter((c) => c.method === "state_getMetadata").map((call) => {
+    if (call.params.length !== 1) throw Error("strict finality: a metadata read takes one block hash");
+    const at = get("state_getRuntimeVersion", text(call.params[0]));
+    const version = at === undefined ? null : JSON.stringify([object(at).specName, object(at).specVersion]);
+    return { call, version, digest: createHash("sha256").update(bytes(call.result)).digest("hex") };
+  });
+  for (const a of recorded) {
+    if (a.version !== null && recorded.some((b) => b.version === a.version && b.call.result !== a.call.result))
+      throw Error("conflicting runtime metadata");
+  }
+  const reviewedDigests = new Set<string>();
+  const blocks: Omit<StrictBlock, keyof HeaderMatch>[] = [];
+  for (const c of vectors) {
+    if (c.params.length !== 2) throw Error("strict finality: an event read takes a key and a block hash");
+    const hash = text(c.params[1]);
+    if (!isBlockHash(hash)) throw Error("invalid recorded block hash");
+    const own = ownHeader(get("chain_getHeader", hash), get("chain_getBlock", hash));
+    const { height } = own;
+    const lastRuntimeUpgrade = bytes(get("state_getStorage", UPGRADE_KEYS.lastRuntimeUpgrade, hash));
+    const execution = runtimeOfBlock(lastRuntimeUpgrade, genesisHash);
+    if (!execution.found) throw Error(execution.refused);
+    const { specName, specVersion, shapeFile, metadataSha256 } = execution.reviewed;
+    if (specName !== "flop-testnet") throw Error("strict finality requires a testnet recording");
+    const parent = typeof own.parent === "string" ? own.parent : null;
+    const parentAt = parent === null ? undefined : get("state_getRuntimeVersion", parent);
+    if (parentAt !== undefined && (object(parentAt).specName !== specName || object(parentAt).specVersion !== specVersion))
+      throw Error("recorded parent runtime version disagrees with LastRuntimeUpgrade at " + height);
+    reviewedDigests.add(metadataSha256);
+    const metadata = (parent === null ? undefined : index.get(key("state_getMetadata", [parent])))
+      ?? (specVersion >= STATE_CLEANUP_VERSION ? undefined
+        : recorded.find((m) => m.version === JSON.stringify([specName, specVersion]))?.call
+          ?? recorded.find((m) => m.digest === metadataSha256)?.call);
+    if (!metadata) throw Error("missing recorded runtime metadata");
+    const decoded = decodeBlockEvents({
+      specName, specVersion, genesisHash, lastRuntimeUpgrade,
+      metadata: bytes(metadata.result),
+      shapeText: read(join(dirname(fileURLToPath(import.meta.url)), "../..", shapeFile)),
+      events: bytes(c.result),
+    });
+    if (!decoded.decoded) throw Error(decoded.refused);
+    blocks.push({
+      height, hash, run: places.get(c.attemptName)!, seq: c.seq, specName, specVersion,
+      events: decoded.events.map((e) => ({
+        pallet: e.pallet,
+        event: e.event,
+        fields: e.fields && typeof e.fields === "object" && !Array.isArray(e.fields) ? e.fields as Record<string, unknown> : {},
+      })),
+    });
+  }
+  if (recorded.some((m) => m.version === null && !reviewedDigests.has(m.digest))) throw Error("conflicting runtime metadata");
+  return blocks.sort((a, b) => compareHeights(a.height, b.height) || a.hash.localeCompare(b.hash));
+}
+
+/** The recorded blocks of a folder, each matched against the header chain from the reported finalized head. */
+export function readFinalityWindow(dir: string): FinalityWindow {
+  const bundle = loadBundle(dir);
+  const get = (m: string, ...p: unknown[]) => bundle.index.get(key(m, p))?.result;
+  const blocks = decodeObserved(bundle, runPlaces(dir));
+  const reported = get("chain_getFinalizedHead");
+  const hash = isBlockHash(reported) ? reported : null;
+  const head = hash === null ? null : walkHeader(get("chain_getHeader", hash));
+  const observation: HeadObservation = {
+    finalizedHead: { height: head?.height ?? "UNKNOWN", hash: hash ?? "UNKNOWN" },
+    basis: "single_endpoint_rpc_reported",
+    consensusFinality: "not checked",
+  };
+  if (hash === null || head === null) return { observation, blocks: blocks.map((b) => ({ ...b, ...noChain(b.height) })) };
+  const chain = headerChain(hash, head, (h) => get("chain_getHeader", h), Math.min(...blocks.map((b) => b.height)));
+  return { observation, blocks: blocks.map((b) => ({ ...b, ...headerMatch(b.height, b.hash, head, chain) })) };
 }

@@ -93,7 +93,7 @@ function makeReceipt(overrides: {
         ? null
         : {
             tier: null,
-            model: "qwen-test",
+            model: "test-model",
             privacy: "any",
             budget: 512,
             maxUsd: "0",
@@ -309,7 +309,7 @@ describe("check-payment external session receipt checking", () => {
     const chainOnly = checkPayment(dir, CH396572, "2.975");
     const receiptPath = writeReceipt(
       makeReceipt({
-        route: { provider: "local", model: "qwen-test", unit: "tok", quotedUsd: "0", latencyP50Ms: 10, source: "made" },
+        route: { provider: "local", model: "test-model", unit: "tok", quotedUsd: "0", latencyP50Ms: 10, source: "made" },
         settlement: {
           modelHash: "0x" + "aa".repeat(32),
           cooperative: true,

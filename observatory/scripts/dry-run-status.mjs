@@ -1,7 +1,6 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { MAX_SAVED_JSON_BYTES, readBoundedText } from "./bounded-json.mjs";
 import { parseExactJSON } from "./exact-integer-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 const accepted = { blocked: " --file", done: " --file --ask", error: "" };
 
@@ -42,6 +41,6 @@ export function runDryRunStatus(args, stdout) {
   return status === "error" ? 2 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runDryRunStatus(process.argv.slice(2), process.stdout);
 }

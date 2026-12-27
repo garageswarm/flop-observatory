@@ -1133,8 +1133,10 @@ for everything it reads.
   references and recorded nulls preserved. See `test/recording-reader-rules.test.ts` and
   `test/recording-reader.test.ts`.
 - The block-specific payment recorder (`src/record-payment.ts`) has a separate contract: it
-  checks the recorded block and parent anchors, reads block events and the exact-parent metadata,
-  and requests only the evidence specified for that block and its reviewed runtime. Voucher
+  checks the recorded block and parent anchors, reads block events and the exact-parent metadata
+  (also the runtime version and metadata of the grandparent block, two below the payment block,
+  when the parent held the channel's record and ran another reviewed runtime below 1014058), and
+  requests only the evidence specified for that block and its reviewed runtime. Voucher
   evidence is optional and missing evidence is not a positive result. `PAYMENT-REFUSALS.md`
   describes its refusal reasons; `test/record-payment.test.ts` and `test/payment-voucher.test.ts`
   check the recorder against saved evidence. It is subject to all the read-only rules above.
@@ -1423,13 +1425,15 @@ below.
   the block before, and each executed 1014040 by its own `System.LastRuntimeUpgrade`. So section
   10's step 1 was not followed: the window does not locate the block that carried the upgrade
   (section 10's recorded window exception).
-- Later reviewed testnet rows are 1014042, 1014047, 1014049 and 1014057. The exact metadata lengths,
+- Later reviewed testnet rows are 1014042, 1014047, 1014049, 1014057 and 1014058. The exact metadata lengths,
   digests, shape filenames and genesis pins are in `REVIEWED`. The candidate fixtures and the
   corresponding `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts`,
-  `test/runtime-testnet-1014049-review.test.ts` and `test/runtime-testnet-1014057-pin.test.ts` hold the reviewed metadata and switch evidence.
+  `test/runtime-testnet-1014049-review.test.ts`, `test/runtime-testnet-1014057-pin.test.ts` and `test/runtime-testnet-1014058-pin.test.ts` hold the reviewed metadata and switch evidence.
   The carrier in the 1014049 transition is 1024892, executed by 1014047; the recorded first
   1014049 block is 1024893. The carrier in the 1014057 transition is 1497059, executed by 1014049; the recorded first
-  1014057 block is 1497060. These answers come from one node. They are no consensus proof. Post-state version alone is not the executing runtime. The fixture
+  1014057 block is 1497060. The carrier in the 1014058 transition is 1769695, executed by 1014057; the recorded first
+  1014058 block is 1769696. These answers come from one node. They are no consensus proof. The 1014058 row admits that
+  runtime only: no channel decoder is approved for it, so its channel values are withheld. Post-state version alone is not the executing runtime. The fixture
   and `test/runtime-switch-block.test.ts` distinguish them. No unreviewed intermediate or later
   version is admitted by this list.
 - Which runtime reads a block is the decoder's decision, never the caller's: `runtimeOfBlock` in

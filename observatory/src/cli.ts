@@ -39,6 +39,8 @@ import type { UpgradeReading } from "./upgrade-watch.js";
 
 import { checkPayment, renderPayment } from "./payment-check.js";
 import { FACTS, factSourcesFor, minerBoard, readOurs, renderBoard, renderSources, sourcesFor } from "./miner-board.js";
+import { renderStrictBoard, renderStrictSources, strictBoard, strictSources } from "./miner-board.js";
+import { renderStrictOutcomes, strictOutcomeReport } from "./channel-cost/outcomes.js";
 import { realTransport } from "./net-root.js";
 import { FEE_BASELINE } from "./fee-split.js";
 import { feeLevel, renderFeeLevel } from "./fee-level.js";
@@ -49,8 +51,9 @@ import {
   STUCK_ESCROW_EVENTS_CHOICES,
 } from "./record-stuck-escrow.js";
 import { RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS } from "./record-run.js";
-import { checkStuckEscrow, renderStuckEscrow } from "./stuck-escrow.js";
+import { REVIEWED_POPULATIONS, checkStuckEscrow, renderStuckEscrow } from "./stuck-escrow.js";
 import { EXIT } from "./run-command.js";
+import { refuseStrict, thrownMessage, writeWhole } from "./strict-refusal.js";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -103,13 +106,13 @@ const COMMANDS = new Map<string, Command>([
       ["--join-recordings", { note: "second original recording directory for --wallet" }],
       ["--fee-at", { note: "target recording for --wallet; capped or refunded fees and unreviewed fee rules give UNKNOWN" }]],
   }),
-  command(["channel-outcomes", { one: ["--role", "--format", "--network"], many: ["--recordings"] }], {
+  command(["channel-outcomes", { one: ["--role", "--format", "--network", "--strict-finality"], many: ["--recordings"] }], {
     group: "Testnet", summary: "Show recorded channel outcomes side by side.",
     helpText: "Show, side by side, the recorded outcome of the channel in each saved recording folder: opened, settled or timed out, at its extrinsic. Which miners are online now is not in the recordings.",
     required: ["--recordings"],
     details: [["--recordings", { note: "local saved recording folder whose channel list reads one channel; give it once per folder" }],
       ["--role", { choices: ROLES, note: "add the voucher instrument issued to that party in a settled row; without it there is no instrument column" }],
-      ["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION],
+      ["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION, ["--strict-finality", { choices: ["yes", "no"], note: "default: no" }]],
   }),
   command(["check-payment", { one: ["--recording","--channel","--amount","--format","--network","--receipt","--fee-split"], many: [] }], {
     group: "Testnet", summary: "Check a channel payment against a saved block.",
@@ -136,14 +139,15 @@ const COMMANDS = new Map<string, Command>([
       ["--height", { note: "Decimal testnet settlement block number. In justweight-receipt/1, use flopSettlement.settledBlock. If null or missing, ask the service that ran the job." }],
       ["--voucher", { choices: VOUCHER_CHOICES, note: "default: no, yes requests voucher evidence on supported runtimes; it does not claim rewards" }], ["--rpc", { choices: [TESTNET_RPC_URL], note: "default: wss://testnet.flop.network" }]],
   }),
-  command(["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network"], many: [] }], {
+  command(["miner-board", { one: ["--recordings", "--ours", "--format", "--sources", "--fact-sources", "--network", "--strict-finality"], many: [] }], {
     group: "Testnet", summary: "Summarize miner activity across a recorded block window.",
     helpText: "Summarize recorded miner activity, not live miner availability or a recommendation.",
     required: ["--recordings", "--ours"],
     details: [["--recordings", { note: "saved block window folder containing lists and runs" }], ["--ours", { note: "local text file of public miner accounts, one per line; no keys or wallet credentials" }],
       ["--format", { choices: FORMATS, note: "default: text" }], NETWORK_OPTION,
       ["--sources", { note: "show recorded source references for a miner account; give --sources or --fact-sources, not both" }],
-      ["--fact-sources", { choices: FACTS, note: "show recorded source references for the selected fact; give --sources or --fact-sources, not both" }]],
+      ["--fact-sources", { choices: FACTS, note: "show recorded source references for the selected fact; give --sources or --fact-sources, not both" }],
+      ["--strict-finality", { choices: ["yes", "no"], note: "default: no" }]],
   }),
   command(["record-stuck-escrow", { one: ["--out", "--rpc", "--count", "--chunk-size", "--events", "--source-sha"], many: [] }], {
     group: "Testnet", summary: "Read a testnet node and save a single-page channel escrow snapshot.",
@@ -238,6 +242,59 @@ function fail(msg: string): never {
 
 const one = (a: Args, k: string): string | undefined => a.flags.get(k)?.at(-1);
 const need = (a: Args, k: string): string => one(a, k) ?? fail(`missing ${k}`);
+
+function strictFinality(a: Args): boolean {
+  const value = a.flags.get("--strict-finality")?.at(0) ?? "no";
+  if (value !== "yes" && value !== "no") fail("--strict-finality takes yes or no");
+  return value === "yes";
+}
+
+/** Runs a strict command. Whatever it throws, a bad argument too, is its one refusal. */
+function strictly(command: (a: Args) => void, a: Args): void {
+  try {
+    command(a);
+  } catch (e) {
+    refuseStrict(EXIT.usage, thrownMessage(e), "strict");
+  }
+}
+
+/** A flag a strict command cannot do without. */
+function strictNeed(a: Args, k: string): string {
+  const value = one(a, k);
+  if (value === undefined) throw new Error(`missing ${k}`);
+  return value;
+}
+
+/** The format of a strict view, over a testnet recording as in the default view. */
+function strictFormat(a: Args, cmd: string): (typeof FORMATS)[number] {
+  if ((one(a, "--network") ?? TESTNET) !== TESTNET) throw new Error(`${cmd} reads testnet recordings only`);
+  const format = one(a, "--format") ?? "text";
+  if (!isFormat(format, FORMATS)) throw new Error("expected text or json output");
+  return format;
+}
+
+/** Prints a strict view as text or JSON. A closed stdout is thrown, so it too ends in a refusal. */
+function printStrict<T>(format: (typeof FORMATS)[number], view: T, render: (view: T) => string): void {
+  writeWhole(1, (format === "json" ? JSON.stringify(view, null, 2) : render(view)) + "\n");
+}
+
+function strictOutcomesCommand(a: Args): void {
+  const format = strictFormat(a, "channel-outcomes");
+  strictNeed(a, "--recordings");
+  const role = one(a, "--role");
+  if (role !== undefined && !isFormat(role, ROLES)) throw new Error("--role takes buyer or miner");
+  printStrict(format, strictOutcomeReport(a.flags.get("--recordings") ?? [], role), renderStrictOutcomes);
+}
+
+function strictBoardCommand(a: Args): void {
+  const format = strictFormat(a, "miner-board");
+  const asked = one(a, "--sources"), fact = one(a, "--fact-sources");
+  if (asked !== undefined && fact !== undefined) throw new Error("give --sources or --fact-sources, not both");
+  const dir = strictNeed(a, "--recordings");
+  readOurs(strictNeed(a, "--ours"));
+  if (asked !== undefined || fact !== undefined) printStrict(format, strictSources(dir, asked, fact), renderStrictSources);
+  else printStrict(format, strictBoard(dir), renderStrictBoard);
+}
 
 /**
  * The time every command reads its fixtures at: --now, or else the scenario's meta.json now, which
@@ -432,6 +489,11 @@ async function main(): Promise<void> {
     return;
   }
   if (cmd === "channel-outcomes") {
+    const strict = strictFinality(a);
+    if (strict) {
+      strictly(strictOutcomesCommand, a);
+      return;
+    }
     if ((a.flags.get("--network")?.at(0) ?? TESTNET) !== TESTNET) fail("channel-outcomes reads testnet recordings only");
     const format = a.flags.get("--format")?.at(0) ?? "text";
     if (!isFormat(format, FORMATS)) fail("expected text or json output");
@@ -444,6 +506,11 @@ async function main(): Promise<void> {
     return;
   }
   if (cmd === "miner-board") {
+    const strict = strictFinality(a);
+    if (strict) {
+      strictly(strictBoardCommand, a);
+      return;
+    }
     if ((a.flags.get("--network")?.at(0) ?? TESTNET) !== TESTNET) fail("miner-board reads testnet recordings only");
     const format = a.flags.get("--format")?.at(0) ?? "text";
     if (!isFormat(format, FORMATS)) fail("expected text or json output");
@@ -508,7 +575,7 @@ async function main(): Promise<void> {
     if (network !== TESTNET) fail("check-stuck-escrow requires a testnet recording");
     const format = a.flags.get("--format")?.at(0) ?? "json";
     if (!isFormat(format, FORMATS)) fail("expected text or json output");
-    const report = checkStuckEscrow(need(a, "--recording"));
+    const report = checkStuckEscrow(need(a, "--recording"), REVIEWED_POPULATIONS);
     if (format === "json") print(report);
     else process.stdout.write(renderStuckEscrow(report) + "\n");
     return;

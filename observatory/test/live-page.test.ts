@@ -139,6 +139,7 @@ describe("live-page arguments", () => {
       network: "testnet",
       maxAgeSeconds: DEFAULT_MAX_AGE_SECONDS,
       boardRecording: null,
+      strictFinality: false,
     });
     expect(parseLivePageArgs(["--recording", "r", "--out", "s", "--ours", "o", "--now", NOW, "--network", "devnet", "--max-age", "60", "--board-recording", "b"])).toEqual({
       recording: "r",
@@ -148,6 +149,7 @@ describe("live-page arguments", () => {
       network: "devnet",
       maxAgeSeconds: 60,
       boardRecording: "b",
+      strictFinality: false,
     });
     expect(parseLivePageArgs(["--out", "s", "--ours", "o", "--now", NOW])).toBe("missing --recording");
     expect(parseLivePageArgs(["--recording", "r", "--out", "s", "--ours", "o", "--now", "2026-12-04"])).toBe("--now must be an ISO 8601 time with a zone");

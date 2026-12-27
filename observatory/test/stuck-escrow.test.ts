@@ -25,6 +25,7 @@ import {
 } from "../src/scale/block.js";
 import { REVIEWED } from "../src/scale/shape.js";
 import {
+  REVIEWED_POPULATIONS,
   STUCK_ESCROW_BUNDLE_SCHEMA,
   STUCK_ESCROW_SCHEMA,
   checkStuckEscrow,
@@ -33,17 +34,27 @@ import {
 } from "../src/stuck-escrow.js";
 import { sumsOf } from "../src/sums.js";
 import { network, type Reply } from "./helpers/answering.js";
+import {
+  base1014049Pin,
+  encodeAccountInfo,
+  encodeSyntheticChannel,
+  fill32,
+  FINALIZED_HASH,
+  FINALIZED_HEIGHT,
+  hexBytes,
+  id32,
+  loadRealChannelsSample,
+  MAX_UNCONSENTED,
+  mutateSingleCallStage,
+  PARENT_HASH,
+  resealBundleTop,
+  resealStage,
+  runCliInProcess,
+  setupMockResponder,
+  stateBytes,
+  toHex,
+} from "./helpers/escrow-bundle.js";
 import { cat, le, none, u32, u8 } from "./helpers/scale-write.js";
-
-const OBS_ROOT = new URL("../", import.meta.url).pathname;
-const NOTE_DIR = join(OBS_ROOT, "fixtures/testnet-1014049-note");
-
-const GENESIS = "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800";
-const PARENT_HASH = "0x" + "11".repeat(32);
-const FINALIZED_HASH = "0x" + "22".repeat(32);
-const FINALIZED_HEIGHT = 1_064_200;
-const LRU_1014049_HEX = "0x86e43d0030666c6f702d746573746e6574";
-const MAX_UNCONSENTED = 14_400;
 
 const tempDirs: string[] = [];
 function makeTempDir(prefix: string): string {
@@ -59,254 +70,6 @@ afterEach(() => {
 afterAll(() => {
   for (const d of tempDirs) rmSync(d, { recursive: true, force: true });
 });
-
-function load1014049MetaHex(): string {
-  const lines = readFileSync(join(NOTE_DIR, "fees/head/tape.jsonl"), "utf8").split("\n").filter(Boolean);
-  for (const line of lines.slice(1)) {
-    const obj = JSON.parse(line) as { request?: { method?: string }; answer?: { result?: string } };
-    if (obj.request?.method === "state_getMetadata" && typeof obj.answer?.result === "string") {
-      return obj.answer.result;
-    }
-  }
-  throw new Error("missing state_getMetadata in testnet-1014049-note/fees/head/tape.jsonl");
-}
-
-function loadRealChannelsSample(): { openHex: string; settledHex: string } {
-  const readChan = (bundleName: string, blockPrefix: string): string => {
-    const lines = readFileSync(join(NOTE_DIR, "bundles", bundleName, "runs/channel/tape.jsonl"), "utf8")
-      .split("\n")
-      .filter(Boolean);
-    for (const line of lines.slice(1)) {
-      const obj = JSON.parse(line) as { request?: { params?: unknown[] }; answer?: { result?: string } };
-      const b = obj.request?.params?.[1];
-      if (typeof b === "string" && b.startsWith(blockPrefix) && typeof obj.answer?.result === "string") {
-        return obj.answer.result;
-      }
-    }
-    throw new Error(`missing real channel bytes for ${bundleName} at ${blockPrefix}`);
-  };
-  return {
-    openHex: readChan("open-1064137", "0xac832645"),
-    settledHex: readChan("settle-1064136", "0xf1b03329"),
-  };
-}
-
-function hexBytes(hex: string): Uint8Array {
-  return Uint8Array.from(Buffer.from(hex.slice(2), "hex"));
-}
-
-function toHex(bytes: Uint8Array): string {
-  return "0x" + Buffer.from(bytes).toString("hex");
-}
-
-function fill32(byteVal: number): Uint8Array {
-  return new Uint8Array(32).fill(byteVal);
-}
-
-function id32(n: number): Uint8Array {
-  const out = new Uint8Array(32).fill(0x55);
-  out[0] = (n >> 8) & 0xff;
-  out[1] = n & 0xff;
-  return out;
-}
-
-function encodeSyntheticChannel(opts: {
-  agentByte: number;
-  minerByte: number;
-  escrow: bigint;
-  maxDuration: number;
-  reattestEvery: number;
-  openedAt: number;
-  lastAttestedAt: number;
-  stateBytes: Uint8Array;
-}): string {
-  const bytes = cat(
-    fill32(opts.agentByte), // agent: AccountId32
-    fill32(opts.minerByte), // miner: AccountId32
-    fill32(0xaa), // model_hash: H256
-    fill32(0xbb), // measured_root: H256
-    u8(1), // precision: FP16
-    fill32(0xcc), // enclave_key: [u8; 32]
-    fill32(0xdd), // agent_key: [u8; 32]
-    le(opts.escrow, 16), // escrow: u128
-    u32(10), // sla.max_turns
-    u32(opts.maxDuration), // sla.max_duration
-    u32(opts.reattestEvery), // sla.reattest_every
-    le(1n, 8), // nonce: u64
-    u32(opts.openedAt), // opened_at: u32
-    u32(opts.lastAttestedAt), // last_attested_at: u32
-    opts.stateBytes, // state: ChannelState<u32>
-    none(), // transcript_ref: Option<DataRef>
-    none(), // weights_pin: Option<H256>
-    le(0n, 16), // locked_compute_consumed: u128
-  );
-  return toHex(bytes);
-}
-
-function encodeAccountInfo(free: bigint, reserved: bigint, frozen: bigint): string {
-  const bytes = cat(
-    u32(0), // nonce
-    u32(1), // consumers
-    u32(1), // providers
-    u32(0), // sufficients
-    le(free, 16),
-    le(reserved, 16),
-    le(frozen, 16),
-    le(0x80000000000000000000000000000000n, 16), // flags (ExtraFlags)
-  );
-  return toHex(bytes);
-}
-
-const stateBytes = {
-  open: (): Uint8Array => u8(0),
-  settling: (challengeEnd: number): Uint8Array => cat(u8(1), fill32(0xee), le(100n, 16), u32(challengeEnd)),
-  closed: (): Uint8Array => u8(2),
-  pendingAck: (ackDeadline: number): Uint8Array => cat(u8(3), u32(ackDeadline)),
-};
-
-function setupMockResponder(
-  channels: Map<string, string | null>,
-  acctKeyHex: string,
-  acctValHex: string | null,
-  overrides?: {
-    headHeightHash?: string;
-    extraRawKeys?: readonly string[];
-    eventsHex?: string;
-  },
-) {
-  const metaHex = load1014049MetaHex();
-  const keysList = overrides?.extraRawKeys ? [...overrides.extraRawKeys] : [...channels.keys()];
-  const rpcCalls: { method: string; params: unknown[] }[] = [];
-
-  const reply = (method: string, params: unknown[]): Reply => {
-    rpcCalls.push({ method, params });
-    if (method === "chain_getBlockHash" && params[0] === 0) return { result: GENESIS };
-    if (method === "chain_getFinalizedHead") return { result: FINALIZED_HASH };
-    if (method === "chain_getHeader" && params[0] === FINALIZED_HASH) {
-      return { result: { number: `0x${FINALIZED_HEIGHT.toString(16)}`, parentHash: PARENT_HASH } };
-    }
-    if (method === "chain_getBlockHash" && params[0] === FINALIZED_HEIGHT) {
-      return { result: overrides?.headHeightHash ?? FINALIZED_HASH };
-    }
-    if (method === "state_getRuntimeVersion") return { result: { specName: "flop-testnet", specVersion: 1014049 } };
-    if (method === "state_getMetadata" && params[0] === PARENT_HASH) return { result: metaHex };
-    if (method === "state_getStorage" && params[1] === FINALIZED_HASH) {
-      if (params[0] === "0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672ef8") {
-        return { result: LRU_1014049_HEX };
-      }
-      if (params[0] === acctKeyHex) return { result: acctValHex };
-      if (params[0] === SYSTEM_EVENTS_KEY) return { result: overrides?.eventsHex ?? "0x00" };
-    }
-    if (method === "state_getKeysPaged" && params[2] === null && params[3] === FINALIZED_HASH) {
-      const count = params[1] as number;
-      if (overrides?.extraRawKeys) return { result: [...keysList] };
-      return { result: keysList.slice(0, count) };
-    }
-    if (method === "state_queryStorageAt" && params[1] === FINALIZED_HASH) {
-      const asked = params[0] as string[];
-      return {
-        result: [
-          {
-            block: FINALIZED_HASH,
-            changes: asked.map((k) => [k, channels.get(k) ?? null]),
-          },
-        ],
-      };
-    }
-    return { error: { code: -32000, message: `unexpected mock rpc call: ${method}` } };
-  };
-
-  return { reply, rpcCalls };
-}
-
-function base1014049Pin() {
-  const row = REVIEWED.find((r) => r.specName === "flop-testnet" && r.specVersion === 1014049)!;
-  return {
-    specName: row.specName,
-    specVersion: row.specVersion,
-    genesisHash: row.genesisHash,
-    metadata: hexBytes(load1014049MetaHex()),
-    lastRuntimeUpgrade: hexBytes(LRU_1014049_HEX),
-    shapeText: readFileSync(join(OBS_ROOT, row.shapeFile), "utf8"),
-  };
-}
-
-function resealStage(bundleDir: string, stage: string): void {
-  const listBytes = readFileSync(join(bundleDir, "lists", `${stage}.json`));
-  const stDir = join(bundleDir, "runs", stage);
-  const runJson = JSON.parse(readFileSync(join(stDir, "run.json"), "utf8")) as { request_list_sha256: string };
-  runJson.request_list_sha256 = createHash("sha256").update(listBytes).digest("hex");
-  writeFileSync(join(stDir, "run.json"), JSON.stringify(runJson, null, 2) + "\n");
-  writeFileSync(
-    join(stDir, "SHA256SUMS"),
-    sumsOf([
-      ["run.json", readFileSync(join(stDir, "run.json"))],
-      ["tape.jsonl", readFileSync(join(stDir, "tape.jsonl"))],
-    ]),
-  );
-}
-
-function resealBundleTop(bundleDir: string): void {
-  const bundleObj = JSON.parse(readFileSync(join(bundleDir, "bundle.json"), "utf8")) as { runs: string[] };
-  const topFiles: [string, Uint8Array][] = [["bundle.json", readFileSync(join(bundleDir, "bundle.json"))]];
-  for (const st of bundleObj.runs) {
-    topFiles.push([`lists/${st}.json`, readFileSync(join(bundleDir, "lists", `${st}.json`))]);
-    topFiles.push([`runs/${st}/SHA256SUMS`, readFileSync(join(bundleDir, "runs", st, "SHA256SUMS"))]);
-    topFiles.push([`runs/${st}/run.json`, readFileSync(join(bundleDir, "runs", st, "run.json"))]);
-    topFiles.push([`runs/${st}/tape.jsonl`, readFileSync(join(bundleDir, "runs", st, "tape.jsonl"))]);
-  }
-  topFiles.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  writeFileSync(join(bundleDir, "SHA256SUMS"), sumsOf(topFiles));
-}
-
-function mutateSingleCallStage(
-  bundleDir: string,
-  stage: string,
-  mutator: (callObj: { request: { method: string; params: unknown[] }; answer: { result: unknown } }, listCall: { method: string; params: unknown[]; why: string }) => void,
-): void {
-  const listPath = join(bundleDir, "lists", `${stage}.json`);
-  const listDoc = JSON.parse(readFileSync(listPath, "utf8")) as {
-    calls: { method: string; params: unknown[]; why: string }[];
-  };
-  const tapePath = join(bundleDir, "runs", stage, "tape.jsonl");
-  const lines = readFileSync(tapePath, "utf8").split("\n").filter(Boolean);
-  const rec = JSON.parse(lines[1]!) as { request: { method: string; params: unknown[] }; answer: { result: unknown } };
-  mutator(rec, listDoc.calls[0]!);
-  writeFileSync(listPath, JSON.stringify(listDoc, null, 2) + "\n");
-  writeFileSync(tapePath, [lines[0]!, JSON.stringify(rec), ...lines.slice(2)].join("\n") + "\n");
-  resealStage(bundleDir, stage);
-  resealBundleTop(bundleDir);
-}
-
-async function runCliInProcess(...args: string[]): Promise<{ out: string; err: string; exits: number[] }> {
-  const saved = process.argv;
-  const out: string[] = [];
-  const err: string[] = [];
-  const exits: number[] = [];
-  process.argv = [saved[0]!, "cli.js", ...args];
-  const spyExit = vi.spyOn(process, "exit").mockImplementation(((c?: number) => {
-    exits.push(c ?? 0);
-  }) as never);
-  const spyOut = vi.spyOn(process.stdout, "write").mockImplementation(((t: unknown) => {
-    out.push(String(t));
-    return true;
-  }) as never);
-  const spyErr = vi.spyOn(process.stderr, "write").mockImplementation(((t: unknown) => {
-    err.push(String(t));
-    return true;
-  }) as never);
-  try {
-    vi.resetModules();
-    await import("../src/cli.js");
-    await new Promise((r) => setImmediate(r));
-  } finally {
-    process.argv = saved;
-    spyExit.mockRestore();
-    spyOut.mockRestore();
-    spyErr.mockRestore();
-  }
-  return { out: out.join(""), err: err.join(""), exits };
-}
 
 describe("Phase 1 stuck-escrow recorder and offline reader", () => {
   it("storagePrefixOf derives ComputeChannel.Channels prefix + hashers, copies reviewed safely, and refuses unstated/bad-pin/plain entries", () => {
@@ -523,7 +286,7 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
       FINALIZED_HASH,
     ]);
 
-    const report = checkStuckEscrow(outDir);
+    const report = checkStuckEscrow(outDir, REVIEWED_POPULATIONS);
     expect(report.schema).toBe(STUCK_ESCROW_SCHEMA);
     expect(report.expired_channels).toBeUndefined();
     expect(report.scan).toEqual({
@@ -535,45 +298,44 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
       keys_undecodable: 0,
       truncation_reason: null,
     });
-    expect(report.by_state.pending_ack).toEqual({ count: 2, opening_deposit_raw: "700" });
-    expect(report.by_state.settling).toEqual({ count: 2, opening_deposit_raw: "1000" });
-    // Real 1014049 open channel (9990000000000000000) + synthetic 0x08 (1100) + 0x09 (1300) + 0x0a (1700)
-    expect(report.by_state.open).toEqual({ count: 4, opening_deposit_raw: "9990000000000004100" });
-    expect(report.by_state.closed.count).toBe(2);
-    expect(report.by_state.closed.excluded_from_held).toBe(true);
-    expect(report.by_state.non_closed).toEqual({ count: 8, opening_deposit_raw: "9990000000000005800" });
-    expect(BigInt(report.by_state.closed.opening_deposit_raw!)).toBeGreaterThan(50_000_000_000_000_000_000n);
-
+    // What this page holds. Real 1014049 open channel (9990000000000000000) + synthetic 0x08 (1100) + 0x09 (1300) + 0x0a (1700)
+    const seen = report.listing_observations;
+    expect(seen.pending_ack).toEqual({ keys_listed: 2, opening_deposits_sum_raw: "700" });
+    expect(seen.settling).toEqual({ keys_listed: 2, opening_deposits_sum_raw: "1000" });
+    expect(seen.open).toEqual({ keys_listed: 4, opening_deposits_sum_raw: "9990000000000004100" });
+    expect(seen.closed.keys_listed).toBe(2);
+    expect(BigInt(seen.closed.opening_deposits_sum_raw!)).toBeGreaterThan(50_000_000_000_000_000_000n);
     // Exact deadline & Open boundary counts (strict '>' and zero-disabled checks pinned).
-    expect(report.expiry_buckets.pending_ack_past_deadline).toEqual({
-      count: 1,
-      opening_deposit_raw: "500",
-      rule_status: "deadline_field_in_state",
-      rule_detail: "finalized_height > state.ack_deadline",
+    expect(seen.expiry_buckets).toEqual({
+      pending_ack_past_deadline: { keys_listed: 1, opening_deposits_sum_raw: "500" },
+      settling_past_challenge_end: { keys_listed: 1, opening_deposits_sum_raw: "700" },
+      open_past_sla_max_duration: { keys_listed: 1, opening_deposits_sum_raw: "1100" },
+      open_past_reattest_every: { keys_listed: 2, opening_deposits_sum_raw: "9990000000000001100" },
+      open_past_max_unconsented: { keys_listed: 1, opening_deposits_sum_raw: "1100" },
     });
-    expect(report.expiry_buckets.settling_past_challenge_end).toEqual({
-      count: 1,
-      opening_deposit_raw: "700",
-      rule_status: "deadline_field_in_state",
-      rule_detail: "finalized_height > state.challenge_end",
-    });
-    expect(report.expiry_buckets.open_past_sla_max_duration).toEqual({
-      count: 1,
-      opening_deposit_raw: "1100",
-      rule_status: "observable_boundary_runtime_rule_unknown",
-      rule_detail: "sla.max_duration > 0 and finalized_height > opened_at + sla.max_duration",
-    });
-    expect(report.expiry_buckets.open_past_reattest_every).toEqual({
-      count: 2,
-      opening_deposit_raw: "9990000000000001100",
-      rule_status: "observable_boundary_runtime_rule_unknown",
-      rule_detail: "sla.reattest_every > 0 and finalized_height > last_attested_at + sla.reattest_every",
-    });
-    expect(report.expiry_buckets.open_past_max_unconsented).toEqual({
-      count: 1,
-      opening_deposit_raw: "1100",
-      rule_status: "observable_boundary_runtime_rule_unknown",
-      rule_detail: "finalized_height > opened_at + ComputeChannel.MaxUnconsentedSessionBlocks",
+
+    // A complete page is not every channel there was, so no total has a value.
+    const none = { count: null, opening_deposit_raw: null };
+    expect(report.retention).toBe("unresolved");
+    expect(report.by_state).toEqual({ pending_ack: none, open: none, settling: none, closed: { ...none, excluded_from_held: true }, non_closed: none });
+    expect(report.expiry_buckets).toEqual({
+      pending_ack_past_deadline: { ...none, rule_status: "deadline_field_in_state", rule_detail: "finalized_height > state.ack_deadline" },
+      settling_past_challenge_end: { ...none, rule_status: "deadline_field_in_state", rule_detail: "finalized_height > state.challenge_end" },
+      open_past_sla_max_duration: {
+        ...none,
+        rule_status: "observable_boundary_runtime_rule_unknown",
+        rule_detail: "sla.max_duration > 0 and finalized_height > opened_at + sla.max_duration",
+      },
+      open_past_reattest_every: {
+        ...none,
+        rule_status: "observable_boundary_runtime_rule_unknown",
+        rule_detail: "sla.reattest_every > 0 and finalized_height > last_attested_at + sla.reattest_every",
+      },
+      open_past_max_unconsented: {
+        ...none,
+        rule_status: "observable_boundary_runtime_rule_unknown",
+        rule_detail: "finalized_height > opened_at + ComputeChannel.MaxUnconsentedSessionBlocks",
+      },
     });
 
     expect(report.escrow_account_balance.free_raw).toBe("12345");
@@ -588,7 +350,7 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
     expect(serialized).not.toContain("46".repeat(32));
 
     // listExpiredIds: true includes sorted channel_ids (still without agent/miner addresses).
-    const withIds = checkStuckEscrow(outDir, { listExpiredIds: true });
+    const withIds = checkStuckEscrow(outDir, REVIEWED_POPULATIONS, { listExpiredIds: true });
     expect(withIds.expired_channels?.length).toBe(4);
     const ids = withIds.expired_channels!.map((c) => c.channel_id);
     expect(ids).toEqual([...ids].sort());
@@ -626,7 +388,7 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
     expect(recRes.summary?.runs.some((r) => r === "channels" || r.startsWith("channels-"))).toBe(false);
 
     // Reader must accept a cut listing that has no channels stage, leaving aggregates UNKNOWN.
-    const report = checkStuckEscrow(outDir, { listExpiredIds: true });
+    const report = checkStuckEscrow(outDir, REVIEWED_POPULATIONS, { listExpiredIds: true });
     expect(report.scan.complete).toBe(false);
     expect(report.scan.keys_listed).toBe(2);
     expect(report.scan.keys_decoded).toBe(0);
@@ -653,7 +415,7 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
       { out: absentDir, rpc: TESTNET_RPC_URL, count: 10, chunkSize: 10, events: false, sourceSha: null, clock: () => "2026-12-09T00:00:00.000Z" },
     );
     expect(recAbs.code).toBe(EXIT.ok);
-    const repAbs = checkStuckEscrow(absentDir, { listExpiredIds: true });
+    const repAbs = checkStuckEscrow(absentDir, REVIEWED_POPULATIONS, { listExpiredIds: true });
     expect(repAbs.scan.complete).toBe(false);
     expect(repAbs.scan.keys_absent).toBe(1);
     expect(repAbs.scan.truncation_reason).toContain("absent");
@@ -668,7 +430,7 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
       { out: badDir, rpc: TESTNET_RPC_URL, count: 10, chunkSize: 10, events: false, sourceSha: null, clock: () => "2026-12-09T00:00:00.000Z" },
     );
     expect(recBad.code).toBe(EXIT.ok);
-    const repBad = checkStuckEscrow(badDir);
+    const repBad = checkStuckEscrow(badDir, REVIEWED_POPULATIONS);
     expect(repBad.scan.complete).toBe(false);
     expect(repBad.scan.keys_undecodable).toBe(1);
     expect(repBad.scan.truncation_reason).toContain("failed decode");
@@ -713,14 +475,14 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
     resealStage(subRebuild, "keys");
     resealStage(subRebuild, "channels");
     resealBundleTop(subRebuild);
-    expect(() => checkStuckEscrow(subRebuild)).toThrow(/storageKeyOf rebuild/);
+    expect(() => checkStuckEscrow(subRebuild, REVIEWED_POPULATIONS)).toThrow(/storageKeyOf rebuild/);
 
     // 2. Tamper bundle.json without updating SHA256SUMS -> verifyBundleSums catches it.
     const subNoSeal = await freshBundle("stuck-tamper-");
     const bNoSeal = JSON.parse(readFileSync(join(subNoSeal, "bundle.json"), "utf8")) as Record<string, unknown>;
     bNoSeal.keys_returned = 99;
     writeFileSync(join(subNoSeal, "bundle.json"), JSON.stringify(bNoSeal, null, 2) + "\n");
-    expect(() => checkStuckEscrow(subNoSeal)).toThrow(/top-level SHA256SUMS mismatch/);
+    expect(() => checkStuckEscrow(subNoSeal, REVIEWED_POPULATIONS)).toThrow(/top-level SHA256SUMS mismatch/);
 
     // 3. Re-sealed bundle.json with incorrect provenance must be refused.
     const provMut: [string, unknown][] = [
@@ -742,7 +504,7 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
       doc[field] = badVal;
       writeFileSync(join(subProv, "bundle.json"), JSON.stringify(doc, null, 2) + "\n");
       resealBundleTop(subProv);
-      expect(() => checkStuckEscrow(subProv)).toThrow();
+      expect(() => checkStuckEscrow(subProv, REVIEWED_POPULATIONS)).toThrow();
     }
 
     // 4. Extra unlisted key queried in channels stage -> rejected (valueByKey.size !== channelKeys.length).
@@ -752,7 +514,7 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
       listCall.params[0] = [k1, k2];
       rec.answer.result = [{ block: FINALIZED_HASH, changes: [[k1, v1], [k2, null]] }];
     });
-    expect(() => checkStuckEscrow(subExtraKey)).toThrow(/queried 2 keys, expected 1/);
+    expect(() => checkStuckEscrow(subExtraKey, REVIEWED_POPULATIONS)).toThrow(/queried 2 keys, expected 1/);
 
     // 5. keys stage RULES violations: non-null startKey, count > 1000, wrong prefix, wrong blockHash, duplicate key, >count, bad length.
     for (const kind of ["start", "count", "prefix", "block", "dup", "len"] as const) {
@@ -784,11 +546,11 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
         resealBundleTop(s);
       }
       if (kind === "count") {
-        expect(() => checkStuckEscrow(s)).toThrow(/1\.\.1000/);
+        expect(() => checkStuckEscrow(s, REVIEWED_POPULATIONS)).toThrow(/1\.\.1000/);
       } else if (kind === "dup") {
-        expect(() => checkStuckEscrow(s)).toThrow(/duplicate key in listing/);
+        expect(() => checkStuckEscrow(s, REVIEWED_POPULATIONS)).toThrow(/duplicate key in listing/);
       } else {
-        expect(() => checkStuckEscrow(s)).toThrow();
+        expect(() => checkStuckEscrow(s, REVIEWED_POPULATIONS)).toThrow();
       }
     }
 
@@ -801,7 +563,7 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
     rmSync(join(subNoChan, "lists/channels.json"));
     rmSync(join(subNoChan, "runs/channels"), { recursive: true, force: true });
     resealBundleTop(subNoChan);
-    expect(() => checkStuckEscrow(subNoChan)).toThrow(/missing channels stage/);
+    expect(() => checkStuckEscrow(subNoChan, REVIEWED_POPULATIONS)).toThrow(/missing channels stage/);
 
     // 7. Symlink or unexpected file inside bundle -> collectBundleFiles refuses.
     const subSym = await freshBundle("stuck-sym-");
@@ -809,11 +571,11 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
     writeFileSync(symTarget, readFileSync(join(subSym, "bundle.json")));
     rmSync(join(subSym, "bundle.json"));
     symlinkSync(symTarget, join(subSym, "bundle.json"));
-    expect(() => checkStuckEscrow(subSym)).toThrow(/regular non-symlink/);
+    expect(() => checkStuckEscrow(subSym, REVIEWED_POPULATIONS)).toThrow(/regular non-symlink/);
 
     const subUnexpected = await freshBundle("stuck-unexp-");
     writeFileSync(join(subUnexpected, "unexpected-extra"), "x\n");
-    expect(() => checkStuckEscrow(subUnexpected)).toThrow(/unexpected entry/);
+    expect(() => checkStuckEscrow(subUnexpected, REVIEWED_POPULATIONS)).toThrow(/unexpected entry/);
   });
 
   it("enforces recorder bounds, handles >64 batch calls via multi-stage split and --events yes, and wires CLI", async () => {
@@ -898,11 +660,12 @@ describe("Phase 1 stuck-escrow recorder and offline reader", () => {
     expect(recMulti.summary?.runs).toContain("channels-001");
     expect(recMulti.summary?.runs).toContain("block-events");
 
-    const repMulti = checkStuckEscrow(multiDir);
+    const repMulti = checkStuckEscrow(multiDir, REVIEWED_POPULATIONS);
     expect(repMulti.scan.complete).toBe(true);
     expect(repMulti.scan.keys_listed).toBe(65);
-    expect(repMulti.by_state.closed.count).toBe(65);
-    expect(repMulti.by_state.non_closed).toEqual({ count: 0, opening_deposit_raw: "0" });
+    expect(repMulti.listing_observations.closed).toEqual({ keys_listed: 65, opening_deposits_sum_raw: "650" });
+    expect(repMulti.by_state.closed).toEqual({ count: null, opening_deposit_raw: null, excluded_from_held: true });
+    expect(repMulti.by_state.non_closed).toEqual({ count: null, opening_deposit_raw: null });
 
     // CLI dispatcher tests for check-stuck-escrow and record-stuck-escrow error handling.
     const badNet = await runCliInProcess("check-stuck-escrow", "--recording", multiDir, "--network", "devnet");

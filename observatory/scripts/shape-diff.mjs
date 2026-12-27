@@ -42,7 +42,6 @@
 // shapes/diff-tzkv-runtime-1014031-flop-testnet-1014035.txt is its output from the fifth to the sixth,
 // the line of testnet's chain, held to a fresh run by test/runtime-1014035.test.ts.
 import { createHash } from "node:crypto";
-import { pathToFileURL } from "node:url";
 import {
   BOUNDED_JSON_REFUSAL,
   BoundedJsonRefusal,
@@ -51,6 +50,7 @@ import {
   parseBoundedJson,
   readBoundedText,
 } from "./bounded-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 /** The one shape format this diff reads, as src/scale/shape.ts writes it. */
 export const SHAPE_SCHEMA = "flop-observatory/decoder-shape@5";
@@ -477,7 +477,7 @@ export function main(args, read = (p) => readBoundedText(p, { maxBytes: MAX_TOOL
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const r = main(process.argv.slice(2));
   process.stdout.write(r.stdout);
   process.stderr.write(r.stderr);

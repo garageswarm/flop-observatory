@@ -151,13 +151,13 @@ describe("flop-testnet 1014057 reviewed pin, carrier 1497059, first execution 14
   });
 
   it("refuses an unreviewed spec and a metadata byte that is not the pin", () => {
-    for (const unreviewed of [1014050, 1014058]) {
+    for (const unreviewed of [1014050, 1014059]) {
       expect(lineFor("flop-testnet", unreviewed, candidateRow.genesisHash)).toContain("is not a reviewed shape");
       const named = runtimeOfBlock(cat(compact(unreviewed), str("flop-testnet")), candidateRow.genesisHash);
       expect(named.found).toBe(false);
       if (!named.found) {
         expect(named.named).toEqual({ specName: "flop-testnet", specVersion: unreviewed });
-        expect(named.refused).toContain("no reviewed line");
+        expect(named.refused).toBe(`no reviewed runtime: the block's LastRuntimeUpgrade names spec "flop-testnet" ${unreviewed}, which no reviewed line names`);
       }
     }
     const flipped = Uint8Array.from(metaBytes);

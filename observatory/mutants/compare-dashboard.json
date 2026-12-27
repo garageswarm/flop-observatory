@@ -168,14 +168,6 @@
     "why": "Unverified Open expiry definitions and TotalEscrowReserved must remain UNKNOWN."
   },
   {
-    "id": "compare-escrow-ignores-finalized-height-mismatch",
-    "file": "src/compare-dashboard.ts",
-    "find": "  if (activeFig.block_height === null || activeFig.block_height !== escData.finalizedHeight) {",
-    "replace": "  if (activeFig.block_height === null && false) {",
-    "test": "test/compare-dashboard.test.ts",
-    "why": "stuck_escrow comparisons must enforce exact finalized block_height match."
-  },
-  {
     "id": "compare-html-renders-zero-instead-of-blank-unk",
     "file": "src/compare-dashboard.ts",
     "find": "        cell(`${rRow.figure_id}.our_value`, rRow.our_value) +",
@@ -206,5 +198,29 @@
     "replace": "  writeFileSync(join(opts.out, \"SHA256SUMS\"), \"\", \"utf8\");",
     "test": "test/compare-dashboard.test.ts",
     "why": "Generated compare output folder must be sealed with exact SHA256SUMS."
+  },
+  {
+    "id": "compare-escrow-any-retention-word",
+    "file": "src/compare-dashboard.ts",
+    "find": "    if (retention !== \"unresolved\" && retention !== \"reviewed\") refuse(\"stuck-escrow.json retention must be unresolved or reviewed\");\n",
+    "replace": "",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "A stuck-escrow report states its retention in one of two words."
+  },
+  {
+    "id": "compare-escrow-totals-without-review",
+    "file": "src/compare-dashboard.ts",
+    "find": "    if (retention === \"unresolved\" && [nonClosed, pAck, sett].some((b) => b.count !== null || b.raw !== null)) {",
+    "replace": "    if (false) {",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "A report without review holds no total."
+  },
+  {
+    "id": "compare-escrow-saved-word-is-review",
+    "file": "src/compare-dashboard.ts",
+    "find": "retention === \"reviewed\" ? \"a saved report cannot establish reviewed retention\" : \"stuck-escrow retention is unresolved\"",
+    "replace": "\"stuck-escrow retention is unresolved\"",
+    "test": "test/compare-dashboard.test.ts",
+    "why": "A saved report that says reviewed is told why that is not enough."
   }
 ]

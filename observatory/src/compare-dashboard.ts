@@ -27,7 +27,7 @@ import { units } from "./units.js";
 
 export const DASHBOARD_SNAPSHOT_SCHEMA = "flop-observatory/dashboard-snapshot@0";
 export const DASHBOARD_COMPARE_SCHEMA = "flop-observatory/dashboard-compare@0";
-export const STUCK_ESCROW_REPORT_SCHEMA = "flop-observatory/stuck-escrow@0";
+export const STUCK_ESCROW_REPORT_SCHEMA = "flop-observatory/stuck-escrow@1";
 export const STUCK_ESCROW_BUNDLE_SCHEMA = "flop-observatory/stuck-escrow-bundle@0";
 
 export const FIGURE_IDS = ["fee_multiplier", "evidence_cost", "expired_channel_refunds", "stuck_escrow"] as const;
@@ -240,7 +240,7 @@ function pathWithinRoot(root: string, target: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith("../") && !rel.startsWith("..\\") && resolve(root, rel) === target);
 }
 
-/** True iff `targetDir` equals or sits inside an exported repository root (`observatory/`, `public-root/`, `LICENSE`), lexically or physically. */
+/** True iff `targetDir` equals or sits inside an exported repository root (`EXPORTED_ROOTS`, or the same three under `repoRoot`), lexically or physically. */
 export function isInsideExportedPath(targetDir: string, repoRoot: string = REPO_ROOT): boolean {
   const resolvedTarget = resolve(targetDir);
   const physicalTarget = canonicalPath(resolvedTarget);
@@ -838,12 +838,8 @@ interface VerifiedEscrowData {
   finalizedHeight: number;
   complete: boolean;
   truncationReason: string | null;
-  nonClosedDepositRaw: string | null;
-  nonClosedCount: number | null;
-  pendingAckExpiredRaw: string | null;
-  pendingAckExpiredCount: number | null;
-  settlingExpiredRaw: string | null;
-  settlingExpiredCount: number | null;
+  /** Why no figure of this recording is compared once the scan is complete. */
+  notCompared: string;
 }
 
 function readBucketPair(bucketObj: Record<string, unknown>, label: string): { count: number | null; raw: string | null } {
@@ -877,6 +873,8 @@ function readVerifiedEscrowRecording(dir: string): VerifiedEscrowData {
     if (typeof completeVal !== "boolean") refuse("scan.complete must be boolean");
     const trunc = own(scan, "truncation_reason");
     const truncStr = trunc === null ? null : typeof trunc === "string" ? trunc : refuse("invalid truncation_reason");
+    const retention = own(doc, "retention");
+    if (retention !== "unresolved" && retention !== "reviewed") refuse("stuck-escrow.json retention must be unresolved or reviewed");
     const byState = asObj(own(doc, "by_state"), "by_state");
     const nonClosed = readBucketPair(asObj(own(byState, "non_closed"), "by_state.non_closed"), "non_closed");
     const buckets = asObj(own(doc, "expiry_buckets"), "expiry_buckets");
@@ -888,16 +886,14 @@ function readVerifiedEscrowRecording(dir: string): VerifiedEscrowData {
       asObj(own(buckets, "settling_past_challenge_end"), "settling_past_challenge_end"),
       "settling_past_challenge_end",
     );
+    if (retention === "unresolved" && [nonClosed, pAck, sett].some((b) => b.count !== null || b.raw !== null)) {
+      refuse("stuck-escrow.json gives totals while its retention is unresolved");
+    }
     return {
       finalizedHeight: height,
       complete: completeVal,
       truncationReason: truncStr,
-      nonClosedDepositRaw: nonClosed.raw,
-      nonClosedCount: nonClosed.count,
-      pendingAckExpiredRaw: pAck.raw,
-      pendingAckExpiredCount: pAck.count,
-      settlingExpiredRaw: sett.raw,
-      settlingExpiredCount: sett.count,
+      notCompared: retention === "reviewed" ? "a saved report cannot establish reviewed retention" : "stuck-escrow retention is unresolved",
     };
   }
 
@@ -946,12 +942,7 @@ function readVerifiedEscrowRecording(dir: string): VerifiedEscrowData {
     finalizedHeight: height,
     complete: bundleComplete,
     truncationReason: bundleComplete ? null : `keys stage returned ${returned} of ${countLimit} or bundle marked incomplete`,
-    nonClosedDepositRaw: null,
-    nonClosedCount: null,
-    pendingAckExpiredRaw: null,
-    pendingAckExpiredCount: null,
-    settlingExpiredRaw: null,
-    settlingExpiredCount: null,
+    notCompared: "escrow recording lacks decoded bucket values for comparison (provide stuck-escrow.json report)",
   };
 }
 
@@ -969,29 +960,11 @@ function compareEscrowRow(snapshot: DashboardSnapshot, escrowDir: string | null)
   const def = activeFig.definition;
   const wantsCount = activeFig.unit === "count" || activeFig.unit === "channels";
 
-  let ourStr: string | null = null;
-  if (escData.complete && def !== null && STUCK_ESCROW_DEFINITIONS.has(def)) {
-    if (def === "non_closed_past_pending_ack_deadline") {
-      ourStr = wantsCount
-        ? escData.pendingAckExpiredCount !== null
-          ? String(escData.pendingAckExpiredCount)
-          : null
-        : escData.pendingAckExpiredRaw;
-    } else if (def === "non_closed_past_settling_challenge_end") {
-      ourStr = wantsCount
-        ? escData.settlingExpiredCount !== null
-          ? String(escData.settlingExpiredCount)
-          : null
-        : escData.settlingExpiredRaw;
-    }
-  }
-
-  const ourRaw = ourStr !== null ? BigInt(ourStr) : null;
+  // No saved file shows that a listing held every channel, so this row has no value of ours and no verdict but UNKNOWN.
   const rowBase: CompareRow = {
     figure_id: "stuck_escrow",
     label: FIGURE_LABELS.get("stuck_escrow")!,
-    our_value:
-      ourRaw === null ? null : wantsCount ? ourRaw.toString() : `${units(ourRaw)} FLOP (raw ${ourRaw.toString()})`,
+    our_value: null,
     our_unit: wantsCount ? "channels" : "FLOP",
     our_source: def && STUCK_ESCROW_DEFINITIONS.has(def) ? `stuck-escrow ${def} (excludes Closed)` : "stuck-escrow",
     our_block: `finalized height ${escData.finalizedHeight}`,
@@ -1011,21 +984,7 @@ function compareEscrowRow(snapshot: DashboardSnapshot, escrowDir: string | null)
     rowBase.reason = `snapshot expiry definition ${JSON.stringify(def)} cannot be compared (Open expiry rules and TotalEscrowReserved stay UNKNOWN)`;
     return rowBase;
   }
-  if (ourRaw === null) {
-    rowBase.reason = "escrow recording lacks decoded bucket values for comparison (provide stuck-escrow.json report)";
-    return rowBase;
-  }
-  if (activeFig.block_height === null || activeFig.block_height !== escData.finalizedHeight) {
-    rowBase.reason =
-      activeFig.block_height === null
-        ? "dashboard snapshot does not state a block_height for stuck_escrow"
-        : `block mismatch: our finalized height is ${escData.finalizedHeight}, snapshot names height ${activeFig.block_height}`;
-    return rowBase;
-  }
-  const allowed = wantsCount ? new Set<UnitFamily>(["count"]) : new Set<UnitFamily>(["flop"]);
-  const cmp = compareExactBigInt(ourRaw, activeFig, allowed, `matching finalized height ${escData.finalizedHeight} (${def})`);
-  rowBase.verdict = cmp.verdict;
-  rowBase.reason = cmp.reason;
+  rowBase.reason = escData.notCompared;
   return rowBase;
 }
 

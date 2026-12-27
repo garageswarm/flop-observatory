@@ -1,4 +1,4 @@
-// Review o1, attacks 1, 2 and 4: the sixth list derived a third way. These lines read
+// Review of the sixth list, attacks 1, 2 and 4: the list derived a third way. These lines read
 // the first recording's tape by its own lines, not through the plan or core.ts, build each storage
 // key with the reference hashers (dev only, @polkadot-api/substrate-bindings) from the pallet and
 // entry names, and compare with the sixth list call by call, as its recording's fixture keeps it
@@ -58,7 +58,7 @@ function settledOf(height: number) {
   return { seq, hash, events: d.events, settled: d.events.filter((e) => e.pallet === "ComputeChannel" && e.event === "Settled") };
 }
 
-describe("review o1: the sixth list derived a third way from the first tape (attacks 1, 2, 4)", () => {
+describe("review of the sixth list: derived a third way from the first tape (attacks 1, 2, 4)", () => {
   it("HOLDS: the tape runs at spec 1014014, the reviewed spec whose shape the decoder reads", () => {
     expect(runtimeVersion.specVersion).toBe(1014014);
     expect(SPEC_1014014).toBeDefined();

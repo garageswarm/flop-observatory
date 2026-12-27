@@ -327,7 +327,7 @@ tape replays to the same snapshot. Real readings, published earlier, are in
 `fixtures/published-*` (marked `synthetic: false`, with the commit they were published in, the
 workflow run, the revision and the tape's sha256 in `meta.json`). Each keeps four of the files its
 SHA256SUMS lists, so the reader of a published folder refuses each as kept
-(`test/published-real.test.ts`); `MISSING.md` at the top of this tree lists the files not kept. The first two are first runs:
+(`test/published-real.test.ts`); the files not kept are not in this repository. The first two are first runs:
 each replays to its recorded snapshot, and the second is built on the first in one chain. The
 third, `published-2026-11-11-1206`, is the first reading the memory step published, built on the
 five before it, with the RPC down. Replayed on that log it asks for the anchor its tape does not
@@ -816,7 +816,7 @@ recording of 2026-11-24, or for 1014038 the try `metadata` of the runtime
 move's recordings of 2026-11-26, or for `flop-testnet` 1014039 call 64 of the
 recorded boundary `fixtures/testnet-1014039-boundary-try-1/`, or for `flop-testnet` 1014040 the run
 `meta-304224` of the recorded window `fixtures/testnet-1014040-window/`), read through `test/helpers/recorded-facts.ts` (not in this repository), and reported whether the committed file matched, exit 0 or
-1, or with `--write` wrote it. It refused with exit 2 and one line a `--spec` with a leading zero and a tape that did not hold the metadata. In the lab, `scripts/cli-checks.mjs` (not in this repository) ran that compare across the earlier nine lines; `REVIEWED` in this repository now holds thirteen reviewed lines (`13` shape files in `shapes/*.json` and `12` diff files in `shapes/diff-*.txt`). A file
+1, or with `--write` wrote it. It refused with exit 2 and one line a `--spec` with a leading zero and a tape that did not hold the metadata. In the lab, `scripts/cli-checks.mjs` (not in this repository) ran that compare across the earlier nine lines; `REVIEWED` in this repository now holds fourteen reviewed lines (`14` shape files in `shapes/*.json` and `13` diff files in `shapes/diff-*.txt`). A file
 of another format (the two `decoder-shape@2` files are kept in `fixtures/shapes-at-2`) is refused
 by the pin, the diff and the writer's compare, each naming both formats. `pinShape` refuses, and says why, when the spec is not reviewed, the
 chain's genesis is not the one its line was reviewed for, the metadata bytes or the shape file are
@@ -830,7 +830,7 @@ recording of 2026-11-19 for 1014027 and 1014029, at call 02 of the set of 2026-1
 1014031, and in the genesis try of the runtime move's recordings of 2026-11-26 for 1014038, equal to `DEVNET_GENESIS` of `src/status.ts`; the line of testnet, flop-testnet 1014035:
 `0x918abd58...d800`, at p1 of the testnet recording of 2026-11-24; the second line of testnet, flop-testnet 1014039:
 `0x918abd58...d800`, at call 01 of the recorded boundary `fixtures/testnet-1014039-boundary-try-1/`; the third line of testnet, flop-testnet 1014040:
-`0x918abd58...d800`, at anchor 0 of the recorded window `fixtures/testnet-1014040-window/`; and the fourth, fifth, sixth and seventh lines of testnet, flop-testnet 1014042, 1014047, 1014049 and 1014057, all on `0x918abd58...d800`, making thirteen reviewed lines in all, six of devnet and seven of testnet; `test/genesis-pin.test.ts`, not in this repository, held the earlier lines, while `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts` and `test/runtime-testnet-1014049-review.test.ts` hold the later three). Every pin input carries `genesisHash`, the
+`0x918abd58...d800`, at anchor 0 of the recorded window `fixtures/testnet-1014040-window/`; and the fourth, fifth, sixth, seventh and eighth lines of testnet, flop-testnet 1014042, 1014047, 1014049, 1014057 and 1014058, all on `0x918abd58...d800`, making fourteen reviewed lines in all, six of devnet and eight of testnet; `test/genesis-pin.test.ts`, not in this repository, held the earlier lines, while `test/runtime-testnet-1014042-reader.test.ts`, `test/runtime-testnet-1014047-reader.test.ts` and `test/runtime-testnet-1014049-review.test.ts` hold three of the later lines and `test/runtime-testnet-1014058-pin.test.ts` the newest). Every pin input carries `genesisHash`, the
 chain's block 0 hash as the node the block was read from answered it, and `pinShape` together with the five pin-input doors in `src/scale/block.ts` (`decodeBlockEvents`, `decodeStorageValue`, `storageKeyOf`, `decodeConstantValue` and `escrowAccountOf`)
 refuse any other, right after the spec is found and before any byte is hashed or
 parsed: a reset devnet or a testnet running the same runtime answers the same spec, metadata and
@@ -1165,6 +1165,7 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `src/net-root.ts` | the one module that names the real socket class and HTTP call: the live command (`src/live-bin.ts`), the recorder (`src/record-bin.ts`) and `record-payment` in `src/cli.ts` take their transport from it |
 | `src/sums.ts` | the one form of `SHA256SUMS`, and the check of a folder against it, for the runs that write it and the readers that check it |
 | `src/run-command.ts` | what the live run and the recorder share: exit codes, flags, `SHA256SUMS` over the folder, how the command ends |
+| `src/strict-refusal.ts` | the one line on stderr by which a command given `--strict-finality yes` refuses: a fixed label, then the message as one JSON string in printable ASCII, written whole before the command ends |
 | `src/requests.ts`, `recordings/requests.json` | the request list's form, and the lab's list to be recorded next (`recordings/requests.json` is not in this repository) |
 | `recordings/requests-inputs.json`, `test/helpers/requests/` | the inputs of the seventh list (`recordings/requests-inputs.json` is not in this repository); `core.ts` and the five shipped plan modules `list-2.ts` to `list-6.ts` (`test/helpers/requests/list-7.ts` is not in this repository) |
 | `test/helpers/batch-answer.ts`, `scripts/fill-rerun-results.mjs`, `test/helpers/rerun-fill.ts` | strict `state_queryStorageAt` batch-answer reader (`test/helpers/batch-answer.ts`, shipped here), and the lab fill of the session rerun's `results.json` from the fourth recording (`scripts/fill-rerun-results.mjs` and `test/helpers/rerun-fill.ts` are not in this repository) |
@@ -1189,6 +1190,7 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `test/setup.ts` | the runtime block on every network and process path, its one exemption (`runShell`, for `test/publish-shell.test.ts` only, a file that is gone and not in this repository, so no file uses it), the leftover attempt check, and the attempts journal |
 | `test/global-setup.ts`, `scripts/attempts-check.mjs` | the journal check once every test file has ended, and again after the run |
 | `scripts/tracked.mjs` | the copy of exactly the tracked files that the mutation runner and the canary work in |
+| `scripts/is-main.mjs` | the check a script makes before it runs its command, by real paths, so a run through a symbolic link still runs |
 | `package.json` scripts | `npm run check` typechecks, builds, and runs the tests; the former `scripts/check.sh` is not shipped |
 | `scripts/mutate.mjs`, `scripts/mutate-why.mjs`, `scripts/mutate-canary.mjs` | the mutation runner and its stderr formatter (`scripts/mutate.mjs` and `scripts/mutate-why.mjs`), plus its lab self-test (`scripts/mutate-canary.mjs` is not in this repository) |
 | `test/helpers/interleaved-fastest.ts` | the timing ratio of the wall clock tests: the fastest of 15 interleaved samples of each case, never decided early, its clock an argument (`test/interleaved-fastest.test.ts`) |
@@ -1376,7 +1378,7 @@ What it does, in order:
 - Needs exactly one `System.Events` read in it, and takes that block's hash, header and height from
   the same recording.
 - Names the runtime that executed the block from `System.LastRuntimeUpgrade` at that hash, through
-  `runtimeOfBlock`. The [reviewed rows](src/scale/shape.ts) list the exact runtime and genesis. This tree includes testnet 1014035, 1014039, 1014040, 1014042, 1014047 and 1014049. This tree also includes testnet 1014057. Other rows require their own review.
+  `runtimeOfBlock`. The [reviewed rows](src/scale/shape.ts) list the exact runtime and genesis. This tree includes testnet 1014035, 1014039, 1014040, 1014042, 1014047 and 1014049. This tree also includes testnet 1014057, and testnet 1014058 as a runtime only: its channel records are withheld. Other rows require their own review.
 - Requires metadata recorded at the payment block’s parent hash and decodes the block’s events with it.
 - Accepts the reported head’s direct parent link to the payment block. A different head at or above that height without the link refuses when its header is present.
 - Looks for the `Settled` event of the channel. One is `settled`. None is `not seen`. Two are refused.
@@ -1434,6 +1436,14 @@ The flop-testnet 1014057 shape is shapes/flop-testnet-1014057.json, SHA-256
 0528373c5d66ce2f6cc964818a2dc969d238b7004eae0b1c20a9d4c721aaece8 (0528373c...ece8).
 Its 513805 metadata bytes have SHA-256 013a786e3a7d14d959a93afdd2731a231bb6447ab79727ef372298235a4b6602.
 Carrier block 1497059 still executed 1014049. The first execution block is 1497060.
+These answers come from one node. They are no consensus proof.
+
+The flop-testnet 1014058 shape is shapes/flop-testnet-1014058.json, SHA-256
+d6f657bcdefabb3affc919cf0cd8cb4204e250a564f60d7a5984ace162d6ba05 (d6f657bc...ba05).
+Its 524440 metadata bytes have SHA-256 55a6acd2ef7620dac32a8757fbf3184dc1cb5cb9ffffc4c3261171e3e54785cf.
+Carrier block 1769695 still executed 1014057. The first execution block is 1769696.
+The line admits the runtime only: no channel record of 1014058 has a reviewed decoder, so every channel value
+at that runtime is withheld, and its metadata has to be read at the exact parent block.
 These answers come from one node. They are no consensus proof.
 
 On the reviewed 1014042, 1014047 and 1014049 testnet shapes, the constant reader decodes
@@ -1571,21 +1581,21 @@ To ask about a different recorded fee level, add `--fee-at TARGET_DIR`. The obse
 
 ## Offline dashboard snapshot comparison
 
-The standalone offline entry point `dist/compare-page-bin.js` reads one committed third-party dashboard snapshot stored strictly outside every exported root (under `dashboard-snapshots/<YYYYMMDDTHHMMSSZ>/`), checks `SHA256SUMS`, `dashboard-snapshot.json`, `raw/*` digests, and `raw_text` locators, and compares `fee_multiplier`, `evidence_cost` (`src/evidence-fee.ts`), `expired_channel_refunds`, and `stuck_escrow` like-for-like against verified FLOP Observatory recordings (`SAME`, `DIFFERENT`, or `UNKNOWN`, never `0`). Targeted mutants live in `mutants/compare-dashboard.json`.
+The standalone offline entry point `dist/compare-page-bin.js` reads one committed third-party dashboard snapshot stored strictly outside every exported root (under `dashboard-snapshots/<YYYYMMDDTHHMMSSZ>/`), checks `SHA256SUMS`, `dashboard-snapshot.json`, `raw/*` digests, and `raw_text` locators, and compares `fee_multiplier`, `evidence_cost` (`src/evidence-fee.ts`), `expired_channel_refunds`, and `stuck_escrow` like-for-like against verified FLOP Observatory recordings (`SAME`, `DIFFERENT`, or `UNKNOWN`, never `0`). `stuck_escrow` always stays `UNKNOWN`: a saved listing cannot show which channels were removed from state before it. Targeted mutants live in `mutants/compare-dashboard.json`.
 
 ## Phase 1 stuck-escrow snapshot recorder and offline reader
 
 `record-stuck-escrow` reads one single-page key listing (`state_getKeysPaged([prefix, count, null, F])`, `count` up to `1000`, `null` start key per `RULES.md` section 8), batches `ComputeChannel.Channels` via `state_queryStorageAt` only when the listing is complete (`keys.length < count`), reads `System.Account(ComputeChannel.PalletId)`, and seals the nested bundle with `sumsOf` (`src/sums.ts`). Each dependent RPC stage opens its own fresh `runRecord` transport.
 
-`check-stuck-escrow` verifies every checksum (`SHA256SUMS`, `run.json`, `tape.jsonl`) and every `bundle.json` provenance field, accepts cut listings with no `channels` stage, excludes `Closed` channels from held sums, keeps `PendingAck` and `Settling` deadlines separate from unproven `Open` timeout rules, and leaves all aggregates `null` (`UNKNOWN`) if the listing hits `count`, any listed key is absent at `F`, or any decode fails. `mutants/stuck-escrow.json` holds the injected bugs that `test/stuck-escrow.test.ts` catches.
+`check-stuck-escrow` verifies every checksum (`SHA256SUMS`, `run.json`, `tape.jsonl`) and every `bundle.json` provenance field, accepts cut listings with no `channels` stage, excludes `Closed` channels from held sums, keeps `PendingAck` and `Settling` deadlines separate from unproven `Open` timeout rules, and refuses listed keys that are not in strictly increasing order. The report's schema is `flop-observatory/stuck-escrow@1`. Every aggregate (`by_state`, `expiry_buckets`) is `null` (`UNKNOWN`) for every live scan, a complete one too: a channel removed from state leaves no trace in a listing, so `retention` stays `unresolved`. `listing_observations` says separately what this page holds for each state and expiry bucket, and is `null` if any listed key is absent at `F`, withheld or not decoded. `mutants/stuck-escrow.json` holds the injected bugs, each with the test file that catches it.
 
 ## Comparing recorded evidence (Release 14)
 
-Compare a saved dashboard snapshot with Observatory recordings offline. The comparison verifies the saved figures against their source text and reports SAME, DIFFERENT or UNKNOWN. Window refund totals and deposits outside the recorded expiry buckets always stay UNKNOWN because the measures differ.
+Compare a saved dashboard snapshot with Observatory recordings offline. The comparison verifies the saved figures against their source text and reports SAME, DIFFERENT or UNKNOWN. Window refund totals always stay UNKNOWN because the measures differ, and stuck escrow because a saved listing does not show every channel.
 
 The voucher estimate view accepts a price and cutoff block for a hypothetical calculation of the lower of escrow and processed compute value. It counts sessions where the recorded miner and agent are the same account. Missing inputs stay UNKNOWN, and the view does not establish official voucher totals.
 
-The stuck escrow recorder saves a bounded Testnet snapshot for the offline checker. The checker excludes closed channels, keeps pending acknowledgement and settling deadlines separate, and leaves incomplete or unproved aggregates UNKNOWN.
+The stuck escrow recorder saves a bounded Testnet snapshot for the offline checker. The checker excludes closed channels and keeps pending acknowledgement and settling deadlines separate. It reports what the saved page holds and leaves every aggregate UNKNOWN, because channels removed from state are not in the page.
 
 When a payment check finds no ComputeChannel.Settled event for the supplied channel in the recorded block, the text and human output explain that the payment may have settled through another event, in another block, or not at all. The JSON status stays unchanged.
 

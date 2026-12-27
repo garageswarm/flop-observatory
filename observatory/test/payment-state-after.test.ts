@@ -184,6 +184,10 @@ function loadWorld(fixtureName: string, height: number) {
   const finalizedHead = answers.get(JSON.stringify(["chain_getFinalizedHead", []])) as string;
   answers.set(JSON.stringify(["chain_getBlockHash", [height - 1]]), header.parentHash);
   answers.set(JSON.stringify(["state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, header.parentHash]]), null);
+  answers.set(
+    JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, header.parentHash]]),
+    answers.get(JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, blockHash]])),
+  );
   answers.set(JSON.stringify(["chain_getHeader", [finalizedHead]]), {
     number: `0x${(height + 1000).toString(16)}`,
     parentHash: "0x" + "1".repeat(64),

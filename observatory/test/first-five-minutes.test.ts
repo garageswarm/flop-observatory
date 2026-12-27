@@ -56,6 +56,11 @@ function loadFixtureWorld(fixtureName: string, height: number) {
   const header = answers.get(JSON.stringify(["chain_getHeader", [blockHash]])) as { parentHash: string };
   const finalizedHead = answers.get(JSON.stringify(["chain_getFinalizedHead", []])) as string;
   answers.set(JSON.stringify(["state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, header.parentHash]]), null);
+  // The fixture was recorded before the parent's marker was asked for. Parent and block ran one runtime.
+  answers.set(
+    JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, header.parentHash]]),
+    answers.get(JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, blockHash]])),
+  );
   answers.set(JSON.stringify(["chain_getBlockHash", [height - 1]]), header.parentHash);
   if (!answers.has(JSON.stringify(["chain_getHeader", [finalizedHead]]))) {
     answers.set(JSON.stringify(["chain_getHeader", [finalizedHead]]), {

@@ -17,7 +17,7 @@
 // Prints a JSON summary. Writes the problems to --unexpected only when there are any.
 // Exit 1 on any problem. test/global-setup.ts calls checkJournal() after every vitest run.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { isMain } from "./is-main.mjs";
 
 const EVENTS = new Set(["attempt", "reset", "checked"]);
 
@@ -89,7 +89,7 @@ export function checkJournal(text, expectFiles = null) {
   return { events: lines.length, attempts, files_checked: filesChecked, problems };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const journal = args[0];
   const opt = (name) => {

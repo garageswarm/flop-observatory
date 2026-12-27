@@ -176,13 +176,17 @@ function makeEscrowReportDir(opts: {
   pendingAckExpiredRaw?: string | null;
   settlingExpiredCount?: number | null;
   settlingExpiredRaw?: string | null;
+  schema?: string;
+  /** Null leaves the field out. */
+  retention?: unknown;
 }): string {
   const dir = makeTmp("escrow-rep-");
   const json = feedText({
-    schema: STUCK_ESCROW_REPORT_SCHEMA,
+    schema: opts.schema ?? STUCK_ESCROW_REPORT_SCHEMA,
     network: "testnet",
     genesis: TESTNET_GENESIS,
     finalized_height: opts.height,
+    ...(opts.retention === null ? {} : { retention: opts.retention ?? "unresolved" }),
     scan: {
       complete: opts.complete,
       count_limit: 1000,
@@ -191,19 +195,22 @@ function makeEscrowReportDir(opts: {
     },
     by_state: {
       non_closed: {
-        count: opts.complete ? (opts.nonClosedCount ?? 2) : null,
-        opening_deposit_raw: opts.complete ? (opts.nonClosedRaw ?? "3000") : null,
+        count: opts.nonClosedCount ?? null,
+        opening_deposit_raw: opts.nonClosedRaw ?? null,
       },
     },
     expiry_buckets: {
       pending_ack_past_deadline: {
-        count: opts.complete ? (opts.pendingAckExpiredCount ?? 1) : null,
-        opening_deposit_raw: opts.complete ? (opts.pendingAckExpiredRaw ?? "1000000000000000000") : null,
+        count: opts.pendingAckExpiredCount ?? null,
+        opening_deposit_raw: opts.pendingAckExpiredRaw ?? null,
       },
       settling_past_challenge_end: {
-        count: opts.complete ? (opts.settlingExpiredCount ?? 0) : null,
-        opening_deposit_raw: opts.complete ? (opts.settlingExpiredRaw ?? "0") : null,
+        count: opts.settlingExpiredCount ?? null,
+        opening_deposit_raw: opts.settlingExpiredRaw ?? null,
       },
+    },
+    listing_observations: {
+      expiry_buckets: { pending_ack_past_deadline: { keys_listed: 1, opening_deposits_sum_raw: "1000000000000000000" } },
     },
   });
   writeSealedFolder(dir, { "stuck-escrow.json": json });
@@ -839,12 +846,8 @@ describe("offline dashboard snapshot verification and comparison", () => {
     expect(resBundleTrunc.rows[3]!.verdict).toBe("UNKNOWN");
     expect(resBundleTrunc.rows[3]!.reason).toContain("truncated/UNKNOWN");
 
-    // 3. Complete report: Open expiry stays UNKNOWN; matching PendingAck expiry compares SAME / DIFFERENT; wrong height -> UNKNOWN.
-    const fullDir = makeEscrowReportDir({
-      height: 1200000,
-      complete: true,
-      pendingAckExpiredRaw: "1000000000000000000",
-    });
+    // 3. Complete report: Open expiry stays UNKNOWN for its rule, whatever the listing covers.
+    const fullDir = makeEscrowReportDir({ height: 1200000, complete: true });
     const snapOpenDef = makeSynthSnapshot([
       {
         figure_id: "stuck_escrow",
@@ -864,50 +867,67 @@ describe("offline dashboard snapshot verification and comparison", () => {
     });
     expect(resOpenDef.rows[3]!.verdict).toBe("UNKNOWN");
     expect(resOpenDef.rows[3]!.reason).toContain("Open expiry rules");
+  });
 
-    const snapAckSame = makeSynthSnapshot([
-      {
-        figure_id: "stuck_escrow",
-        raw_text: "1.000000000000000000",
-        unit: "FLOP",
-        definition: "non_closed_past_pending_ack_deadline",
-        block_height: 1200000,
-      },
-    ]);
-    expect(
-      compareDashboardSnapshot({
-        dashboardSnapshot: snapAckSame,
-        feeRecording: null,
-        evidenceRecording: null,
-        refundRecording: null,
-        boardRecording: null,
-        escrowRecording: fullDir,
-      }).rows[3]!.verdict,
-    ).toBe("SAME");
+  const EXPIRY_FIGURES = [
+    ["non_closed_past_pending_ack_deadline", "1000000000000000000", "raw"],
+    ["non_closed_past_pending_ack_deadline", "1", "channels"],
+    ["non_closed_past_pending_ack_deadline", "7", "raw"],
+    ["non_closed_past_settling_challenge_end", "0", "raw"],
+    ["non_closed_past_settling_challenge_end", "3", "channels"],
+  ] as const;
+  const escrowRow = (escrowRecording: string, [definition, raw_text, unit]: (typeof EXPIRY_FIGURES)[number], block_height = 1200000) =>
+    compareDashboardSnapshot({
+      dashboardSnapshot: makeSynthSnapshot([{ figure_id: "stuck_escrow", raw_text, unit, definition, block_height }]),
+      feeRecording: null,
+      evidenceRecording: null,
+      refundRecording: null,
+      boardRecording: null,
+      escrowRecording,
+    }).rows[3]!;
 
-    const snapAckWrongH = makeSynthSnapshot([
-      {
-        figure_id: "stuck_escrow",
-        raw_text: "1000000000000000000",
-        unit: "raw",
-        definition: "non_closed_past_pending_ack_deadline",
-        block_height: 1200001,
-      },
-    ]);
-    expect(
-      compareDashboardSnapshot({
-        dashboardSnapshot: snapAckWrongH,
-        feeRecording: null,
-        evidenceRecording: null,
-        refundRecording: null,
-        boardRecording: null,
-        escrowRecording: fullDir,
-      }).rows[3]!.verdict,
-    ).toBe("UNKNOWN");
+  it("gives no value and no verdict for a complete listing, whether the dashboard equals what the listing holds or not", () => {
+    const listing = makeEscrowReportDir({ height: 1200000, complete: true });
+    for (const figure of EXPIRY_FIGURES) {
+      for (const height of [1200000, 1200001]) {
+        expect(escrowRow(listing, figure, height)).toMatchObject({
+          our_value: null, verdict: "UNKNOWN", reason: "stuck-escrow retention is unresolved",
+        });
+      }
+    }
+  });
+
+  it("takes no saved report's word that its listing was reviewed", () => {
+    const claimed = makeEscrowReportDir({
+      height: 1200000, complete: true, retention: "reviewed", nonClosedCount: 2, nonClosedRaw: "3000",
+      pendingAckExpiredCount: 1, pendingAckExpiredRaw: "1000000000000000000", settlingExpiredCount: 0, settlingExpiredRaw: "0",
+    });
+    for (const figure of EXPIRY_FIGURES) {
+      expect(escrowRow(claimed, figure)).toMatchObject({
+        our_value: null, verdict: "UNKNOWN", reason: "a saved report cannot establish reviewed retention",
+      });
+    }
+  });
+
+  it("refuses a report that gives totals without review, that has no known retention, or that has the version before", () => {
+    const totals = [
+      { nonClosedCount: 2 }, { nonClosedRaw: "3000" }, { pendingAckExpiredCount: 1 }, { pendingAckExpiredRaw: "0" },
+      { settlingExpiredCount: 0 }, { settlingExpiredRaw: "7" },
+    ];
+    for (const total of totals) {
+      const dir = makeEscrowReportDir({ height: 1200000, complete: true, ...total });
+      expect(() => escrowRow(dir, EXPIRY_FIGURES[0])).toThrow("stuck-escrow.json gives totals while its retention is unresolved");
+    }
+    for (const retention of [null, "", "Unresolved", "unresolved ", "complete", true, 0, ["unresolved"]]) {
+      const dir = makeEscrowReportDir({ height: 1200000, complete: true, retention });
+      expect(() => escrowRow(dir, EXPIRY_FIGURES[0])).toThrow("stuck-escrow.json retention must be unresolved or reviewed");
+    }
+    const old = { schema: "flop-observatory/stuck-escrow@0", retention: null, height: 1200000, complete: true, pendingAckExpiredCount: 1, pendingAckExpiredRaw: "1000000000000000000" };
+    for (const figure of EXPIRY_FIGURES) expect(() => escrowRow(makeEscrowReportDir(old), figure)).toThrow(/schema/);
   });
 
   it("leaves all non-closed opening deposits UNKNOWN as an expiry measure", () => {
-    const fullDir = makeEscrowReportDir({ height: 1200000, complete: true, nonClosedCount: 2, nonClosedRaw: "3000" });
+    const fullDir = makeEscrowReportDir({ height: 1200000, complete: true });
     for (const [raw_text, unit] of [["3000", "raw"], ["2", "channels"]] as const) {
       const snapshot = makeSynthSnapshot([{
         figure_id: "stuck_escrow",
@@ -1035,32 +1055,24 @@ describe("offline dashboard snapshot verification and comparison", () => {
       expect(okArgs.escrowRecording).toBeNull();
     }
 
-    // Rounding tolerance check using integer FLOP tolerance.
-    const fullDir = makeEscrowReportDir({
-      height: 1200000,
-      complete: true,
-      pendingAckExpiredRaw: "1234000000000000000", // 1.234 FLOP
-    });
-    const tolSnap = makeSynthSnapshot([
-      {
-        figure_id: "stuck_escrow",
-        raw_text: "1.23",
-        unit: "FLOP",
-        definition: "non_closed_past_pending_ack_deadline",
-        block_height: 1200000,
-        rounding_tolerance_raw: "10000000000000000", // 0.01 FLOP
-      },
-    ]);
-    expect(
-      compareDashboardSnapshot({
-        dashboardSnapshot: tolSnap,
-        feeRecording: null,
+    // A tolerance the snapshot states covers exactly that much of a rounded figure.
+    const rep = feeLevel(SETTLE_BUNDLE);
+    const ourRaw = BigInt(/\(raw (0|[1-9]\d*),/.exec(rep.multiplier)![1]!);
+    const gap = ourRaw > 10n ** 18n ? ourRaw - 10n ** 18n : 10n ** 18n - ourRaw;
+    expect(gap).toBeGreaterThan(0n);
+    for (const [tolerance, verdict] of [[gap, "SAME"], [gap - 1n, "DIFFERENT"]] as const) {
+      const rounded = makeSynthSnapshot([
+        { figure_id: "fee_multiplier", raw_text: "1.0", unit: "FixedU128", definition: null, block_height: rep.height, rounding_tolerance_raw: tolerance.toString() },
+      ]);
+      expect(compareDashboardSnapshot({
+        dashboardSnapshot: rounded,
+        feeRecording: SETTLE_BUNDLE,
         evidenceRecording: null,
         refundRecording: null,
         boardRecording: null,
-        escrowRecording: fullDir,
-      }).rows[3]!.verdict,
-    ).toBe("SAME");
+        escrowRecording: null,
+      }).rows[0]!.verdict).toBe(verdict);
+    }
   });
 });
 

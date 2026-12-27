@@ -1,6 +1,4 @@
 // Render only saved faucet reward guidance; there is no network or wallet operation here.
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { hasAbsoluteLocalPath } from "../src/compare-provenance.ts";
 import {
   assertBoundedJsonText,
@@ -10,6 +8,7 @@ import {
   MAX_SAVED_JSON_BYTES,
   readBoundedText,
 } from "./bounded-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 const anchors = [
   ["Spend", "inference from an independent miner"],
@@ -115,6 +114,6 @@ export function runFaucetGuidanceCli(args, stdout, stderr) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runFaucetGuidanceCli(process.argv.slice(2), process.stdout, process.stderr);
 }

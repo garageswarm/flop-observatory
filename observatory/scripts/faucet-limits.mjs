@@ -1,7 +1,6 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { parseExactJSON } from "./exact-integer-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 const decimal = /^(0|[1-9][0-9]*)(?:\.([0-9]{1,18}))?(?![\s\S])/;
 const spendRefusal = "Refused: expected spend as a non-negative display FLOP decimal.\n";
@@ -57,6 +56,6 @@ export function runFaucetLimitsCli(args, stdout, stderr) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runFaucetLimitsCli(process.argv.slice(2), process.stdout, process.stderr);
 }

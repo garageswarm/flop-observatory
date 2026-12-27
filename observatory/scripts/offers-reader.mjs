@@ -1,7 +1,6 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON } from "./exact-integer-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 const FLOP_DECIMALS = 18;
 const displayMinimum = /^(0|[1-9][0-9]*)(?:\.([0-9]{1,18}))? FLOP(?![\s\S])/;
@@ -97,6 +96,6 @@ export function runOffersReader(args, stdout, stderr) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runOffersReader(process.argv.slice(2), process.stdout, process.stderr);
 }

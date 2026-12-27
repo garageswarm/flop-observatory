@@ -7,9 +7,11 @@ import { type BlockEvent, decodeEvents } from "./events.js";
 import type { StorageEntry } from "./metadata.js";
 import { Reader, ScaleError } from "./reader.js";
 import {
+  type ChannelDecoderApproval,
   MAX_NAME_INPUT,
   type PinInput,
   REVIEWED,
+  REVIEWED_CHANNEL_DECODERS,
   type ReviewedShape,
   STATED_CONSTANTS,
   STATED_ENTRIES,
@@ -47,7 +49,79 @@ export function hasExactExtrinsicLength(encoded: Uint8Array): boolean {
  */
 export type NamedRuntime = { specName: string; specVersion: number };
 
+export { REVIEWED_CHANNEL_DECODERS } from "./shape.js";
+
 export type BlockRuntime = { found: true; reviewed: ReviewedShape } | { found: false; refused: string; named: NamedRuntime | null };
+
+const TESTNET_SPEC = "flop-testnet";
+
+/**
+ * The testnet runtime reported to remove old state and to compact closed channels. From this version on
+ * a channel record needs its own decoder review, and metadata has to be read at the exact parent.
+ */
+export const STATE_CLEANUP_VERSION = 1014058;
+
+export type ReadCandidate = "PENDING_REVIEW" | "ADMITTED" | "REFUSED_IDENTITY";
+
+/**
+ * Whether testnet 1014058 may be read, from REVIEWED alone. It answers for that one runtime: every other
+ * identity, a reviewed one too, and every value of another type is REFUSED_IDENTITY. Never throws.
+ */
+export function classifyReadCandidate(specName: unknown, specVersion: unknown, genesisHash: unknown): ReadCandidate {
+  if (specName !== TESTNET_SPEC || specVersion !== STATE_CLEANUP_VERSION) return "REFUSED_IDENTITY";
+  if (genesisHash !== reviewedGenesisOf(TESTNET_SPEC)) return "REFUSED_IDENTITY";
+  const lines = REVIEWED.filter((r) => r.specName === specName && r.specVersion === specVersion && r.genesisHash === genesisHash);
+  if (lines.length === 0) return "PENDING_REVIEW";
+  return lines.length === 1 ? "ADMITTED" : "REFUSED_IDENTITY";
+}
+
+const HASH32_FORM = /^0x[0-9a-f]{64}$/;
+const DIGEST_FORM = /^[0-9a-f]{64}$/;
+
+/** Whether a value is a hash of 32 bytes in its one form: 0x and 64 lower case hex digits. */
+export const isHash32 = (v: unknown): v is string => typeof v === "string" && HASH32_FORM.test(v);
+/** Whether a value is a sha256 in its one form: 64 lower case hex digits and no prefix. */
+export const isDigest = (v: unknown): v is string => typeof v === "string" && DIGEST_FORM.test(v);
+/** Whether a value is a spec version: a number, whole, that fits a u32. */
+export const isSpecVersion = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 0xffffffff;
+
+/**
+ * The fields of a source list's entry by name, each read once, or null unless the entry is an object that
+ * holds exactly these keys, inherits no other one, and names a runtime: a chain, a spec name and a spec
+ * version in their one form.
+ */
+export function sourceEntry(entry: unknown, keys: readonly string[]): ReadonlyMap<string, unknown> | null {
+  if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return null;
+  const fields = new Map<string, unknown>(Object.entries(entry));
+  if (fields.size !== keys.length || !keys.every((k) => fields.has(k))) return null;
+  for (const key in entry) if (!fields.has(key)) return null;
+  const name = fields.get("specName");
+  return isHash32(fields.get("genesisHash")) && typeof name === "string" && name !== "" && isSpecVersion(fields.get("specVersion")) ? fields : null;
+}
+
+const APPROVAL_KEYS: readonly string[] = ["genesisHash", "specName", "specVersion", "metadataSha256", "shapeSha256", "reviewSha256"];
+
+/**
+ * Whether the values of ComputeChannel.Channels may be read at a reviewed testnet runtime. The runtimes
+ * before 1014058 keep the decoder their line was reviewed with. From 1014058 on the list has to hold one
+ * approval for exactly this chain, spec, metadata and shape. One malformed entry spoils the whole list, for
+ * the runtimes before 1014058 too, and a well formed entry of another runtime is passed over.
+ */
+export function channelDecoderApproved(line: ReviewedShape, approvals: readonly ChannelDecoderApproval[]): boolean {
+  const { genesisHash, specName, specVersion, metadataSha256, shapeSha256 } = line;
+  if (specName !== TESTNET_SPEC || genesisHash !== reviewedGenesisOf(TESTNET_SPEC) || !isSpecVersion(specVersion)) return false;
+  if (!Array.isArray(approvals)) return false;
+  let same = 0;
+  let bound = false;
+  for (const raw of approvals as readonly unknown[]) {
+    const entry = sourceEntry(raw, APPROVAL_KEYS);
+    if (entry === null || !["metadataSha256", "shapeSha256", "reviewSha256"].every((k) => isDigest(entry.get(k)))) return false;
+    if (entry.get("genesisHash") !== genesisHash || entry.get("specName") !== specName || entry.get("specVersion") !== specVersion) continue;
+    same++;
+    bound = entry.get("metadataSha256") === metadataSha256 && entry.get("shapeSha256") === shapeSha256;
+  }
+  return specVersion < STATE_CLEANUP_VERSION || (same === 1 && bound);
+}
 
 /** The largest spec version a Compact<u32> holds. */
 const U32_MAX = 0xffffffffn;
@@ -62,7 +136,8 @@ const U32_MAX = 0xffffffffn;
  * the chain of genesisHash (the hash of block 0 of the chain the block was read from), or a refusal.
  * In this order: the bytes must be such a record; a line must name the spec (check 1 of the pin);
  * the genesis must be a string of at most MAX_NAME_INPUT characters; and, through the pin's own
- * lineFor, it must be in its one form and a line of the spec reviewed for it (check 6). A refusal
+ * lineFor, it must be in its one form and a line of the spec reviewed for it (check 6). Testnet
+ * 1014058 has a refusal of its own while its review is open (classifyReadCandidate). A refusal
  * names the spec the record states (a fresh object each call) when the bytes are a whole
  * record, and null when they are not. The pin reads the same record again with the reviewed
  * metadata's own type and must agree.
@@ -80,6 +155,9 @@ export function runtimeOfBlock(lastRuntimeUpgrade: Uint8Array, genesisHash: stri
   } catch (e) {
     if (e instanceof ScaleError) return { found: false, refused: `no reviewed runtime: ${e.message}`, named: null };
     throw e;
+  }
+  if (classifyReadCandidate(name, Number(version), genesisHash) === "PENDING_REVIEW") {
+    return { found: false, refused: `no reviewed runtime: flop-testnet 1014058 metadata audit pending`, named: { specName: TESTNET_SPEC, specVersion: STATE_CLEANUP_VERSION } };
   }
   const line = REVIEWED.find((x) => x.specName === name && BigInt(x.specVersion) === version);
   if (line === undefined) return { found: false, refused: `no reviewed runtime: the block's LastRuntimeUpgrade names spec ${JSON.stringify(name)} ${version}, which no reviewed line names`, named: { specName: name, specVersion: Number(version) } };
@@ -163,7 +241,8 @@ const partsOf = (e: StorageEntry): number => (e.key === null ? 0 : e.hashers.len
  * entry the shape does not state is refused before any other field is read; then the pin; then the
  * key parts, as many as the entry takes, and the key asked, refused when it is not, byte for byte,
  * the key that entry and those parts give (so a value is never read under another entry or
- * account); then the answer, which must be bytes, one whole value of the entry's type, or null.
+ * account); then the answer, which must be bytes, one whole value of the entry's type, or null. The
+ * bytes of a channel are refused, undecoded, at a testnet runtime whose channel decoder has no approval.
  */
 export function decodeStorageValue(input: StorageRead): StorageValue {
   try {
@@ -216,6 +295,9 @@ function door(input: StorageRead): StorageValue {
   for (let b = 0; b < built.length; b++) if (asked.at(b) !== built.at(b)) return fail("the key asked is not the key of this entry and these key parts");
   const raw = readField(() => i.answer, "the answer");
   const answer = raw === null ? null : copyBytes(raw, "the answer");
+  if (answer !== null && pallet === "ComputeChannel" && entry === "Channels" &&
+      pin.reviewed.specName === TESTNET_SPEC && !channelDecoderApproved(pin.reviewed, REVIEWED_CHANNEL_DECODERS))
+    return fail("unsupported record shape");
   try {
     if (answer !== null) return decoded(true, decodeValue(md, e.value, answer));
     if (e.modifier === "Optional") return decoded(false, null);

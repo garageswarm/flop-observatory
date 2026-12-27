@@ -201,7 +201,7 @@ describe("private offline purchase ledger", () => {
     }
     const script = readFileSync(resolve(fileURLToPath(new URL("../scripts/purchase-ledger.mjs", import.meta.url))), "utf8");
     expect([...script.matchAll(/ from "([^"]+)";/g)].map(match => match[1])).toEqual([
-      "node:fs", "node:path", "node:url", "./bounded-json.mjs", "./exact-integer-json.mjs", "./faucet-limits.mjs",
+      "node:fs", "node:path", "node:url", "./bounded-json.mjs", "./exact-integer-json.mjs", "./faucet-limits.mjs", "./is-main.mjs",
     ]);
     expect(script).not.toMatch(/\b(?:fetch|WebSocket)\s*\(|https?:\/\/|@flop-labs|import\s*\(|flopstar/);
   });

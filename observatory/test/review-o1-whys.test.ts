@@ -1,4 +1,4 @@
-// Review o1, attack 5: the whys of the sixth list held to the first recording's tape. The
+// Review of the sixth list, attack 5: its whys held to the first recording's tape. The
 // list is the copy its recording's fixture keeps.
 // The events of the two settled blocks are read through the decoder's door. Nothing here reads the
 // network.
@@ -22,8 +22,8 @@ function eventsOf(height: number) {
 /** The variant name of an event's phase, as the door decodes it. */
 const phaseName = (p: unknown): string => (typeof p === "object" && p !== null ? String((p as Record<string, unknown>).name ?? (p as Record<string, unknown>).variant ?? Object.keys(p)[0]) : String(p));
 
-describe("review o1: the whys of the sixth list (attack 5)", () => {
-  it("HOLDS (was DEFECT O1-8): the settled block's why says System.Events, every event of the block, since the block's events hold phases that are not an extrinsic", () => {
+describe("review of the sixth list: its whys (attack 5)", () => {
+  it("HOLDS (was a DEFECT): the settled block's why says System.Events, every event of the block, since the block's events hold phases that are not an extrinsic", () => {
     const why = LIST.calls[4]?.why ?? "";
     expect(why).toContain("System.Events, every event of the block,");
     expect(why).not.toContain("the events of every extrinsic of the block");

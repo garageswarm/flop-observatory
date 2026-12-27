@@ -128,7 +128,7 @@ test("way 12: a fee outside ApplyExtrinsic leaves the selected phase without fee
   assert.match(text, /missing TransactionFeePaid in a selected phase/);
 });
 
-test("way 13: two spellings of one integer never match, in either direction, received prints UNKNOWN, and the settlement still prints as recorded. The same spelling on both sides is build 22's step 2", () => {
+test("way 13: two spellings of one integer never match, in either direction, received prints UNKNOWN, and the settlement still prints as recorded. The same spelling on both sides is the next test", () => {
   for (const [paid, sent] of [["020", "20"], ["20", "020"]] as const) {
     const r = view([block([opened, settled(paid), pay("miner", sent), fee])], id);
     assert.equal(party(r, "miner").received, null);

@@ -163,6 +163,11 @@ function loadWorldForRecorder(fixtureName: string, height: number, finalizedHead
   const head = answers.get(JSON.stringify(["chain_getFinalizedHead", []])) as string;
   answers.set(JSON.stringify(["chain_getBlockHash", [height - 1]]), header.parentHash);
   answers.set(JSON.stringify(["state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, header.parentHash]]), null);
+  // The fixture was recorded before the parent's marker was asked for. Parent and block ran one runtime.
+  answers.set(
+    JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, header.parentHash]]),
+    answers.get(JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, blockHash]])),
+  );
   answers.set(JSON.stringify(["chain_getHeader", [head]]), finalizedHeader);
   return { answers, blockHash, parentHash: header.parentHash, head };
 }

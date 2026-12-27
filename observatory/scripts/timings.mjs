@@ -27,7 +27,7 @@
 import { writeFileSync } from "node:fs";
 import os from "node:os";
 import { dirname, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import {
   BOUNDED_JSON_REFUSAL,
   BoundedJsonRefusal,
@@ -35,6 +35,7 @@ import {
   MAX_TOOL_JSON_BYTES,
   readBoundedText,
 } from "./bounded-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** A vitest config that names any of these sets how many workers run: this writer does not read it. */
@@ -109,6 +110,6 @@ export function runTimingsCli(argv, stderr = process.stderr) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runTimingsCli(process.argv.slice(2), process.stderr);
 }

@@ -122,8 +122,8 @@
   {
     "id": "keys-stage-allows-count-over-1000",
     "file": "src/stuck-escrow.ts",
-    "find": "  if (typeof countLimit !== \"number\" || !Number.isSafeInteger(countLimit) || countLimit < 1 || countLimit > 1000) {\n    throw new Error(`keys stage count must be integer 1..1000, got ${String(countLimit)}`);\n  }",
-    "replace": "  if (typeof countLimit !== \"number\" || !Number.isSafeInteger(countLimit) || countLimit < 1) {\n    throw new Error(`keys stage count must be integer 1..1000, got ${String(countLimit)}`);\n  }",
+    "find": "if (!isBoundedInteger(countLimit, 1, 1000)) {",
+    "replace": "if (!isBoundedInteger(countLimit, 1, 100000)) {",
     "test": "test/stuck-escrow.test.ts",
     "why": "RULES.md bounds single-page state_getKeysPaged count to 1..1000."
   },
@@ -218,8 +218,8 @@
   {
     "id": "bundle-provenance-height-unchecked",
     "file": "src/stuck-escrow.ts",
-    "find": "  if (own(bundle, \"finalized_height\") !== finalizedHeight) {\n    throw new Error(\"bundle.json finalized_height disagrees with head-header stage\");\n  }",
-    "replace": "  if (false && own(bundle, \"finalized_height\") !== finalizedHeight) {\n    throw new Error(\"bundle.json finalized_height disagrees with head-header stage\");\n  }",
+    "find": "  if (bundleInteger(own(bundle, \"finalized_height\")) !== finalizedHeight) {",
+    "replace": "  if (false && bundleInteger(own(bundle, \"finalized_height\")) !== finalizedHeight) {",
     "test": "test/stuck-escrow.test.ts",
     "why": "Reader must reject a bundle.json whose finalized_height contradicts the head-header tape."
   },
@@ -242,8 +242,8 @@
   {
     "id": "list-expired-ids-always-emitted",
     "file": "src/stuck-escrow.ts",
-    "find": "  if (opts?.listExpiredIds === true && effectiveComplete) {",
-    "replace": "  if (effectiveComplete) {",
+    "find": "if (opts?.listExpiredIds === true && effectiveComplete && decoderApproved) {",
+    "replace": "if (effectiveComplete && decoderApproved) {",
     "test": "test/stuck-escrow.test.ts",
     "why": "Default report must omit per-channel IDs unless opts.listExpiredIds is explicitly true."
   },
@@ -290,8 +290,8 @@
   {
     "id": "recorder-run-allows-count-over-1000",
     "file": "src/record-stuck-escrow.ts",
-    "find": "  if (!Number.isSafeInteger(opts.count) || opts.count < 1 || opts.count > 1000) {\n    return { code: EXIT.usage, reason: \"--count must be an integer between 1 and 1000\", summary: null };\n  }",
-    "replace": "  if (!Number.isSafeInteger(opts.count) || opts.count < 1) {\n    return { code: EXIT.usage, reason: \"--count must be an integer between 1 and 1000\", summary: null };\n  }",
+    "find": "  if (!isBoundedInteger(opts.count, 1, 1000)) {",
+    "replace": "  if (!isBoundedInteger(opts.count, 1, 100000)) {",
     "test": "test/stuck-escrow.test.ts",
     "why": "runRecordStuckEscrow must independently enforce the count<=1000 guard."
   },
@@ -330,8 +330,8 @@
   {
     "id": "cli-check-stuck-escrow-allows-bad-format",
     "file": "src/cli.ts",
-    "find": "    if (!isFormat(format, FORMATS)) fail(\"expected text or json output\");\n    const report = checkStuckEscrow(need(a, \"--recording\"));",
-    "replace": "    if (false && !isFormat(format, FORMATS)) fail(\"expected text or json output\");\n    const report = checkStuckEscrow(need(a, \"--recording\"));",
+    "find": "    if (!isFormat(format, FORMATS)) fail(\"expected text or json output\");\n    const report = checkStuckEscrow(need(a, \"--recording\"), REVIEWED_POPULATIONS);",
+    "replace": "    if (false && !isFormat(format, FORMATS)) fail(\"expected text or json output\");\n    const report = checkStuckEscrow(need(a, \"--recording\"), REVIEWED_POPULATIONS);",
     "test": "test/stuck-escrow.test.ts",
     "why": "cli check-stuck-escrow must reject unknown output formats."
   },
@@ -342,5 +342,1525 @@
     "replace": "    const res = await runRecordStuckEscrow(\n      (rpcUrl) => realTransport(RECORD_ANSWER_LIMITS, RECORD_TIME_LIMITS, rpcUrl),\n      { ...parsed, clock: () => new Date().toISOString() },\n    );\n    if (false && res.code !== EXIT.ok) {\n      process.stderr.write(`flop-observatory: ${res.reason}\\n`);\n      process.exit(res.code);\n    }",
     "test": "test/stuck-escrow.test.ts",
     "why": "cli record-stuck-escrow must propagate non-ok exit codes and reasons."
+  },
+  {
+    "id": "cleanup-candidate-any-name",
+    "file": "src/scale/block.ts",
+    "find": "if (specName !== TESTNET_SPEC || specVersion !== STATE_CLEANUP_VERSION) return \"REFUSED_IDENTITY\";",
+    "replace": "if (specVersion !== STATE_CLEANUP_VERSION) return \"REFUSED_IDENTITY\";",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "Only the exact spec name is the pending runtime."
+  },
+  {
+    "id": "cleanup-candidate-any-version",
+    "file": "src/scale/block.ts",
+    "find": "if (specName !== TESTNET_SPEC || specVersion !== STATE_CLEANUP_VERSION) return \"REFUSED_IDENTITY\";",
+    "replace": "if (specName !== TESTNET_SPEC) return \"REFUSED_IDENTITY\";",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "Only the exact spec version is the pending runtime."
+  },
+  {
+    "id": "cleanup-candidate-any-genesis",
+    "file": "src/scale/block.ts",
+    "find": "  if (genesisHash !== reviewedGenesisOf(TESTNET_SPEC)) return \"REFUSED_IDENTITY\";\n",
+    "replace": "",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "The same name and version on another chain is not the pending runtime."
+  },
+  {
+    "id": "cleanup-pending-text-dropped",
+    "file": "src/scale/block.ts",
+    "find": "if (classifyReadCandidate(name, Number(version), genesisHash) === \"PENDING_REVIEW\") {",
+    "replace": "if (false) {",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "The pending runtime has a refusal of its own."
+  },
+  {
+    "id": "cleanup-pending-listed-not-given",
+    "file": "src/scale/block.ts",
+    "find": "if (classifyReadCandidate(name, Number(version), genesisHash) === \"PENDING_REVIEW\") {",
+    "replace": "if (false) {",
+    "test": "test/payment-refusal-guide.test.ts",
+    "why": "The refusal page lists the pending text, so the block lookup has to give it."
+  },
+  {
+    "id": "cleanup-pending-text-reworded",
+    "file": "src/scale/block.ts",
+    "find": "flop-testnet 1014058 metadata audit pending",
+    "replace": "flop-testnet 1014058 is under review",
+    "test": "test/payment-refusal-guide.test.ts",
+    "why": "The refusal page and the source state the same pending text."
+  },
+  {
+    "id": "cleanup-version-of-the-runtime-before",
+    "file": "src/scale/block.ts",
+    "find": "export const STATE_CLEANUP_VERSION = 1014058;",
+    "replace": "export const STATE_CLEANUP_VERSION = 1014059;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "The rules for removed state start at 1014058."
+  },
+  {
+    "id": "source-entry-extra-key",
+    "file": "src/scale/block.ts",
+    "find": "if (fields.size !== keys.length || !keys.every((k) => fields.has(k))) return null;",
+    "replace": "if (!keys.every((k) => fields.has(k))) return null;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An entry with a field nobody defined is malformed."
+  },
+  {
+    "id": "source-entry-other-key",
+    "file": "src/scale/block.ts",
+    "find": "if (fields.size !== keys.length || !keys.every((k) => fields.has(k))) return null;",
+    "replace": "if (fields.size !== keys.length) return null;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An entry with another field in place of one it needs is malformed."
+  },
+  {
+    "id": "source-entry-array",
+    "file": "src/scale/block.ts",
+    "find": "if (typeof entry !== \"object\" || entry === null || Array.isArray(entry)) return null;",
+    "replace": "if (typeof entry !== \"object\" || entry === null) return null;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A list with named fields is not an entry."
+  },
+  {
+    "id": "source-entry-inherited-key",
+    "file": "src/scale/block.ts",
+    "find": "  for (const key in entry) if (!fields.has(key)) return null;\n",
+    "replace": "",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An entry that inherits another field is malformed."
+  },
+  {
+    "id": "source-entry-inherited-key-in-a-population",
+    "file": "src/scale/block.ts",
+    "find": "  for (const key in entry) if (!fields.has(key)) return null;\n",
+    "replace": "",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A population that inherits another field is malformed."
+  },
+  {
+    "id": "source-entry-empty-name",
+    "file": "src/scale/block.ts",
+    "find": "typeof name === \"string\" && name !== \"\" && isSpecVersion",
+    "replace": "typeof name === \"string\" && isSpecVersion",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An entry with an empty spec name is malformed."
+  },
+  {
+    "id": "source-entry-name-any-type",
+    "file": "src/scale/block.ts",
+    "find": "typeof name === \"string\" && name !== \"\" && isSpecVersion",
+    "replace": "name !== \"\" && isSpecVersion",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An entry whose spec name is no string is malformed."
+  },
+  {
+    "id": "source-entry-genesis-any-form",
+    "file": "src/scale/block.ts",
+    "find": "return isHash32(fields.get(\"genesisHash\")) && typeof name",
+    "replace": "return typeof name",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An entry whose genesis is in another form is malformed."
+  },
+  {
+    "id": "source-entry-version-any-form",
+    "file": "src/scale/block.ts",
+    "find": "name !== \"\" && isSpecVersion(fields.get(\"specVersion\")) ? fields : null",
+    "replace": "name !== \"\" ? fields : null",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An entry whose version is in another form is malformed."
+  },
+  {
+    "id": "spec-version-fraction",
+    "file": "src/scale/block.ts",
+    "find": "typeof v === \"number\" && Number.isInteger(v) && v >= 0 && v <= 0xffffffff",
+    "replace": "typeof v === \"number\" && v >= 0 && v <= 0xffffffff",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A spec version is a whole number."
+  },
+  {
+    "id": "spec-version-negative",
+    "file": "src/scale/block.ts",
+    "find": "typeof v === \"number\" && Number.isInteger(v) && v >= 0 && v <= 0xffffffff",
+    "replace": "typeof v === \"number\" && Number.isInteger(v) && v <= 0xffffffff",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A spec version is not negative."
+  },
+  {
+    "id": "spec-version-over-u32",
+    "file": "src/scale/block.ts",
+    "find": "typeof v === \"number\" && Number.isInteger(v) && v >= 0 && v <= 0xffffffff",
+    "replace": "typeof v === \"number\" && Number.isInteger(v) && v >= 0",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A spec version fits a u32."
+  },
+  {
+    "id": "digest-upper-case",
+    "file": "src/scale/block.ts",
+    "find": "const DIGEST_FORM = /^[0-9a-f]{64}$/;",
+    "replace": "const DIGEST_FORM = /^[0-9a-f]{64}$/i;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A digest has one form, in lower case."
+  },
+  {
+    "id": "digest-prefix-allowed",
+    "file": "src/scale/block.ts",
+    "find": "const DIGEST_FORM = /^[0-9a-f]{64}$/;",
+    "replace": "const DIGEST_FORM = /^(?:0x)?[0-9a-f]{64}$/;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A digest has one form, without a prefix."
+  },
+  {
+    "id": "hash32-upper-case",
+    "file": "src/scale/block.ts",
+    "find": "const HASH32_FORM = /^0x[0-9a-f]{64}$/;",
+    "replace": "const HASH32_FORM = /^0x[0-9a-f]{64}$/i;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A hash has one form, in lower case."
+  },
+  {
+    "id": "decoder-line-any-name",
+    "file": "src/scale/block.ts",
+    "find": "if (specName !== TESTNET_SPEC || genesisHash !== reviewedGenesisOf(TESTNET_SPEC) || !isSpecVersion(specVersion)) return false;",
+    "replace": "if (genesisHash !== reviewedGenesisOf(TESTNET_SPEC) || !isSpecVersion(specVersion)) return false;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A line of another spec has no testnet channel decoder."
+  },
+  {
+    "id": "decoder-line-any-genesis",
+    "file": "src/scale/block.ts",
+    "find": "if (specName !== TESTNET_SPEC || genesisHash !== reviewedGenesisOf(TESTNET_SPEC) || !isSpecVersion(specVersion)) return false;",
+    "replace": "if (specName !== TESTNET_SPEC || !isSpecVersion(specVersion)) return false;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A line of another chain has no testnet channel decoder."
+  },
+  {
+    "id": "decoder-line-any-version",
+    "file": "src/scale/block.ts",
+    "find": "if (specName !== TESTNET_SPEC || genesisHash !== reviewedGenesisOf(TESTNET_SPEC) || !isSpecVersion(specVersion)) return false;",
+    "replace": "if (specName !== TESTNET_SPEC || genesisHash !== reviewedGenesisOf(TESTNET_SPEC)) return false;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A line whose version is in another form has no channel decoder."
+  },
+  {
+    "id": "decoder-approved-at-1014058",
+    "file": "src/scale/block.ts",
+    "find": "  return specVersion < STATE_CLEANUP_VERSION || (same === 1 && bound);\n",
+    "replace": "  return specVersion <= STATE_CLEANUP_VERSION || (same === 1 && bound);\n",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "1014058 itself needs its decoder reviewed."
+  },
+  {
+    "id": "decoder-older-lines-need-approval",
+    "file": "src/scale/block.ts",
+    "find": "  return specVersion < STATE_CLEANUP_VERSION || (same === 1 && bound);\n",
+    "replace": "  return same === 1 && bound;\n",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "The runtimes before 1014058 keep the decoder of their reviewed line."
+  },
+  {
+    "id": "decoder-list-unread-before-1014058",
+    "file": "src/scale/block.ts",
+    "find": "  if (!Array.isArray(approvals)) return false;\n",
+    "replace": "  if (specVersion < STATE_CLEANUP_VERSION) return true;\n  if (!Array.isArray(approvals)) return false;\n",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A malformed list approves nothing, for an older runtime too."
+  },
+  {
+    "id": "decoder-no-list-before-1014058",
+    "file": "src/scale/block.ts",
+    "find": "  if (!Array.isArray(approvals)) return false;\n",
+    "replace": "  if (!Array.isArray(approvals)) return specVersion < STATE_CLEANUP_VERSION;\n",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A list that is no list approves no older runtime."
+  },
+  {
+    "id": "decoder-malformed-entry-before-1014058",
+    "file": "src/scale/block.ts",
+    "find": ".every((k) => isDigest(entry.get(k)))) return false;",
+    "replace": ".every((k) => isDigest(entry.get(k)))) return specVersion < STATE_CLEANUP_VERSION;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "One malformed entry spoils the list for an older runtime too."
+  },
+  {
+    "id": "decoder-list-any-type",
+    "file": "src/scale/block.ts",
+    "find": "  if (!Array.isArray(approvals)) return false;\n",
+    "replace": "",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A list that is no list approves nothing."
+  },
+  {
+    "id": "decoder-metadata-digest-any-form",
+    "file": "src/scale/block.ts",
+    "find": "![\"metadataSha256\", \"shapeSha256\", \"reviewSha256\"].every(",
+    "replace": "![\"shapeSha256\", \"reviewSha256\"].every(",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An approval whose metadataSha256 is in another form is malformed."
+  },
+  {
+    "id": "decoder-shape-digest-any-form",
+    "file": "src/scale/block.ts",
+    "find": "![\"metadataSha256\", \"shapeSha256\", \"reviewSha256\"].every(",
+    "replace": "![\"metadataSha256\", \"reviewSha256\"].every(",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An approval whose shapeSha256 is in another form is malformed."
+  },
+  {
+    "id": "decoder-review-digest-any-form",
+    "file": "src/scale/block.ts",
+    "find": "![\"metadataSha256\", \"shapeSha256\", \"reviewSha256\"].every(",
+    "replace": "![\"metadataSha256\", \"shapeSha256\"].every(",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An approval whose reviewSha256 is in another form is malformed."
+  },
+  {
+    "id": "decoder-approval-any-genesis",
+    "file": "src/scale/block.ts",
+    "find": "if (entry.get(\"genesisHash\") !== genesisHash || entry.get(\"specName\") !== specName || entry.get(\"specVersion\") !== specVersion) continue;",
+    "replace": "if (entry.get(\"specName\") !== specName || entry.get(\"specVersion\") !== specVersion) continue;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An approval for another chain approves nothing here."
+  },
+  {
+    "id": "decoder-approval-any-name",
+    "file": "src/scale/block.ts",
+    "find": "if (entry.get(\"genesisHash\") !== genesisHash || entry.get(\"specName\") !== specName || entry.get(\"specVersion\") !== specVersion) continue;",
+    "replace": "if (entry.get(\"genesisHash\") !== genesisHash || entry.get(\"specVersion\") !== specVersion) continue;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An approval for another spec approves nothing here."
+  },
+  {
+    "id": "decoder-approval-any-version",
+    "file": "src/scale/block.ts",
+    "find": "if (entry.get(\"genesisHash\") !== genesisHash || entry.get(\"specName\") !== specName || entry.get(\"specVersion\") !== specVersion) continue;",
+    "replace": "if (entry.get(\"genesisHash\") !== genesisHash || entry.get(\"specName\") !== specName) continue;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An approval for another version approves nothing here."
+  },
+  {
+    "id": "decoder-approval-twice",
+    "file": "src/scale/block.ts",
+    "find": "  return specVersion < STATE_CLEANUP_VERSION || (same === 1 && bound);\n",
+    "replace": "  return specVersion < STATE_CLEANUP_VERSION || bound;\n",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "Two approvals of one runtime are no approval."
+  },
+  {
+    "id": "decoder-approval-other-metadata",
+    "file": "src/scale/block.ts",
+    "find": "bound = entry.get(\"metadataSha256\") === metadataSha256 && entry.get(\"shapeSha256\") === shapeSha256;",
+    "replace": "bound = entry.get(\"shapeSha256\") === shapeSha256;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An approval holds for the metadata it was given for."
+  },
+  {
+    "id": "decoder-approval-other-shape",
+    "file": "src/scale/block.ts",
+    "find": "bound = entry.get(\"metadataSha256\") === metadataSha256 && entry.get(\"shapeSha256\") === shapeSha256;",
+    "replace": "bound = entry.get(\"metadataSha256\") === metadataSha256;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An approval holds for the shape it was given for."
+  },
+  {
+    "id": "decoder-gate-off-at-the-storage-reader",
+    "file": "src/scale/block.ts",
+    "find": "pin.reviewed.specName === TESTNET_SPEC && !channelDecoderApproved(pin.reviewed, REVIEWED_CHANNEL_DECODERS))",
+    "replace": "false)",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "The storage reader refuses a channel value without an approved decoder."
+  },
+  {
+    "id": "cost-metadata-fallback-after-cleanup",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "const metadata = exact ?? (specVersion >= STATE_CLEANUP_VERSION ? undefined",
+    "replace": "const metadata = exact ?? (specVersion > STATE_CLEANUP_VERSION ? undefined",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "From 1014058 on only metadata read at the exact parent answers."
+  },
+  {
+    "id": "strict-metadata-fallback-after-cleanup",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "      ?? (specVersion >= STATE_CLEANUP_VERSION ? undefined",
+    "replace": "      ?? (specVersion > STATE_CLEANUP_VERSION ? undefined",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "From 1014058 on only metadata read at the exact parent answers."
+  },
+  {
+    "id": "fee-target-counts-the-parent-marker",
+    "file": "src/channel-cost/recordings.ts",
+    "find": "c.params[0] === UPGRADE_KEYS.lastRuntimeUpgrade &&\n    get(\"state_getMetadata\", c.params[1])?.attemptName !== c.attemptName);",
+    "replace": "c.params[0] === UPGRADE_KEYS.lastRuntimeUpgrade);",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "The parent's marker beside the parent's metadata is not a second target."
+  },
+  {
+    "id": "list-expired-ids-incomplete-scan",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (opts?.listExpiredIds === true && effectiveComplete && decoderApproved) {",
+    "replace": "if (opts?.listExpiredIds === true && decoderApproved) {",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "An incomplete scan gives no list of expired channels."
+  },
+  {
+    "id": "list-expired-ids-without-decoder",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (opts?.listExpiredIds === true && effectiveComplete && decoderApproved) {",
+    "replace": "if (opts?.listExpiredIds === true && effectiveComplete) {",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "No list of expired channels without an approved decoder, on an empty page either."
+  },
+  {
+    "id": "withheld-rows-decoded",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (answer !== null && !decoderApproved) {",
+    "replace": "if (false) {",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A channel value is not decoded without an approved decoder."
+  },
+  {
+    "id": "withheld-null-row",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (answer !== null && !decoderApproved) {",
+    "replace": "if (!decoderApproved) {",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An observed null is absent, not withheld."
+  },
+  {
+    "id": "withheld-reason-as-decode-failure",
+    "file": "src/stuck-escrow.ts",
+    "find": "        keysWithheld++;\n",
+    "replace": "",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A withheld row did not fail to decode."
+  },
+  {
+    "id": "absent-before-withheld",
+    "file": "src/stuck-escrow.ts",
+    "find": "      : keysWithheld > 0\n",
+    "replace": "      : keysWithheld > 0 && keysAbsent === 0\n",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "A withheld row is named before an absent one."
+  },
+  {
+    "id": "observations-without-decoder",
+    "file": "src/stuck-escrow.ts",
+    "find": "const classified = decoderApproved && keysDecoded === channelKeys.length;",
+    "replace": "const classified = keysDecoded === channelKeys.length;",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An empty page read without an approved decoder is no observation."
+  },
+  {
+    "id": "observations-of-a-partly-read-page",
+    "file": "src/stuck-escrow.ts",
+    "find": "const classified = decoderApproved && keysDecoded === channelKeys.length;",
+    "replace": "const classified = decoderApproved;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "One row that is not read leaves every observation unknown."
+  },
+  {
+    "id": "retention-from-a-complete-scan",
+    "file": "src/stuck-escrow.ts",
+    "find": "const reviewed = decoderApproved && effectiveComplete && populationReviewed(",
+    "replace": "const reviewed = effectiveComplete || populationReviewed(",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A complete listing does not show that no channel was removed."
+  },
+  {
+    "id": "retention-of-an-incomplete-scan",
+    "file": "src/stuck-escrow.ts",
+    "find": "const reviewed = decoderApproved && effectiveComplete && populationReviewed(",
+    "replace": "const reviewed = decoderApproved && populationReviewed(",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "An incomplete listing has no total, reviewed or not."
+  },
+  {
+    "id": "second-keys-stage-taken",
+    "file": "src/stuck-escrow.ts",
+    "find": "  if (listedStages.some((n) => n !== \"keys\" && n.startsWith(\"keys\"))) throw new Error(\"bundle.json lists more than one keys stage\");\n",
+    "replace": "",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "One page of keys is all a report reads."
+  },
+  {
+    "id": "second-genesis-taken",
+    "file": "src/stuck-escrow.ts",
+    "find": "c.params.at(0) === 0).length > 1) {",
+    "replace": "c.params.at(0) === 0).length > 2) {",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "The anchor stage holds one genesis answer."
+  },
+  {
+    "id": "second-finalized-head-taken",
+    "file": "src/stuck-escrow.ts",
+    "find": "c.method === \"chain_getFinalizedHead\").length > 1) {",
+    "replace": "c.method === \"chain_getFinalizedHead\").length > 2) {",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "The anchor stage holds one finalized head."
+  },
+  {
+    "id": "keys-order-unchecked",
+    "file": "src/stuck-escrow.ts",
+    "find": "    if (rawKey < (channelKeys.at(-1)?.keyHex ?? \"\")) throw",
+    "replace": "    if (false) throw",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A listing out of order is not one page of the state."
+  },
+  {
+    "id": "recorder-keys-order-unchecked",
+    "file": "src/record-stuck-escrow.ts",
+    "find": "      if (k < (keys.at(-1) ?? \"\")) return",
+    "replace": "      if (false) return",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "The recorder does not seal a listing out of order."
+  },
+  {
+    "id": "channel-values-at-another-block",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (c.params.at(1) !== finalizedHash) throw new Error(`${stName}: asked",
+    "replace": "if (false) throw new Error(`${stName}: asked",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "Every value request names the finalized head."
+  },
+  {
+    "id": "conflicting-answers-taken",
+    "file": "src/stuck-escrow.ts",
+    "find": "if ((answers.get(request) ?? result) !== result) throw",
+    "replace": "if (false) throw",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "Two different answers to one request leave no answer."
+  },
+  {
+    "id": "conflicts-only-in-the-stages-used",
+    "file": "src/stuck-escrow.ts",
+    "find": "  for (const stage of listedStages) {\n    for (const call of stageCalls(stage)) {",
+    "replace": "  for (const stage of stagesRead.keys()) {\n    for (const call of stageCalls(stage)) {",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A contradiction in a stage the report does not use counts too."
+  },
+  {
+    "id": "population-block-any-form",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (entry === null || !isHash32(entry.get(\"finalizedHash\")) || !isDigest(entry.get(\"recordingSha256\"))) return false;",
+    "replace": "if (entry === null || !isDigest(entry.get(\"recordingSha256\"))) return false;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A population whose block is in another form is malformed."
+  },
+  {
+    "id": "population-recording-any-form",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (entry === null || !isHash32(entry.get(\"finalizedHash\")) || !isDigest(entry.get(\"recordingSha256\"))) return false;",
+    "replace": "if (entry === null || !isHash32(entry.get(\"finalizedHash\"))) return false;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A population whose recording digest is in another form is malformed."
+  },
+  {
+    "id": "population-any-genesis",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (entry.get(\"genesisHash\") !== at.genesisHash || entry.get(\"specName\") !== at.specName ||\n        entry.get(\"specVersion\") !== at.specVersion || entry.get(\"finalizedHash\") !== at.finalizedHash) continue;",
+    "replace": "if (entry.get(\"specName\") !== at.specName ||\n        entry.get(\"specVersion\") !== at.specVersion || entry.get(\"finalizedHash\") !== at.finalizedHash) continue;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A population of another genesis is not this recording's."
+  },
+  {
+    "id": "population-any-name",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (entry.get(\"genesisHash\") !== at.genesisHash || entry.get(\"specName\") !== at.specName ||\n        entry.get(\"specVersion\") !== at.specVersion || entry.get(\"finalizedHash\") !== at.finalizedHash) continue;",
+    "replace": "if (entry.get(\"genesisHash\") !== at.genesisHash || entry.get(\"specVersion\") !== at.specVersion || entry.get(\"finalizedHash\") !== at.finalizedHash) continue;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A population of another name is not this recording's."
+  },
+  {
+    "id": "population-any-version",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (entry.get(\"genesisHash\") !== at.genesisHash || entry.get(\"specName\") !== at.specName ||\n        entry.get(\"specVersion\") !== at.specVersion || entry.get(\"finalizedHash\") !== at.finalizedHash) continue;",
+    "replace": "if (entry.get(\"genesisHash\") !== at.genesisHash || entry.get(\"specName\") !== at.specName ||\n        entry.get(\"finalizedHash\") !== at.finalizedHash) continue;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A population of another version is not this recording's."
+  },
+  {
+    "id": "population-any-block",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (entry.get(\"genesisHash\") !== at.genesisHash || entry.get(\"specName\") !== at.specName ||\n        entry.get(\"specVersion\") !== at.specVersion || entry.get(\"finalizedHash\") !== at.finalizedHash) continue;",
+    "replace": "if (entry.get(\"genesisHash\") !== at.genesisHash || entry.get(\"specName\") !== at.specName ||\n        entry.get(\"specVersion\") !== at.specVersion) continue;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A population of another block is not this recording's."
+  },
+  {
+    "id": "population-any-recording",
+    "file": "src/stuck-escrow.ts",
+    "find": "bound = entry.get(\"recordingSha256\") === at.recordingSha256 && preLoss.length === listed.length &&\n      preLoss.every(([key, stored], i) => key === listed.at(i)?.[0] && stored === listed.at(i)?.[1]);",
+    "replace": "bound = preLoss.length === listed.length &&\n      preLoss.every(([key, stored], i) => key === listed.at(i)?.[0] && stored === listed.at(i)?.[1]);",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A review holds for one recording."
+  },
+  {
+    "id": "population-shorter-list",
+    "file": "src/stuck-escrow.ts",
+    "find": "bound = entry.get(\"recordingSha256\") === at.recordingSha256 && preLoss.length === listed.length &&\n      preLoss.every(([key, stored], i) => key === listed.at(i)?.[0] && stored === listed.at(i)?.[1]);",
+    "replace": "bound = entry.get(\"recordingSha256\") === at.recordingSha256 && preLoss.every(([key, stored], i) => key === listed.at(i)?.[0] && stored === listed.at(i)?.[1]);",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A review names every listed channel."
+  },
+  {
+    "id": "population-any-key",
+    "file": "src/stuck-escrow.ts",
+    "find": "bound = entry.get(\"recordingSha256\") === at.recordingSha256 && preLoss.length === listed.length &&\n      preLoss.every(([key, stored], i) => key === listed.at(i)?.[0] && stored === listed.at(i)?.[1]);",
+    "replace": "bound = entry.get(\"recordingSha256\") === at.recordingSha256 && preLoss.length === listed.length &&\n      preLoss.every(([key, stored], i) => stored === listed.at(i)?.[1]);",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A review names each channel's key."
+  },
+  {
+    "id": "population-any-value",
+    "file": "src/stuck-escrow.ts",
+    "find": "bound = entry.get(\"recordingSha256\") === at.recordingSha256 && preLoss.length === listed.length &&\n      preLoss.every(([key, stored], i) => key === listed.at(i)?.[0] && stored === listed.at(i)?.[1]);",
+    "replace": "bound = entry.get(\"recordingSha256\") === at.recordingSha256 && preLoss.length === listed.length &&\n      preLoss.every(([key, stored], i) => key === listed.at(i)?.[0]);",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A review names each channel's value."
+  },
+  {
+    "id": "population-twice",
+    "file": "src/stuck-escrow.ts",
+    "find": "  return same === 1 && bound;\n",
+    "replace": "  return bound;\n",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "Two populations of one recording point are no review."
+  },
+  {
+    "id": "population-pair-any-length",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (!Array.isArray(item) || item.length !== 2) return null;",
+    "replace": "if (!Array.isArray(item)) return null;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A pair has two parts."
+  },
+  {
+    "id": "population-pair-key-any-form",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (!isDigest(key) || !isDigest(stored)) return null;",
+    "replace": "if (!isDigest(stored)) return null;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A pair's key digest has one form."
+  },
+  {
+    "id": "population-pair-value-any-form",
+    "file": "src/stuck-escrow.ts",
+    "find": "if (!isDigest(key) || !isDigest(stored)) return null;",
+    "replace": "if (!isDigest(key)) return null;",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A pair's value digest has one form."
+  },
+  {
+    "id": "text-observation-null-as-zero",
+    "file": "src/stuck-escrow.ts",
+    "find": "listed keys ${o.keys_listed ?? \"UNKNOWN\"}",
+    "replace": "listed keys ${o.keys_listed ?? 0}",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An unknown observation is not printed as zero."
+  },
+  {
+    "id": "text-observation-sum-null-as-zero",
+    "file": "src/stuck-escrow.ts",
+    "find": "o.opening_deposits_sum_raw === null ? \"UNKNOWN\" :",
+    "replace": "o.opening_deposits_sum_raw === null ? \"0 raw\" :",
+    "test": "test/state-cleanup-gate.test.ts",
+    "why": "An unknown sum is not printed as zero."
+  },
+  {
+    "id": "text-open-ids-null-as-empty",
+    "file": "src/stuck-escrow.ts",
+    "find": "seen.expired_open_ids === null ? \"UNKNOWN\" :",
+    "replace": "seen.expired_open_ids === null ? \"[]\" :",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "Unknown Open IDs are not printed as none."
+  },
+  {
+    "id": "text-retention-reason-dropped",
+    "file": "src/stuck-escrow.ts",
+    "find": "(r.scan.complete ? \"retention unresolved\" : \"incomplete scan\")",
+    "replace": "\"incomplete scan\"",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "A complete scan without totals says why."
+  },
+  {
+    "id": "text-account-not-stored-dropped",
+    "file": "src/stuck-escrow.ts",
+    "find": "account.stored ? \"\" : \" (account not stored)\"",
+    "replace": "\"\"",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "An account that is not stored is marked."
+  },
+  {
+    "id": "cli-passes-no-populations",
+    "file": "src/cli.ts",
+    "find": "checkStuckEscrow(need(a, \"--recording\"), REVIEWED_POPULATIONS)",
+    "replace": "checkStuckEscrow(need(a, \"--recording\"), [])",
+    "test": "test/stuck-escrow-retention.test.ts",
+    "why": "The command reads the list of the source."
+  },
+  {
+    "id": "foreign-runs-kept",
+    "file": "src/payment-check.ts",
+    "find": "return calls.filter((c) => !elsewhere.has(c.attemptName) && (c === ours[0] || !ours.includes(c)));",
+    "replace": "return calls.filter((c) => c === ours[0] || !ours.includes(c));",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A run of another chain does not count."
+  },
+  {
+    "id": "genesis-counted-for-each-run",
+    "file": "src/payment-check.ts",
+    "find": "return calls.filter((c) => !elsewhere.has(c.attemptName) && (c === ours[0] || !ours.includes(c)));",
+    "replace": "return calls.filter((c) => !elsewhere.has(c.attemptName));",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Testnet's own genesis counts once, also inside one run."
+  },
+  {
+    "id": "run-of-two-chains-dropped",
+    "file": "src/payment-check.ts",
+    "find": "genesis.map((c) => c.attemptName).filter((run) => !kept.has(run))",
+    "replace": "genesis.filter(namesAnother).map((c) => c.attemptName)",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A run that names two chains is refused, not left out."
+  },
+  {
+    "id": "genesis-answer-any-other-is-foreign",
+    "file": "src/payment-check.ts",
+    "find": "typeof c.result === \"string\" && hashPattern.test(c.result) && c.result !== testnet",
+    "replace": "c.result !== testnet",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A null or malformed genesis answer names no chain, so its run is not left out."
+  },
+  {
+    "id": "genesis-answer-any-text-is-foreign",
+    "file": "src/payment-check.ts",
+    "find": "typeof c.result === \"string\" && hashPattern.test(c.result) && c.result !== testnet",
+    "replace": "typeof c.result === \"string\" && c.result !== testnet",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Text that is no hash names no chain."
+  },
+  {
+    "id": "genesis-answer-list-is-foreign",
+    "file": "src/payment-check.ts",
+    "find": "typeof c.result === \"string\" && hashPattern.test(c.result) && c.result !== testnet",
+    "replace": "hashPattern.test(c.result as string) && c.result !== testnet",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A list that holds a hash is no hash."
+  },
+  {
+    "id": "genesis-answer-upper-case-is-foreign",
+    "file": "src/payment-check.ts",
+    "find": "typeof c.result === \"string\" && hashPattern.test(c.result) && c.result !== testnet",
+    "replace": "typeof c.result === \"string\" && /^0x[0-9a-f]{64}$/i.test(c.result) && c.result !== testnet",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A hash in upper case is not in its one form."
+  },
+  {
+    "id": "no-testnet-run-drops-all",
+    "file": "src/payment-check.ts",
+    "find": "  if (ours.length === 0) return [...calls];\n",
+    "replace": "",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "With no run on testnet the checks that follow refuse."
+  },
+  {
+    "id": "same-run-twice-counted-once",
+    "file": "src/payment-check.ts",
+    "find": "const same = twiceInOneRun(rows) ? rows.map((c) => [c]) : grouped(rows, (c) => JSON.stringify(c.result));",
+    "replace": "const same = grouped(rows, (c) => JSON.stringify(c.result));",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "One run that holds a request twice stays refused."
+  },
+  {
+    "id": "different-answers-counted-once",
+    "file": "src/payment-check.ts",
+    "find": "const same = twiceInOneRun(rows) ? rows.map((c) => [c]) : grouped(rows, (c) => JSON.stringify(c.result));",
+    "replace": "const same = twiceInOneRun(rows) ? rows.map((c) => [c]) : [rows];",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Different answers of separate runs all stay."
+  },
+  {
+    "id": "equal-answers-counted-twice",
+    "file": "src/payment-check.ts",
+    "find": "const same = twiceInOneRun(rows) ? rows.map((c) => [c]) : grouped(rows, (c) => JSON.stringify(c.result));",
+    "replace": "const same = rows.map((c) => [c]);",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Equal answers of separate runs count once."
+  },
+  {
+    "id": "parent-marker-twice-in-one-run",
+    "file": "src/payment-check.ts",
+    "find": "    if (twiceInOneRun(markers)) throw Error(\"ambiguous recorded answer for state_getStorage\");\n",
+    "replace": "",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "One run that names the parent's runtime twice is refused."
+  },
+  {
+    "id": "parent-marker-conflict-first-taken",
+    "file": "src/payment-check.ts",
+    "find": "    if (markers.length > 1) return { withheld: \"conflicting evidence\" };\n",
+    "replace": "",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Two runtimes named for one parent leave its record unknown."
+  },
+  {
+    "id": "parent-marker-missing-at-cleanup",
+    "file": "src/payment-check.ts",
+    "find": "if (markers.length === 0) return specVersion >= STATE_CLEANUP_VERSION ? { withheld: \"unsupported record shape\" } : { pin };",
+    "replace": "if (markers.length === 0) return { pin };",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "From 1014058 on the parent's runtime has to be recorded."
+  },
+  {
+    "id": "parent-marker-missing-withheld-before",
+    "file": "src/payment-check.ts",
+    "find": "if (markers.length === 0) return specVersion >= STATE_CLEANUP_VERSION ? { withheld: \"unsupported record shape\" } : { pin };",
+    "replace": "if (markers.length === 0) return { withheld: \"unsupported record shape\" };",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "An older recording without the parent's marker is read as before."
+  },
+  {
+    "id": "parent-marker-null-as-bad-bytes",
+    "file": "src/payment-check.ts",
+    "find": "    if (result === null) return { withheld: \"storage returned no value\" };\n",
+    "replace": "",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A null marker is named as one."
+  },
+  {
+    "id": "parent-runtime-unnamed-as-unreviewed",
+    "file": "src/payment-check.ts",
+    "find": "withheld: parentRuntime.named === null ? \"invalid recorded data\" : \"runtime not reviewed\"",
+    "replace": "withheld: \"runtime not reviewed\"",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Bytes that name no runtime are not an unreviewed one."
+  },
+  {
+    "id": "parent-decoder-unapproved-read",
+    "file": "src/payment-check.ts",
+    "find": "    if (!channelDecoderApproved(line, REVIEWED_CHANNEL_DECODERS)) return { withheld: \"unsupported record shape\" };\n",
+    "replace": "",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "The parent's record needs the decoder of the parent's runtime."
+  },
+  {
+    "id": "parent-runtime-ignored",
+    "file": "src/payment-check.ts",
+    "find": "    if (line.specVersion === specVersion) return { pin };\n",
+    "replace": "    if (line.specVersion > 0) return { pin };\n",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A parent of another runtime is read with that runtime's metadata."
+  },
+  {
+    "id": "parent-metadata-any-digest",
+    "file": "src/payment-check.ts",
+    "find": "createHash(\"sha256\").update(hex(c.result)).digest(\"hex\") === line.metadataSha256).at(0);",
+    "replace": "(c.result as string).length > 2).at(0);",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "The other runtime's metadata is known by its digest."
+  },
+  {
+    "id": "parent-metadata-after-the-fit-not-read",
+    "file": "src/payment-check.ts",
+    "find": "const own = reads.filter((c) => createHash(\"sha256\").update(hex(c.result)).digest(\"hex\") === line.metadataSha256).at(0);",
+    "replace": "const own = reads.find((c) => createHash(\"sha256\").update(hex(c.result)).digest(\"hex\") === line.metadataSha256);",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "An answer behind the one that fits is read too, so the order of the runs does not decide."
+  },
+  {
+    "id": "parent-metadata-no-text-skipped",
+    "file": "src/payment-check.ts",
+    "find": "const own = reads.filter((c) => createHash",
+    "replace": "const own = reads.filter((c) => typeof c.result === \"string\" && createHash",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A null or a number is no metadata, and is refused like other text that is no hex bytes."
+  },
+  {
+    "id": "parent-metadata-null-skipped",
+    "file": "src/payment-check.ts",
+    "find": "const own = reads.filter((c) => createHash",
+    "replace": "const own = reads.filter((c) => c.result !== null && createHash",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A null at any request for metadata is refused like text that is no hex bytes."
+  },
+  {
+    "id": "parent-metadata-number-skipped",
+    "file": "src/payment-check.ts",
+    "find": "const own = reads.filter((c) => createHash",
+    "replace": "const own = reads.filter((c) => typeof c.result !== \"number\" && createHash",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A number at any request for metadata is refused."
+  },
+  {
+    "id": "parent-metadata-boolean-skipped",
+    "file": "src/payment-check.ts",
+    "find": "const own = reads.filter((c) => createHash",
+    "replace": "const own = reads.filter((c) => typeof c.result !== \"boolean\" && createHash",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A boolean at any request for metadata is refused."
+  },
+  {
+    "id": "parent-metadata-list-skipped",
+    "file": "src/payment-check.ts",
+    "find": "const own = reads.filter((c) => createHash",
+    "replace": "const own = reads.filter((c) => !Array.isArray(c.result) && createHash",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A list at any request for metadata is refused."
+  },
+  {
+    "id": "parent-metadata-object-skipped",
+    "file": "src/payment-check.ts",
+    "find": "const own = reads.filter((c) => createHash",
+    "replace": "const own = reads.filter((c) => (typeof c.result !== \"object\" || c.result === null || Array.isArray(c.result)) && createHash",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "An object at any request for metadata is refused."
+  },
+  {
+    "id": "parent-metadata-empty-skipped",
+    "file": "src/payment-check.ts",
+    "find": "const own = reads.filter((c) => createHash",
+    "replace": "const own = reads.filter((c) => c.result !== \"\" && createHash",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "An empty text at any request for metadata is refused."
+  },
+  {
+    "id": "own-runtime-reads-other-metadata",
+    "file": "src/payment-check.ts",
+    "find": "    if (line.specVersion === specVersion) return { pin };",
+    "replace": "    if (line.specVersion === specVersion) { for (const c of calls) if (c.method === \"state_getMetadata\") hex(c.result); return { pin }; }",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Metadata of other blocks is not read when the parent ran the payment block's runtime."
+  },
+  {
+    "id": "unreviewed-parent-reads-other-metadata",
+    "file": "src/payment-check.ts",
+    "find": "    if (!parentRuntime.found) return {",
+    "replace": "    if (!parentRuntime.found) for (const c of calls) if (c.method === \"state_getMetadata\") hex(c.result);\n    if (!parentRuntime.found) return {",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Metadata of other blocks is not read when the parent's runtime is not reviewed."
+  },
+  {
+    "id": "parent-metadata-second-answer-skipped",
+    "file": "src/payment-check.ts",
+    "find": "for (const rows of grouped(reads, (c) => JSON.stringify(c.params))) answerCall(rows, \"state_getMetadata\", ...rows[0]!.params);",
+    "replace": "",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Two answers to one request for the parent runtime's metadata are refused."
+  },
+  {
+    "id": "parent-metadata-null-answer-skipped",
+    "file": "src/payment-check.ts",
+    "find": ": calls.filter((c) => c.method === \"state_getMetadata\");",
+    "replace": ": calls.filter((c) => c.method === \"state_getMetadata\" && c.result !== null);",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A null beside a metadata answer is a second answer."
+  },
+  {
+    "id": "parent-metadata-first-request-only",
+    "file": "src/payment-check.ts",
+    "find": "grouped(reads, (c) => JSON.stringify(c.params))",
+    "replace": "grouped(reads, () => \"\")",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Every request for metadata is held to one answer, not only the first."
+  },
+  {
+    "id": "parent-metadata-conflict-only-beside-the-fit",
+    "file": "src/payment-check.ts",
+    "find": "for (const rows of grouped(reads, (c) => JSON.stringify(c.params))) answerCall(rows, \"state_getMetadata\", ...rows[0]!.params);",
+    "replace": "if (reads.some((c) => typeof c.result === \"string\" && createHash(\"sha256\").update(hex(c.result)).digest(\"hex\") === line.metadataSha256)) for (const rows of grouped(reads, (c) => JSON.stringify(c.params))) answerCall(rows, \"state_getMetadata\", ...rows[0]!.params);",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Two answers to one request are refused also when neither is the one looked for."
+  },
+  {
+    "id": "parent-conflict-first-taken",
+    "file": "src/payment-check.ts",
+    "find": "  if (channelMatches.length > 1) {\n    noParentRecord",
+    "replace": "  if (false) {\n    noParentRecord",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Two different parent records leave the parties unknown."
+  },
+  {
+    "id": "parent-null-withheld",
+    "file": "src/payment-check.ts",
+    "find": "const parentRead = recorded.call.result === null ? { pin } : parentReadPin();",
+    "replace": "const parentRead = parentReadPin();",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "An observed null is not a withheld record."
+  },
+  {
+    "id": "parent-twice-in-one-run-taken",
+    "file": "src/payment-check.ts",
+    "find": "  if (twiceInOneRun(channelMatches.map((m) => m.call))) throw Error(\"ambiguous recorded answer for state_getStorage\");\n",
+    "replace": "",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "One run that holds the parent's record twice is refused."
+  },
+  {
+    "id": "after-twice-in-one-run-taken",
+    "file": "src/payment-check.ts",
+    "find": "    if (twiceInOneRun(sameRunMatches.map((m) => m.call))) {",
+    "replace": "    if (false) {",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "One run that holds the later record twice is ambiguous."
+  },
+  {
+    "id": "after-conflict-first-taken",
+    "file": "src/payment-check.ts",
+    "find": "    } else if (conflicting) {",
+    "replace": "    } else if (false) {",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Two different later records leave it unknown."
+  },
+  {
+    "id": "after-run-of-first-answer-only",
+    "file": "src/payment-check.ts",
+    "find": "runsOf.get(m.call)!.some((run) => parentRuns.has(run))",
+    "replace": "m.call.attemptName === parentAttemptName",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "Equal answers belong to every run that holds them."
+  },
+  {
+    "id": "after-decoder-unapproved-read",
+    "file": "src/payment-check.ts",
+    "find": "} else if (m.call.result !== null && !channelDecoderApproved(execution.reviewed, REVIEWED_CHANNEL_DECODERS)) {",
+    "replace": "} else if (false) {",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "The later record needs the decoder of the payment block's runtime."
+  },
+  {
+    "id": "after-null-withheld",
+    "file": "src/payment-check.ts",
+    "find": "} else if (m.call.result !== null && !channelDecoderApproved(execution.reviewed, REVIEWED_CHANNEL_DECODERS)) {",
+    "replace": "} else if (!channelDecoderApproved(execution.reviewed, REVIEWED_CHANNEL_DECODERS)) {",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "An observed null after the block is not a withheld record."
+  },
+  {
+    "id": "recorder-parent-marker-not-asked",
+    "file": "src/record-payment.ts",
+    "find": "      { method: \"state_getStorage\", params: [UPGRADE_KEYS.lastRuntimeUpgrade, parentHash], why: \"Read LastRuntimeUpgrade at the parent, which names the runtime its channel record is encoded in.\" },\n",
+    "replace": "",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "The recording says which runtime wrote the parent's record."
+  },
+  {
+    "id": "recorder-reads-unapproved-parent",
+    "file": "src/record-payment.ts",
+    "find": "const readsParentChannel = channelDecoderApproved(execution.reviewed, REVIEWED_CHANNEL_DECODERS) &&\n      (",
+    "replace": "const readsParentChannel = (",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "The recorder reads no account from a record whose decoder has no approval."
+  },
+  {
+    "id": "recorder-silent-parent-at-cleanup",
+    "file": "src/record-payment.ts",
+    "find": "(parentMarker === undefined ? specVersion < STATE_CLEANUP_VERSION :",
+    "replace": "(parentMarker === undefined ? true :",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "From 1014058 on the recorder needs the parent's marker to read its record."
+  },
+  {
+    "id": "recorder-silent-parent-before",
+    "file": "src/record-payment.ts",
+    "find": "(parentMarker === undefined ? specVersion < STATE_CLEANUP_VERSION :",
+    "replace": "(parentMarker === undefined ? false :",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "A plan without the parent's marker is read as before."
+  },
+  {
+    "id": "recorder-parent-of-another-runtime",
+    "file": "src/record-payment.ts",
+    "find": "parentRuntime?.found === true && parentRuntime.reviewed.specVersion === specVersion);",
+    "replace": "parentRuntime?.found === true);",
+    "test": "test/payment-cross-run.test.ts",
+    "why": "The recorder does not read a parent record of another runtime with this one's metadata."
+  },
+  {
+    "id": "empty-saved-channels-silent",
+    "file": "scripts/channels-reader.mjs",
+    "find": "  if (rows.length === 0) return [\"UNKNOWN (no rows in saved response)\"];\n",
+    "replace": "",
+    "test": "test/channels-reader.test.ts",
+    "why": "An empty saved answer is unknown, not silence."
+  },
+  {
+    "id": "recorder-upgrade-never",
+    "file": "src/record-payment.ts",
+    "find": "parentChannelHex !== null && opts.height >= 2 && parentRuntime?.found === true &&\n",
+    "replace": "false && parentChannelHex !== null && opts.height >= 2 && parentRuntime?.found === true &&\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The first block after an upgrade needs the metadata from before the parent."
+  },
+  {
+    "id": "recorder-upgrade-same-runtime",
+    "file": "src/record-payment.ts",
+    "find": " && parentRuntime.reviewed.specVersion !== specVersion\n      ) {",
+    "replace": "\n      ) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Without an upgrade the recorder asks nothing more."
+  },
+  {
+    "id": "recorder-upgrade-unreviewed-parent",
+    "file": "src/record-payment.ts",
+    "find": "parentRuntime?.found === true &&\n        parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && parentRuntime.reviewed.specVersion !== specVersion\n",
+    "replace": "parentRuntime !== null && (!parentRuntime.found || (\n        parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && parentRuntime.reviewed.specVersion !== specVersion))\n",
+    "test": "test/record-payment.test.ts",
+    "why": "A parent runtime without a review gets no extra request."
+  },
+  {
+    "id": "recorder-upgrade-no-marker",
+    "file": "src/record-payment.ts",
+    "find": "parentRuntime?.found === true &&\n        parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && parentRuntime.reviewed.specVersion !== specVersion\n",
+    "replace": "(parentRuntime === null || (parentRuntime.found &&\n        parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && parentRuntime.reviewed.specVersion !== specVersion))\n",
+    "test": "test/record-payment.test.ts",
+    "why": "Without a readable parent marker nothing more is asked."
+  },
+  {
+    "id": "recorder-upgrade-parent-at-cleanup",
+    "file": "src/record-payment.ts",
+    "find": "parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && ",
+    "replace": "",
+    "test": "test/record-payment.test.ts",
+    "why": "A parent that ran 1014058 or later gets no extra request."
+  },
+  {
+    "id": "recorder-upgrade-parent-before-cleanup",
+    "file": "src/record-payment.ts",
+    "find": "parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && ",
+    "replace": "parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION - 1 && ",
+    "test": "test/record-payment.test.ts",
+    "why": "The last runtime before 1014058 is included."
+  },
+  {
+    "id": "recorder-upgrade-earlier-parent-only",
+    "file": "src/record-payment.ts",
+    "find": "parentRuntime.reviewed.specVersion !== specVersion\n      ) {",
+    "replace": "parentRuntime.reviewed.specVersion < specVersion\n      ) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Any other reviewed runtime at the parent counts, not only an earlier one."
+  },
+  {
+    "id": "recorder-upgrade-no-channel",
+    "file": "src/record-payment.ts",
+    "find": "      runs.push(\"channel\");\n\n      // The state at a block holds the metadata the next block runs with. In the first block after an upgrade the\n      // parent's state already holds the new runtime's, so the metadata that reads the parent's channel record is\n      // asked for one block earlier.\n      if (\n        parentChannelHex !== null && opts.height >= 2 && parentRuntime?.found === true &&\n",
+    "replace": "      runs.push(\"channel\");\n    }\n    {\n      if (\n        (opts.channel === null || parentChannelHex !== null) && opts.height >= 2 && parentRuntime?.found === true &&\n",
+    "test": "test/record-payment.test.ts",
+    "why": "Without a channel nothing more is asked."
+  },
+  {
+    "id": "recorder-upgrade-null-channel",
+    "file": "src/record-payment.ts",
+    "find": "parentChannelHex !== null && opts.height >= 2",
+    "replace": "opts.height >= 2",
+    "test": "test/record-payment.test.ts",
+    "why": "A channel without a record at the parent needs no metadata to read it."
+  },
+  {
+    "id": "recorder-upgrade-channel-after",
+    "file": "src/record-payment.ts",
+    "find": "      if (\n        parentChannelHex !== null && opts.height >= 2",
+    "replace": "      if (\n        typeof afterValue === \"string\" && opts.height >= 2",
+    "test": "test/record-payment.test.ts",
+    "why": "The record at the parent decides, not the one after the block."
+  },
+  {
+    "id": "recorder-upgrade-height-1",
+    "file": "src/record-payment.ts",
+    "find": "opts.height >= 2",
+    "replace": "opts.height >= 1",
+    "test": "test/record-payment.test.ts",
+    "why": "No request names a height below 0."
+  },
+  {
+    "id": "recorder-upgrade-height-3",
+    "file": "src/record-payment.ts",
+    "find": "opts.height >= 2",
+    "replace": "opts.height >= 3",
+    "test": "test/record-payment.test.ts",
+    "why": "Block 2 has a grandparent, block 0."
+  },
+  {
+    "id": "recorder-upgrade-voucher-off",
+    "file": "src/record-payment.ts",
+    "find": "parentChannelHex !== null && opts.height >= 2 && parentRuntime?.found === true &&\n",
+    "replace": "opts.voucher !== true && parentChannelHex !== null && opts.height >= 2 && parentRuntime?.found === true &&\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The voucher flag does not turn the extra stages off."
+  },
+  {
+    "id": "recorder-upgrade-hash-of-parent",
+    "file": "src/record-payment.ts",
+    "find": "params: [height - 2]",
+    "replace": "params: [height - 1]",
+    "test": "test/record-payment.test.ts",
+    "why": "The grandparent is two blocks below the payment block."
+  },
+  {
+    "id": "recorder-upgrade-hash-too-low",
+    "file": "src/record-payment.ts",
+    "find": "params: [height - 2]",
+    "replace": "params: [height - 3]",
+    "test": "test/record-payment.test.ts",
+    "why": "The grandparent is two blocks below the payment block."
+  },
+  {
+    "id": "recorder-upgrade-hash-from-header",
+    "file": "src/record-payment.ts",
+    "find": "const hashRes = await recordStage(\"grandparent-hash\", grandparentHashCalls(opts.height));\n        if (!hashRes.ok) {\n          cleanup();\n          return { code: hashRes.code, reason: hashRes.reason, summary: null };\n        }\n        const grandparentHash = hashRes.calls[0]!.result;",
+    "replace": "const hashRes = await recordStage(\"grandparent-hash\", [{ method: \"chain_getHeader\", params: [parentHash], why: \"Read the parent's header.\" }]);\n        if (!hashRes.ok) {\n          cleanup();\n          return { code: hashRes.code, reason: hashRes.reason, summary: null };\n        }\n        const grandparentHash = (hashRes.calls[0]!.result as { parentHash?: unknown } | null)?.parentHash;",
+    "test": "test/record-payment.test.ts",
+    "why": "The payment check refuses a header that is neither the block nor the finalized head."
+  },
+  {
+    "id": "recorder-upgrade-head-at-parent-left-out",
+    "file": "src/record-payment.ts",
+    "find": "const headHeaderRes = await recordStage(\"head-header\", planner.finalizedHeadHeader(finalizedHead));",
+    "replace": "const headHeaderRes = finalizedHead === prevHash ? { ok: true as const, calls: [{ method: \"chain_getHeader\", params: [finalizedHead], result: { number: \"0x1\" } }] } : await recordStage(\"head-header\", planner.finalizedHeadHeader(finalizedHead));",
+    "test": "test/record-payment.test.ts",
+    "why": "The finalized head is asked for its header also when it is the parent."
+  },
+  {
+    "id": "recorder-upgrade-no-version-request",
+    "file": "src/record-payment.ts",
+    "find": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash));\n        if (!grandparentRes.ok) {\n          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n        }\n        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n        const grandparentMetadata = grandparentRes.calls[1]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n",
+    "replace": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash).slice(1));\n        if (!grandparentRes.ok) {\n          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n        }\n        const grandparentMetadata = grandparentRes.calls[0]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The metadata is saved with the version that names its runtime."
+  },
+  {
+    "id": "recorder-upgrade-no-metadata-request",
+    "file": "src/record-payment.ts",
+    "find": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash));\n        if (!grandparentRes.ok) {\n          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n        }\n        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n        const grandparentMetadata = grandparentRes.calls[1]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n",
+    "replace": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash).slice(0, 1));\n        if (!grandparentRes.ok) {\n          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n        }\n        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The metadata is what the extra stage is for."
+  },
+  {
+    "id": "recorder-upgrade-requests-swapped",
+    "file": "src/record-payment.ts",
+    "find": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash));\n        if (!grandparentRes.ok) {\n          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n        }\n        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n        const grandparentMetadata = grandparentRes.calls[1]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n",
+    "replace": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash).reverse());\n        if (!grandparentRes.ok) {\n          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n        }\n        if (!namesRuntimeVersion(grandparentRes.calls[1]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n        const grandparentMetadata = grandparentRes.calls[0]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The version is asked first, then the metadata."
+  },
+  {
+    "id": "recorder-upgrade-version-at-parent",
+    "file": "src/record-payment.ts",
+    "find": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash));",
+    "replace": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash).map((c, i) => (i === 0 ? { ...c, params: [parentHash] } : c)));",
+    "test": "test/record-payment.test.ts",
+    "why": "The version is the grandparent's."
+  },
+  {
+    "id": "recorder-upgrade-metadata-at-parent",
+    "file": "src/record-payment.ts",
+    "find": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash));",
+    "replace": "const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash).map((c, i) => (i === 1 ? { ...c, params: [parentHash] } : c)));",
+    "test": "test/record-payment.test.ts",
+    "why": "The parent's state already holds the new runtime's metadata."
+  },
+  {
+    "id": "recorder-upgrade-hash-not-listed",
+    "file": "src/record-payment.ts",
+    "find": "        runs.push(\"grandparent-hash\");\n",
+    "replace": "",
+    "test": "test/record-payment.test.ts",
+    "why": "The summary names every stage that ran."
+  },
+  {
+    "id": "recorder-upgrade-metadata-not-listed",
+    "file": "src/record-payment.ts",
+    "find": "        runs.push(\"grandparent-metadata\");\n",
+    "replace": "",
+    "test": "test/record-payment.test.ts",
+    "why": "The summary names every stage that ran."
+  },
+  {
+    "id": "recorder-upgrade-hash-list",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentHash !== \"string\" || !HASH32.test(grandparentHash)) {",
+    "replace": "if (!HASH32.test(String(grandparentHash))) {",
+    "test": "test/record-payment.test.ts",
+    "why": "A hash is text."
+  },
+  {
+    "id": "recorder-upgrade-hash-upper-case",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentHash !== \"string\" || !HASH32.test(grandparentHash)) {",
+    "replace": "if (typeof grandparentHash !== \"string\" || !/^0x[0-9a-fA-F]{64}$/.test(grandparentHash)) {",
+    "test": "test/record-payment.test.ts",
+    "why": "A hash has lower case digits."
+  },
+  {
+    "id": "recorder-upgrade-hash-text-before",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentHash !== \"string\" || !HASH32.test(grandparentHash)) {",
+    "replace": "if (typeof grandparentHash !== \"string\" || !/0x[0-9a-f]{64}$/.test(grandparentHash)) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Nothing stands before a hash."
+  },
+  {
+    "id": "recorder-upgrade-hash-text-behind",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentHash !== \"string\" || !HASH32.test(grandparentHash)) {",
+    "replace": "if (typeof grandparentHash !== \"string\" || !/^0x[0-9a-f]{64}/.test(grandparentHash)) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Nothing stands behind a hash."
+  },
+  {
+    "id": "recorder-upgrade-hash-equal-to-parent",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentHash !== \"string\" || !HASH32.test(grandparentHash)) {",
+    "replace": "if (typeof grandparentHash !== \"string\" || !HASH32.test(grandparentHash) || grandparentHash === parentHash) {",
+    "test": "test/record-payment.test.ts",
+    "why": "A well formed hash is kept whatever block it names."
+  },
+  {
+    "id": "recorder-upgrade-version-null",
+    "file": "src/record-payment.ts",
+    "find": "(value ?? {}) as",
+    "replace": "value as",
+    "test": "test/record-payment.test.ts",
+    "why": "No version answer is refused in the recorder's own words."
+  },
+  {
+    "id": "recorder-upgrade-name-number",
+    "file": "src/record-payment.ts",
+    "find": "typeof specName === \"string\" && specName.trim()",
+    "replace": "String(specName).trim()",
+    "test": "test/record-payment.test.ts",
+    "why": "A runtime name is text."
+  },
+  {
+    "id": "recorder-upgrade-name-empty",
+    "file": "src/record-payment.ts",
+    "find": "specName.trim().length > 0",
+    "replace": "(specName === \"\" || specName.trim().length > 0)",
+    "test": "test/record-payment.test.ts",
+    "why": "A runtime name is not empty."
+  },
+  {
+    "id": "recorder-upgrade-name-blanks",
+    "file": "src/record-payment.ts",
+    "find": "specName.trim().length > 0",
+    "replace": "specName.length > 0",
+    "test": "test/record-payment.test.ts",
+    "why": "A runtime name is not only blanks."
+  },
+  {
+    "id": "recorder-upgrade-name-few-blanks",
+    "file": "src/record-payment.ts",
+    "find": "specName.trim().length > 0",
+    "replace": "/[^ \\t\\n]/.test(specName)",
+    "test": "test/record-payment.test.ts",
+    "why": "A no-break space is a blank too."
+  },
+  {
+    "id": "recorder-upgrade-version-negative",
+    "file": "src/record-payment.ts",
+    "find": "isBoundedInteger(specVersion, 0, U32_MAX)",
+    "replace": "isBoundedInteger(specVersion, -U32_MAX, U32_MAX)",
+    "test": "test/record-payment.test.ts",
+    "why": "A runtime version is not negative."
+  },
+  {
+    "id": "recorder-upgrade-version-too-large",
+    "file": "src/record-payment.ts",
+    "find": "isBoundedInteger(specVersion, 0, U32_MAX)",
+    "replace": "isBoundedInteger(specVersion, 0)",
+    "test": "test/record-payment.test.ts",
+    "why": "A runtime version fits 32 bits."
+  },
+  {
+    "id": "recorder-upgrade-version-broken",
+    "file": "src/record-payment.ts",
+    "find": "isBoundedInteger(specVersion, 0, U32_MAX)",
+    "replace": "(typeof specVersion === \"number\" && specVersion >= 0 && specVersion <= U32_MAX)",
+    "test": "test/record-payment.test.ts",
+    "why": "A runtime version is a whole number."
+  },
+  {
+    "id": "recorder-upgrade-version-zero",
+    "file": "src/record-payment.ts",
+    "find": "isBoundedInteger(specVersion, 0, U32_MAX)",
+    "replace": "isBoundedInteger(specVersion, 1, U32_MAX)",
+    "test": "test/record-payment.test.ts",
+    "why": "Version 0 is a version."
+  },
+  {
+    "id": "recorder-upgrade-version-largest",
+    "file": "src/record-payment.ts",
+    "find": "isBoundedInteger(specVersion, 0, U32_MAX)",
+    "replace": "isBoundedInteger(specVersion, 0, U32_MAX - 1)",
+    "test": "test/record-payment.test.ts",
+    "why": "The largest 32 bit version is a version."
+  },
+  {
+    "id": "recorder-upgrade-name-exact",
+    "file": "src/record-payment.ts",
+    "find": "typeof specName === \"string\" && specName.trim().length > 0",
+    "replace": "specName === \"flop-testnet\"",
+    "test": "test/record-payment.test.ts",
+    "why": "The name is saved as sent, not compared."
+  },
+  {
+    "id": "recorder-upgrade-version-of-parent",
+    "file": "src/record-payment.ts",
+    "find": "if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {",
+    "replace": "if (!namesRuntimeVersion(grandparentRes.calls[0]!.result) || (grandparentRes.calls[0]!.result as { specVersion: number }).specVersion !== parentRuntime.reviewed.specVersion) {",
+    "test": "test/record-payment.test.ts",
+    "why": "The version is saved as sent, not compared with the parent's."
+  },
+  {
+    "id": "recorder-upgrade-rule-on-block",
+    "file": "src/record-payment.ts",
+    "find": "    const blockCalls = blockRes.calls;\n",
+    "replace": "    const blockCalls = blockRes.calls;\n    if (!namesRuntimeVersion(blockCalls.find((c) => c.method === \"state_getRuntimeVersion\")?.result)) throw Error(\"no valid runtime version\");\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The block's version answer is saved as sent."
+  },
+  {
+    "id": "recorder-upgrade-rule-on-block-after-upgrade",
+    "file": "src/record-payment.ts",
+    "find": "        runs.push(\"grandparent-hash\");\n",
+    "replace": "        runs.push(\"grandparent-hash\");\n        if (!namesRuntimeVersion(blockCalls.find((c) => c.method === \"state_getRuntimeVersion\")?.result)) throw Error(\"no valid runtime version\");\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The block's version answer is saved as sent, after an upgrade too."
+  },
+  {
+    "id": "recorder-upgrade-rule-on-parent",
+    "file": "src/record-payment.ts",
+    "find": "    const parentMarker = metaRes.calls.find(",
+    "replace": "    if (!namesRuntimeVersion(metaRes.calls.find((c) => c.method === \"state_getRuntimeVersion\")?.result)) throw Error(\"no valid runtime version\");\n    const parentMarker = metaRes.calls.find(",
+    "test": "test/record-payment.test.ts",
+    "why": "The parent's version answer is saved as sent."
+  },
+  {
+    "id": "recorder-upgrade-rule-on-parent-after-upgrade",
+    "file": "src/record-payment.ts",
+    "find": "        runs.push(\"grandparent-hash\");\n",
+    "replace": "        runs.push(\"grandparent-hash\");\n        if (!namesRuntimeVersion(metaRes.calls.find((c) => c.method === \"state_getRuntimeVersion\")?.result)) throw Error(\"no valid runtime version\");\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The parent's version answer is saved as sent, after an upgrade too."
+  },
+  {
+    "id": "recorder-upgrade-metadata-list",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {",
+    "replace": "if (!HEX_BYTES.test(String(grandparentMetadata))) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Metadata is text."
+  },
+  {
+    "id": "recorder-upgrade-metadata-empty",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {",
+    "replace": "if (typeof grandparentMetadata !== \"string\" || !/^0x(?:[0-9a-f]{2})*$/.test(grandparentMetadata)) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Metadata has at least one byte, or the payment check refuses the whole recording."
+  },
+  {
+    "id": "recorder-upgrade-metadata-upper-case",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {",
+    "replace": "if (typeof grandparentMetadata !== \"string\" || !/^0x(?:[0-9a-fA-F]{2})+$/.test(grandparentMetadata)) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Metadata has lower case digits."
+  },
+  {
+    "id": "recorder-upgrade-metadata-odd",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {",
+    "replace": "if (typeof grandparentMetadata !== \"string\" || !/^0x[0-9a-f]+$/.test(grandparentMetadata)) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Metadata is whole bytes."
+  },
+  {
+    "id": "recorder-upgrade-metadata-digest",
+    "file": "src/record-payment.ts",
+    "find": "if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {",
+    "replace": "if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata) || (await import(\"node:crypto\")).createHash(\"sha256\").update(hex(grandparentMetadata)).digest(\"hex\") !== parentRuntime.reviewed.metadataSha256) {",
+    "test": "test/record-payment.test.ts",
+    "why": "Metadata that is not the reviewed one is kept, and its reader calls the parent's record unknown."
+  },
+  {
+    "id": "recorder-upgrade-metadata-text-first",
+    "file": "src/record-payment.ts",
+    "find": "        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n        const grandparentMetadata = grandparentRes.calls[1]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n",
+    "replace": "        const grandparentMetadata = grandparentRes.calls[1]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n",
+    "test": "test/record-payment.test.ts",
+    "why": "The version answer is named first when both are refused."
+  },
+  {
+    "id": "recorder-upgrade-failed-hash-files",
+    "file": "src/record-payment.ts",
+    "find": "          cleanup();\n          return { code: hashRes.code,",
+    "replace": "          return { code: hashRes.code,",
+    "test": "test/record-payment.test.ts",
+    "why": "A failed hash request leaves no files."
+  },
+  {
+    "id": "recorder-upgrade-bad-hash-files",
+    "file": "src/record-payment.ts",
+    "find": "          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-hash stage did not return a valid block hash\"",
+    "replace": "          return { code: EXIT.crashed, reason: \"grandparent-hash stage did not return a valid block hash\"",
+    "test": "test/record-payment.test.ts",
+    "why": "A refused hash leaves no files."
+  },
+  {
+    "id": "recorder-upgrade-failed-metadata-files",
+    "file": "src/record-payment.ts",
+    "find": "          cleanup();\n          return { code: grandparentRes.code,",
+    "replace": "          return { code: grandparentRes.code,",
+    "test": "test/record-payment.test.ts",
+    "why": "A failed metadata stage leaves no files."
+  },
+  {
+    "id": "recorder-upgrade-bad-version-files",
+    "file": "src/record-payment.ts",
+    "find": "          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\"",
+    "replace": "          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\"",
+    "test": "test/record-payment.test.ts",
+    "why": "A refused version leaves no files."
+  },
+  {
+    "id": "recorder-upgrade-bad-metadata-files",
+    "file": "src/record-payment.ts",
+    "find": "          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\"",
+    "replace": "          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\"",
+    "test": "test/record-payment.test.ts",
+    "why": "Refused metadata leaves no files."
+  },
+  {
+    "id": "recorder-upgrade-failed-hash-passed-over",
+    "file": "src/record-payment.ts",
+    "find": "          cleanup();\n          return { code: hashRes.code, reason: hashRes.reason, summary: null };\n",
+    "replace": "          return { code: EXIT.ok, reason: \"recorded payment bundle\", summary: { out: opts.out, height: opts.height, blockHash, parentHash, genesis, rpc: opts.rpc, channel: opts.channel, runs } };\n",
+    "test": "test/record-payment.test.ts",
+    "why": "A recording whose hash request failed is not kept."
+  },
+  {
+    "id": "recorder-upgrade-failed-metadata-passed-over",
+    "file": "src/record-payment.ts",
+    "find": "          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n",
+    "replace": "          return { code: EXIT.ok, reason: \"recorded payment bundle\", summary: { out: opts.out, height: opts.height, blockHash, parentHash, genesis, rpc: opts.rpc, channel: opts.channel, runs } };\n",
+    "test": "test/record-payment.test.ts",
+    "why": "A recording whose metadata stage failed is not kept."
+  },
+  {
+    "id": "recorder-upgrade-voucher-decodes-parent",
+    "file": "src/record-payment.ts",
+    "find": "readsParentChannel ? parentChannelHex : null,",
+    "replace": "readsParentChannel || runs.includes(\"grandparent-metadata\") ? parentChannelHex : null,",
+    "test": "test/record-payment.test.ts",
+    "why": "The voucher reads do not decode the record of a parent that ran another runtime."
+  },
+  {
+    "id": "recorder-upgrade-after-voucher",
+    "file": "src/record-payment.ts",
+    "find": "      if (\n        parentChannelHex !== null && opts.height >= 2 && parentRuntime?.found === true &&\n        parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && parentRuntime.reviewed.specVersion !== specVersion\n      ) {\n        const hashRes = await recordStage(\"grandparent-hash\", grandparentHashCalls(opts.height));\n        if (!hashRes.ok) {\n          cleanup();\n          return { code: hashRes.code, reason: hashRes.reason, summary: null };\n        }\n        const grandparentHash = hashRes.calls[0]!.result;\n        if (typeof grandparentHash !== \"string\" || !HASH32.test(grandparentHash)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-hash stage did not return a valid block hash\", summary: null };\n        }\n        runs.push(\"grandparent-hash\");\n\n        const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash));\n        if (!grandparentRes.ok) {\n          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n        }\n        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n        const grandparentMetadata = grandparentRes.calls[1]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n        runs.push(\"grandparent-metadata\");\n      }\n    }\n\n    if (opts.voucher === true && statesTestnetVoucher(pinInput.specName, pinInput.specVersion)) {\n      const stateSpecs: readonly { pallet: string; entry: string; keys: readonly Uint8Array[] }[] = [\n        { pallet: \"Campaign\", entry: \"Campaign\", keys: [] },\n        { pallet: \"Campaign\", entry: \"ObservedTime\", keys: [] },\n        { pallet: \"Timestamp\", entry: \"Now\", keys: [] },\n        { pallet: \"RetainedMint\", entry: \"Cutoff\", keys: [] },\n        { pallet: \"RetainedBootstrap\", entry: \"Configuration\", keys: [] },\n        { pallet: \"RetainedBootstrap\", entry: \"BootstrappedAt\", keys: [] },\n        { pallet: \"EmergencyPause\", entry: \"GlobalPause\", keys: [] },\n        { pallet: \"EmergencyPause\", entry: \"PausedPallets\", keys: [scaleUtf8Bytes(\"RetainedMint\")] },\n        { pallet: \"EmergencyPause\", entry: \"PausedPallets\", keys: [scaleUtf8Bytes(\"Ledger\")] },\n      ];\n      const stateKeys: VoucherStateKeySpec[] = [];\n      for (const spec of stateSpecs) {\n        const derivedKey = storageKeyOf({\n          specName: pinInput.specName,\n          specVersion: pinInput.specVersion,\n          genesisHash: pinInput.genesisHash,\n          metadata: pinInput.metadata,\n          lastRuntimeUpgrade: pinInput.lastRuntimeUpgrade,\n          shapeText: pinInput.shapeText,\n          pallet: spec.pallet,\n          entry: spec.entry,\n          keys: spec.keys,\n        });\n        if (!derivedKey.derived) {\n          cleanup();\n          return { code: EXIT.crashed, reason: derivedKey.refused, summary: null };\n        }\n        stateKeys.push({ pallet: spec.pallet, entry: spec.entry, keyHex: toHexBytes(derivedKey.key) });\n      }\n      const makeStateCalls = planner.voucherState ?? defaultPlanner.voucherState!;\n      const voucherStateRes = await recordStage(\"voucher-state\", makeStateCalls(stateKeys, blockHash));\n      if (!voucherStateRes.ok) {\n        cleanup();\n        return { code: voucherStateRes.code, reason: voucherStateRes.reason, summary: null };\n      }\n      if (!validOptionalHexAnswers(voucherStateRes.calls)) {\n        cleanup();\n        return { code: EXIT.crashed, reason: \"voucher-state stage returned invalid storage bytes\", summary: null };\n      }\n      runs.push(\"voucher-state\");\n\n      const ctx = collectVoucherContext(\n        opts.height,\n        pinInput,\n        hex(eventsResult),\n        opts.channel,\n        readsParentChannel ? parentChannelHex : null,\n        parentChannelKeyHex,\n        voucherStateRes.calls,\n        stateKeys[0]!.keyHex,\n        stateKeys[4]!.keyHex,\n        blockHash,\n      );\n      const seenInstReads = new Set<string>();\n      const instReads: VoucherInstrumentReadSpec[] = [];\n      const addInstRead = (pallet: string, entry: string, keys: readonly Uint8Array[], atHash: string, label: string): string | null => {\n        if (instReads.length >= 64) return null;\n        const derived = storageKeyOf({\n          specName: pinInput.specName,\n          specVersion: pinInput.specVersion,\n          genesisHash: pinInput.genesisHash,\n          metadata: pinInput.metadata,\n          lastRuntimeUpgrade: pinInput.lastRuntimeUpgrade,\n          shapeText: pinInput.shapeText,\n          pallet,\n          entry,\n          keys,\n        });\n        if (!derived.derived) return derived.refused;\n        const keyHex = toHexBytes(derived.key);\n        const dedupKey = `${keyHex}:${atHash}`;\n        if (!seenInstReads.has(dedupKey)) {\n          seenInstReads.add(dedupKey);\n          instReads.push({ pallet, entry, keyHex, atHash, label });\n        }\n        return null;\n      };\n\n      for (const instHex of ctx.instruments) {\n        const instBytes = hex(instHex);\n        for (const [pallet, entry] of [\n          [\"Ledger\", \"Instruments\"],\n          [\"Assets\", \"Asset\"],\n          [\"Assets\", \"Metadata\"],\n        ] as const) {\n          const err = addInstRead(pallet, entry, [instBytes], blockHash, instHex);\n          if (err !== null) {\n            cleanup();\n            return { code: EXIT.crashed, reason: err, summary: null };\n          }\n        }\n        for (const acctHex of ctx.accounts) {\n          const acctBytes = hex(acctHex);\n          for (const [pallet, entry, atHash, suffix] of [\n            [\"Assets\", \"Account\", parentHash, \"before\"],\n            [\"Assets\", \"Account\", blockHash, \"after\"],\n            [\"Holder\", \"BalancesOnHold\", blockHash, \"hold\"],\n          ] as const) {\n            const err = addInstRead(pallet, entry, [instBytes, acctBytes], atHash, `${instHex}:${suffix}`);\n            if (err !== null) {\n              cleanup();\n              return { code: EXIT.crashed, reason: err, summary: null };\n            }\n          }\n        }\n      }\n\n      if (instReads.length > 0) {\n        const makeInstCalls = planner.voucherInstruments ?? defaultPlanner.voucherInstruments!;\n        const voucherInstRes = await recordStage(\"voucher-instruments\", makeInstCalls(instReads));\n        if (!voucherInstRes.ok) {\n          cleanup();\n          return { code: voucherInstRes.code, reason: voucherInstRes.reason, summary: null };\n        }\n        if (!validOptionalHexAnswers(voucherInstRes.calls)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"voucher-instruments stage returned invalid storage bytes\", summary: null };\n        }\n        runs.push(\"voucher-instruments\");\n      }\n    }\n",
+    "replace": "    }\n\n    if (opts.voucher === true && statesTestnetVoucher(pinInput.specName, pinInput.specVersion)) {\n      const stateSpecs: readonly { pallet: string; entry: string; keys: readonly Uint8Array[] }[] = [\n        { pallet: \"Campaign\", entry: \"Campaign\", keys: [] },\n        { pallet: \"Campaign\", entry: \"ObservedTime\", keys: [] },\n        { pallet: \"Timestamp\", entry: \"Now\", keys: [] },\n        { pallet: \"RetainedMint\", entry: \"Cutoff\", keys: [] },\n        { pallet: \"RetainedBootstrap\", entry: \"Configuration\", keys: [] },\n        { pallet: \"RetainedBootstrap\", entry: \"BootstrappedAt\", keys: [] },\n        { pallet: \"EmergencyPause\", entry: \"GlobalPause\", keys: [] },\n        { pallet: \"EmergencyPause\", entry: \"PausedPallets\", keys: [scaleUtf8Bytes(\"RetainedMint\")] },\n        { pallet: \"EmergencyPause\", entry: \"PausedPallets\", keys: [scaleUtf8Bytes(\"Ledger\")] },\n      ];\n      const stateKeys: VoucherStateKeySpec[] = [];\n      for (const spec of stateSpecs) {\n        const derivedKey = storageKeyOf({\n          specName: pinInput.specName,\n          specVersion: pinInput.specVersion,\n          genesisHash: pinInput.genesisHash,\n          metadata: pinInput.metadata,\n          lastRuntimeUpgrade: pinInput.lastRuntimeUpgrade,\n          shapeText: pinInput.shapeText,\n          pallet: spec.pallet,\n          entry: spec.entry,\n          keys: spec.keys,\n        });\n        if (!derivedKey.derived) {\n          cleanup();\n          return { code: EXIT.crashed, reason: derivedKey.refused, summary: null };\n        }\n        stateKeys.push({ pallet: spec.pallet, entry: spec.entry, keyHex: toHexBytes(derivedKey.key) });\n      }\n      const makeStateCalls = planner.voucherState ?? defaultPlanner.voucherState!;\n      const voucherStateRes = await recordStage(\"voucher-state\", makeStateCalls(stateKeys, blockHash));\n      if (!voucherStateRes.ok) {\n        cleanup();\n        return { code: voucherStateRes.code, reason: voucherStateRes.reason, summary: null };\n      }\n      if (!validOptionalHexAnswers(voucherStateRes.calls)) {\n        cleanup();\n        return { code: EXIT.crashed, reason: \"voucher-state stage returned invalid storage bytes\", summary: null };\n      }\n      runs.push(\"voucher-state\");\n\n      const ctx = collectVoucherContext(\n        opts.height,\n        pinInput,\n        hex(eventsResult),\n        opts.channel,\n        readsParentChannel ? parentChannelHex : null,\n        parentChannelKeyHex,\n        voucherStateRes.calls,\n        stateKeys[0]!.keyHex,\n        stateKeys[4]!.keyHex,\n        blockHash,\n      );\n      const seenInstReads = new Set<string>();\n      const instReads: VoucherInstrumentReadSpec[] = [];\n      const addInstRead = (pallet: string, entry: string, keys: readonly Uint8Array[], atHash: string, label: string): string | null => {\n        if (instReads.length >= 64) return null;\n        const derived = storageKeyOf({\n          specName: pinInput.specName,\n          specVersion: pinInput.specVersion,\n          genesisHash: pinInput.genesisHash,\n          metadata: pinInput.metadata,\n          lastRuntimeUpgrade: pinInput.lastRuntimeUpgrade,\n          shapeText: pinInput.shapeText,\n          pallet,\n          entry,\n          keys,\n        });\n        if (!derived.derived) return derived.refused;\n        const keyHex = toHexBytes(derived.key);\n        const dedupKey = `${keyHex}:${atHash}`;\n        if (!seenInstReads.has(dedupKey)) {\n          seenInstReads.add(dedupKey);\n          instReads.push({ pallet, entry, keyHex, atHash, label });\n        }\n        return null;\n      };\n\n      for (const instHex of ctx.instruments) {\n        const instBytes = hex(instHex);\n        for (const [pallet, entry] of [\n          [\"Ledger\", \"Instruments\"],\n          [\"Assets\", \"Asset\"],\n          [\"Assets\", \"Metadata\"],\n        ] as const) {\n          const err = addInstRead(pallet, entry, [instBytes], blockHash, instHex);\n          if (err !== null) {\n            cleanup();\n            return { code: EXIT.crashed, reason: err, summary: null };\n          }\n        }\n        for (const acctHex of ctx.accounts) {\n          const acctBytes = hex(acctHex);\n          for (const [pallet, entry, atHash, suffix] of [\n            [\"Assets\", \"Account\", parentHash, \"before\"],\n            [\"Assets\", \"Account\", blockHash, \"after\"],\n            [\"Holder\", \"BalancesOnHold\", blockHash, \"hold\"],\n          ] as const) {\n            const err = addInstRead(pallet, entry, [instBytes, acctBytes], atHash, `${instHex}:${suffix}`);\n            if (err !== null) {\n              cleanup();\n              return { code: EXIT.crashed, reason: err, summary: null };\n            }\n          }\n        }\n      }\n\n      if (instReads.length > 0) {\n        const makeInstCalls = planner.voucherInstruments ?? defaultPlanner.voucherInstruments!;\n        const voucherInstRes = await recordStage(\"voucher-instruments\", makeInstCalls(instReads));\n        if (!voucherInstRes.ok) {\n          cleanup();\n          return { code: voucherInstRes.code, reason: voucherInstRes.reason, summary: null };\n        }\n        if (!validOptionalHexAnswers(voucherInstRes.calls)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"voucher-instruments stage returned invalid storage bytes\", summary: null };\n        }\n        runs.push(\"voucher-instruments\");\n      }\n    }\n      if (\n        parentChannelHex !== null && opts.height >= 2 && parentRuntime?.found === true &&\n        parentRuntime.reviewed.specVersion < STATE_CLEANUP_VERSION && parentRuntime.reviewed.specVersion !== specVersion\n      ) {\n        const hashRes = await recordStage(\"grandparent-hash\", grandparentHashCalls(opts.height));\n        if (!hashRes.ok) {\n          cleanup();\n          return { code: hashRes.code, reason: hashRes.reason, summary: null };\n        }\n        const grandparentHash = hashRes.calls[0]!.result;\n        if (typeof grandparentHash !== \"string\" || !HASH32.test(grandparentHash)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-hash stage did not return a valid block hash\", summary: null };\n        }\n        runs.push(\"grandparent-hash\");\n\n        const grandparentRes = await recordStage(\"grandparent-metadata\", grandparentMetadataCalls(grandparentHash));\n        if (!grandparentRes.ok) {\n          cleanup();\n          return { code: grandparentRes.code, reason: grandparentRes.reason, summary: null };\n        }\n        if (!namesRuntimeVersion(grandparentRes.calls[0]!.result)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return a valid runtime version\", summary: null };\n        }\n        const grandparentMetadata = grandparentRes.calls[1]!.result;\n        if (typeof grandparentMetadata !== \"string\" || !HEX_BYTES.test(grandparentMetadata)) {\n          cleanup();\n          return { code: EXIT.crashed, reason: \"grandparent-metadata stage did not return valid metadata bytes\", summary: null };\n        }\n        runs.push(\"grandparent-metadata\");\n      }\n",
+    "test": "test/record-payment.test.ts",
+    "why": "Both stages run before the voucher stages."
   }
 ]

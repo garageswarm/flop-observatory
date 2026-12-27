@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { type CostBlock, type CostEvent, readBlocks } from "./channel-cost/recordings.js";
+import { headLine, readFinalityWindow, strictDisclosure } from "./channel-cost/recordings.js";
 import { eventsInBlock } from "./extrinsic-events.js";
 import { own } from "./own.js";
 import { accountKey, identity, SS58_SHAPE } from "./account-key.js";
@@ -233,4 +234,72 @@ export function factSourcesFor(b: ReturnType<typeof boardOf>, fact: string): Par
 
 export function renderSources(sources: Record<string, Source[]>) {
   return Object.entries(sources).flatMap(([k, list]) => list.map((s) => `${k}\t${s.file} seq ${s.seq}\theight ${s.height} event ${s.event}\t${s.field}`)).join("\n");
+}
+
+// Strict finality: a count per miner account would name a payee, so the strict views hold window
+// facts only, and no account.
+
+/**
+ * How many of the window's blocks match, miss or have no chain. Each is an exact count, unless no
+ * block has a chain: then none was judged, and how many match or miss is UNKNOWN, never 0.
+ */
+export function strictBoard(dir: string) {
+  const { observation, blocks } = readFinalityWindow(dir);
+  const count = (match: boolean | null) => blocks.filter((b) => b.atOrUnderFinalizedHead === match).length;
+  const noChain = count(null), judged = noChain < blocks.length;
+  return {
+    schema: "flop-observatory/miner-board-strict@1",
+    finality: observation,
+    disclosure: strictDisclosure(),
+    status: "UNKNOWN",
+    // One recording, so it needs no label. Its folder name is the caller's text and could word an outcome.
+    span: { first: blocks[0]!.height, last: blocks.at(-1)!.height, blocks: blocks.length },
+    headerMatch: {
+      linked: judged ? count(true) : "UNKNOWN",
+      notLinked: judged ? count(false) : "UNKNOWN",
+      noChain,
+    },
+  };
+}
+
+export function renderStrictBoard(b: ReturnType<typeof strictBoard>): string {
+  return [
+    headLine(b.finality),
+    b.disclosure,
+    `Heights ${b.span.first} to ${b.span.last} (${b.span.blocks} recorded blocks).`,
+    `status: ${b.status}`,
+    `header match linked: ${b.headerMatch.linked}`,
+    `header match not linked: ${b.headerMatch.notLinked}`,
+    `header match no chain: ${b.headerMatch.noChain}`,
+  ].join("\n");
+}
+
+/**
+ * Where each block's header match comes from. A source request names a miner or a window fact as
+ * the default view does; strict finality answers neither, and lists the blocks instead.
+ */
+export function strictSources(dir: string, miner: string | undefined, fact: string | undefined) {
+  if (miner !== undefined && accountKey(miner) === null) throw Error("--sources takes a miner account");
+  if (fact !== undefined && !(FACTS as readonly string[]).includes(fact)) throw Error("no window fact of that name; expected one of " + FACTS.join(", "));
+  const { observation, blocks } = readFinalityWindow(dir);
+  return {
+    finality: observation,
+    disclosure: strictDisclosure(),
+    status: "UNKNOWN",
+    blocks: blocks.map((b) => ({
+      height: b.height,
+      atOrUnderFinalizedHead: b.atOrUnderFinalizedHead,
+      reason: b.reason,
+      source: { run: b.run, file: "tape.jsonl", seq: b.seq },
+    })),
+  };
+}
+
+export function renderStrictSources(s: ReturnType<typeof strictSources>): string {
+  return [
+    "finality: " + headLine(s.finality),
+    s.disclosure,
+    `status: ${s.status}`,
+    ...s.blocks.map((b) => `header match\trun ${b.source.run} ${b.source.file} seq ${b.source.seq}\theight ${b.height}\t${b.atOrUnderFinalizedHead}`),
+  ].join("\n");
 }

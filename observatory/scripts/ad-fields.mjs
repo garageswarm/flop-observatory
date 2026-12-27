@@ -1,7 +1,6 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON } from "./exact-integer-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 function presence(value) {
   return typeof value === "string" && value.length > 0 ? "PRESENT" : "MISSING";
@@ -49,6 +48,6 @@ export function runAdFields(args, stdout, stderr) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runAdFields(process.argv.slice(2), process.stdout, process.stderr);
 }

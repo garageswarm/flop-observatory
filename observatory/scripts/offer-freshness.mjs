@@ -1,9 +1,9 @@
 // Compare saved capture directories. This reader never contacts an endpoint.
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { pathToFileURL } from "node:url";
 import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, MAX_SAVED_JSON_BYTES, readBoundedText } from "./bounded-json.mjs";
 import { parseExactJSON, hasUnparsed } from "./exact-integer-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 const UNKNOWN = "UNKNOWN";
 const files = [
@@ -154,7 +154,7 @@ export function runOfferFreshnessCli(args, stdout, stderr) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   const status = runOfferFreshnessCli(process.argv.slice(2), process.stdout, process.stderr);
   if (status !== 0) process.exitCode = status;
 }

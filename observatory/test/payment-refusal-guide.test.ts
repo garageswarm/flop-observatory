@@ -6,12 +6,20 @@ import { resetAttempts } from "../src/guard.js";
 import { checkPayment, compareFinalizedHeight, renderPayment } from "../src/payment-check.js";
 import { parseRecordPaymentArgs, runRecordPayment, TESTNET_RPC_URL } from "../src/record-payment.js";
 import { readyOutFolder } from "../src/record-run.js";
+import { runtimeOfBlock } from "../src/scale/block.js";
+import { REVIEWED } from "../src/scale/shape.js";
 import { network } from "./helpers/answering.js";
+import { markerBytes } from "./helpers/scale-write.js";
+import { blockWithout1014058 } from "./helpers/without-1014058-line.js";
 
 const OBS_ROOT = new URL("../", import.meta.url).pathname;
 const PAGE_PATH = join(OBS_ROOT, "PAYMENT-REFUSALS.md");
 const FIXTURE_318078 = join(OBS_ROOT, "fixtures", "payment-318078");
 const CH318078 = "0xf7baf1ba6dbcedc32cf3a67e370c2260d295bc2a59539487811065c52f638179";
+
+// The one runtime with a refusal of its own while its metadata review is open. Any other unreviewed line gets the second.
+const PENDING_1014058 = "no reviewed runtime: flop-testnet 1014058 metadata audit pending";
+const UNREVIEWED_LINE = "no reviewed runtime: the block's LastRuntimeUpgrade names spec <specName> <specVersion>, which no reviewed line names";
 
 const tempDirs: string[] = [];
 function makeTempDir(prefix: string): string {
@@ -663,6 +671,9 @@ function extractSourceCatalog(): {
     if (tpl === "no reviewed runtime: <slot>") continue;
     runtimeTemplates.push(tpl);
   }
+  for (const named of [PENDING_1014058, normalizeSlots(UNREVIEWED_LINE)]) {
+    if (runtimeTemplates.filter((t) => t === named).length !== 1) throw new Error(`expected runtimeOfBlock to refuse once with: ${named}`);
+  }
   const genFallbackMatch = /\?\s*lineFor\([^)]*\)\s*:\s*(`[^`]+`)/.exec(runtimeBody);
   if (genFallbackMatch) {
     runtimeTemplates.push(`no reviewed runtime: ${collapseSlot(evalExpr(genFallbackMatch[1]!, blockConsts))}`);
@@ -1254,6 +1265,34 @@ describe("payment refusal and UNKNOWN guide held against source messages", () =>
       .filter((l) => !l.startsWith("| `recorded header height does not match requested height <height>` |"))
       .join("\n");
     expect(() => validateBidirectional(dropHeight)).toThrow(/recorded header height/);
+  });
+
+  it("names the pending refusal of runtime 1014058 for both commands, beside the row that 1014050 still gets", async () => {
+    const pageText = readPage();
+    const genesis = REVIEWED.find((r) => r.specName === "flop-testnet")!.genesisHash;
+    const before = await blockWithout1014058();
+    const refusalOf = (version: number, lookup = before.runtimeOfBlock): string => {
+      const answer = lookup(markerBytes(version), genesis);
+      return answer.found ? "found" : answer.refused;
+    };
+    const unreviewed = templateToRegex(UNREVIEWED_LINE);
+    expect(refusalOf(1014058, runtimeOfBlock)).toBe("found");
+    expect(refusalOf(1014058)).toBe(PENDING_1014058);
+    expect(refusalOf(1014058)).not.toMatch(unreviewed);
+    expect(refusalOf(1014050)).toMatch(unreviewed);
+
+    const page = parseRefusalPage(pageText);
+    for (const [command, rows, exit] of [["check-payment", page.checkRefusals, 2], ["record-payment", page.recordRefusals, 1]] as const) {
+      const at = rows.findIndex((r) => r.template === UNREVIEWED_LINE);
+      expect(rows.slice(at, at + 2), command).toMatchObject([
+        { template: UNREVIEWED_LINE, stream: "stderr", exit, category: "runtime" },
+        { template: PENDING_1014058, stream: "stderr", exit, category: "runtime" },
+      ]);
+
+      const own = `| \`${PENDING_1014058}\` | \`stderr\` | \`${exit}\` |`;
+      const dropped = pageText.split("\n").filter((l) => !l.startsWith(own)).join("\n");
+      expect(() => validateBidirectional(dropped)).toThrow(`source ${command} refusal missing from page: ${PENDING_1014058}`);
+    }
   });
 
   it("dependency and library error rows exist for both commands with exact exit codes and state the recording was not judged", () => {

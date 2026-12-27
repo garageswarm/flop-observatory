@@ -2,9 +2,9 @@
 // It reads one local JSON file. It does not open a network connection.
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, loadBoundedJson } from "./bounded-json.mjs";
+import { isMain } from "./is-main.mjs";
 import { reconcileDocument } from "../dist/job-reconcile.js";
 import { projectCases } from "../dist/job-case.js";
 
@@ -114,6 +114,6 @@ export function runReconcileJobs(args, stdout, stderr) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runReconcileJobs(process.argv.slice(2), process.stdout, process.stderr);
 }

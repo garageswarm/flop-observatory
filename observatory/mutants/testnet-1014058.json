@@ -1,0 +1,66 @@
+[
+  {
+    "id": "row-1014058-drop",
+    "file": "src/scale/shape.ts",
+    "find": "  // Carrier block 1769695 still executed 1014057. First execution block is 1769696.\n  // The boundary and the metadata were sampled from one node, with no independent consensus or finality proof.\n  Object.freeze({\n    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014058,\n    \"genesisHash\": \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    \"metadataBytes\": 524440,\n    \"metadataSha256\": \"55a6acd2ef7620dac32a8757fbf3184dc1cb5cb9ffffc4c3261171e3e54785cf\",\n    \"shapeSha256\": \"d6f657bcdefabb3affc919cf0cd8cb4204e250a564f60d7a5984ace162d6ba05\",\n    \"shapeFile\": \"shapes/flop-testnet-1014058.json\"\n  }),\n",
+    "replace": "",
+    "test": "test/runtime-testnet-1014058-pin.test.ts",
+    "why": "Dropping the 1014058 row refuses every 1014058 block."
+  },
+  {
+    "id": "row-1014058-spec-name",
+    "file": "src/scale/shape.ts",
+    "find": "    \"specName\": \"flop-testnet\",\n    \"specVersion\": 1014058,",
+    "replace": "    \"specName\": \"tzkv-runtime\",\n    \"specVersion\": 1014058,",
+    "test": "test/runtime-testnet-1014058-pin.test.ts",
+    "why": "The 1014058 row is keyed by the spec name flop-testnet."
+  },
+  {
+    "id": "row-1014058-spec-version",
+    "file": "src/scale/shape.ts",
+    "find": "    \"specVersion\": 1014058,",
+    "replace": "    \"specVersion\": 1014059,",
+    "test": "test/runtime-testnet-1014058-pin.test.ts",
+    "why": "The row names exact spec version 1014058."
+  },
+  {
+    "id": "row-1014058-metadata-sha",
+    "file": "src/scale/shape.ts",
+    "find": "    \"metadataSha256\": \"55a6acd2ef7620da",
+    "replace": "    \"metadataSha256\": \"55a6acd2ef7620d0",
+    "test": "test/runtime-testnet-1014058-pin.test.ts",
+    "why": "The 1014058 row pins the exact metadata sha256 digest."
+  },
+  {
+    "id": "row-1014058-shape-sha",
+    "file": "src/scale/shape.ts",
+    "find": "    \"shapeSha256\": \"d6f657bcdefabb3a",
+    "replace": "    \"shapeSha256\": \"d6f657bcdefabb30",
+    "test": "test/runtime-testnet-1014058-pin.test.ts",
+    "why": "The 1014058 row pins the exact shape file sha256 digest."
+  },
+  {
+    "id": "linefor-empty-admits-first-past-1014058",
+    "file": "src/scale/shape.ts",
+    "find": "  if (ofSpec.length === 0) return `spec ${JSON.stringify(specName)} ${specVersion} is not a reviewed shape`;",
+    "replace": "  if (ofSpec.length === 0) return lines[0] as ReviewedShape;",
+    "test": "test/runtime-testnet-1014057-pin.test.ts",
+    "why": "An empty lookup must refuse with the unreviewed words, for the version after 1014058 too."
+  },
+  {
+    "id": "vectors-1769696-event-count",
+    "file": "fixtures/testnet-1014058-candidate/vectors.json",
+    "find": "\"events\": 173,",
+    "replace": "\"events\": 172,",
+    "test": "test/runtime-testnet-1014058-pin.test.ts",
+    "why": "The first block 1014058 executed decodes to 173 events."
+  },
+  {
+    "id": "diff-1014057-1014058-pruned-index",
+    "file": "shapes/diff-flop-testnet-1014057-1014058.txt",
+    "find": "event ClosedChannelPruned added at index 67",
+    "replace": "event ClosedChannelPruned added at index 66",
+    "test": "test/runtime-testnet-1014058-pin.test.ts",
+    "why": "The committed shape diff matches a fresh shapeDiff run on event 67."
+  }
+]

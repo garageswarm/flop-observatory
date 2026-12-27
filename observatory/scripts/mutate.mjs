@@ -28,7 +28,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import {
   BOUNDED_JSON_REFUSAL,
   BoundedJsonRefusal,
@@ -36,6 +36,7 @@ import {
   MAX_TOOL_JSON_BYTES,
   parseBoundedJson,
 } from "./bounded-json.mjs";
+import { isMain } from "./is-main.mjs";
 import { firstFailingOf, whyNotPass } from "./mutate-why.mjs";
 import { copyTracked } from "./tracked.mjs";
 
@@ -357,7 +358,6 @@ process.exitCode = bad ? 1 : 0;
 return doc;
 }
 
-const invokedMutate = process.argv[1];
-if (invokedMutate !== undefined && import.meta.url === pathToFileURL(resolve(invokedMutate)).href) {
+if (isMain(import.meta.url)) {
   runMutateCli();
 }

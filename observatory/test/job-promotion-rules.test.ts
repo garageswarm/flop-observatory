@@ -507,7 +507,7 @@ describe("promotion rule witnesses", () => {
     expect(inconsistent).toBeGreaterThan(0);
   }, 120000);
 
-  it("keeps the outside reader open contradiction unpaid after later views", () => {
+  it("keeps an escrow contradiction between open views unpaid after later views", () => {
     const id = CHANNEL;
     const view = (state: "Open" | "Closed", escrow: string) => ({ id, state, expiry: "100", escrow });
     const settle = {
@@ -690,7 +690,7 @@ describe("promotion rule witnesses", () => {
     expect(row?.terminal).not.toBe("ComputeChannel.Settled");
   });
 
-  it("counts the outside reader hex spellings as one channel", () => {
+  it("counts the lower case, upper case and unprefixed spellings of one channel id as one channel", () => {
     const body = "a".repeat(64);
     const subset = gs07Subset([
       oneSettled("0x" + body, "100"),

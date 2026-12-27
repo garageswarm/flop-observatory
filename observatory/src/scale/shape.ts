@@ -589,7 +589,36 @@ export const REVIEWED: readonly ReviewedShape[] = Object.freeze([
     "shapeSha256": "0528373c5d66ce2f6cc964818a2dc969d238b7004eae0b1c20a9d4c721aaece8",
     "shapeFile": "shapes/flop-testnet-1014057.json"
   }),
+  // Carrier block 1769695 still executed 1014057. First execution block is 1769696.
+  // The boundary and the metadata were sampled from one node, with no independent consensus or finality proof.
+  Object.freeze({
+    "specName": "flop-testnet",
+    "specVersion": 1014058,
+    "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+    "metadataBytes": 524440,
+    "metadataSha256": "55a6acd2ef7620dac32a8757fbf3184dc1cb5cb9ffffc4c3261171e3e54785cf",
+    "shapeSha256": "d6f657bcdefabb3affc919cf0cd8cb4204e250a564f60d7a5984ace162d6ba05",
+    "shapeFile": "shapes/flop-testnet-1014058.json"
+  }),
 ]);
+
+/** One review of the ComputeChannel.Channels decoder for one runtime, bound to that runtime's metadata and shape. */
+export type ChannelDecoderApproval = Readonly<{
+  genesisHash: string;
+  specName: string;
+  specVersion: number;
+  metadataSha256: string;
+  shapeSha256: string;
+  /** The sha256 of the review itself: what tells a full record from one that lost detail. */
+  reviewSha256: string;
+}>;
+
+/**
+ * The reviewed channel decoders, for the testnet runtimes that need one (channelDecoderApproved in
+ * src/scale/block.ts). A line of REVIEWED admits a runtime. It does not say that a channel record of that
+ * runtime is complete, so that is a second list. Empty: no such review exists.
+ */
+export const REVIEWED_CHANNEL_DECODERS: readonly ChannelDecoderApproval[] = Object.freeze([]);
 
 /** A fresh copy of a reviewed line: the one way a line leaves src/scale, so a write to an answer changes no line. */
 export function reviewedCopy(r: ReviewedShape): ReviewedShape {

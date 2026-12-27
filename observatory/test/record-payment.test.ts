@@ -12,10 +12,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY } from "../src/channel-cost/recordings.js";
+import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY, readBlocks } from "../src/channel-cost/recordings.js";
+import { feeLevel } from "../src/fee-level.js";
 import { READ_ONLY_RPC_METHODS, attemptLog, resetAttempts } from "../src/guard.js";
 import { checkPayment } from "../src/payment-check.js";
 import {
+  type PaymentPlanner,
   TESTNET_RPC_URL,
   defaultPlanner,
   parseRecordPaymentArgs,
@@ -33,6 +35,9 @@ import { DEVNET_RPC_URL } from "../src/rpc-address.js";
 import type { Transport } from "../src/transport.js";
 import { UPGRADE_KEYS } from "../src/upgrade-watch.js";
 import { network, type Reply } from "./helpers/answering.js";
+import { type SavedRun, readRuns, writeRuns } from "./helpers/payment-bundle.js";
+import { hexOf, markerOf } from "./helpers/scale-write.js";
+import { STAGED, stage1014058 } from "./helpers/staged-1014058.js";
 
 const OBS_ROOT = new URL("../", import.meta.url).pathname;
 const FIXTURES_DIR = join(OBS_ROOT, "fixtures");
@@ -96,6 +101,11 @@ function loadFixtureWorld(fixtureName: string, height: number, channel: string):
   const parentHash = header.parentHash;
   const finalizedHead = answers.get(JSON.stringify(["chain_getFinalizedHead", []])) as string;
   answers.set(JSON.stringify(["state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, parentHash]]), null);
+  // The fixtures were recorded before the parent's marker was asked for. Parent and block ran one runtime.
+  answers.set(
+    JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, parentHash]]),
+    answers.get(JSON.stringify(["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, blockHash]])),
+  );
   answers.set(JSON.stringify(["chain_getBlockHash", [height - 1]]), parentHash);
   if (!answers.has(JSON.stringify(["chain_getHeader", [finalizedHead]]))) {
     answers.set(JSON.stringify(["chain_getHeader", [finalizedHead]]), {
@@ -294,11 +304,14 @@ describe("flop-observatory record-payment", () => {
         ["state_getMetadata", [world.parentHash]],
         ["state_getRuntimeVersion", [world.parentHash]],
         ["state_getStorage", [NEXT_FEE_MULTIPLIER_KEY, world.parentHash]],
+        ["state_getStorage", [UPGRADE_KEYS.lastRuntimeUpgrade, world.parentHash]],
       ]);
 
       const tape = readFileSync(join(out, "runs/parent-metadata/tape.jsonl"), "utf8").trimEnd().split("\n");
-      expect(JSON.parse(tape.at(-1)!)).toMatchObject({ seq: 2, answer: { result: parentValue },
+      expect(JSON.parse(tape.at(-2)!)).toMatchObject({ seq: 2, answer: { result: parentValue },
         request: { method: "state_getStorage", params: [NEXT_FEE_MULTIPLIER_KEY, world.parentHash] } });
+      expect(JSON.parse(tape.at(-1)!)).toMatchObject({ seq: 3, answer: { result: world.lastRuntimeUpgradeHex },
+        request: { method: "state_getStorage", params: [UPGRADE_KEYS.lastRuntimeUpgrade, world.parentHash] } });
       const chanList = JSON.parse(readFileSync(join(out, "lists/channel.json"), "utf8")) as {
         calls: { method: string; params: unknown[] }[];
       };
@@ -1079,5 +1092,394 @@ describe("flop-observatory record-payment", () => {
     const sameKeys = await runWithExtraPhase((ext) => ext);
     expect(settledExt).toBeGreaterThanOrEqual(0);
     expect(sameKeys.length).toBeGreaterThan(otherKeys.length);
+  });
+});
+
+describe("flop-observatory record-payment in the first block after an upgrade", () => {
+  type Call = [method: string, ...params: unknown[]];
+  interface Options {
+    answer?: (method: string, params: unknown[]) => Reply | undefined;
+    channel?: string | null;
+    voucher?: boolean;
+    planner?: PaymentPlanner;
+    /** The stage, counted from 1, whose socket does not open. */
+    unopened?: number;
+  }
+  const SAVED = join(FIXTURES_DIR, "testnet-1014049-note/bundles/settle-1064136");
+  const CHANNEL = "0xc4272da136f0381041cde93368f905a60902efa312189963546daa656adaac4e";
+  const AMOUNT = "8.4461530901499";
+  const MARKER = UPGRADE_KEYS.lastRuntimeUpgrade;
+  const GRANDPARENT = "0x" + "6a".repeat(32);
+  const STAGES = ["anchor", "head-header", "block", "parent-metadata", "channel"];
+  const EXTRA = ["grandparent-hash", "grandparent-metadata"];
+  const BAD_HASH = "grandparent-hash stage did not return a valid block hash";
+  const BAD_VERSION = "grandparent-metadata stage did not return a valid runtime version";
+  const BAD_METADATA = "grandparent-metadata stage did not return valid metadata bytes";
+
+  const saved = loadFixtureWorld("testnet-1014049-note/bundles/settle-1064136", 1064136, CHANNEL);
+  const { blockHash: BLOCK, parentHash: PARENT } = saved;
+  const CHANNEL_KEY = readRuns(SAVED).get("channel")!.calls[0]!.params[0] as string;
+  const base = checkPayment(SAVED, CHANNEL, AMOUNT);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const d of tempDirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  const key = (method: string, ...params: unknown[]): string => JSON.stringify([method, params]);
+  const version = (specVersion: number) => ({ ...(saved.answers.get(key("state_getRuntimeVersion", PARENT)) as object), specVersion });
+  const metadataOf = (specVersion: number): string =>
+    specVersion === 1014049 ? saved.metadataHex : hexOf(readFileSync(join(FIXTURES_DIR, `testnet-${specVersion}-candidate/metadata.scale`)));
+  /** A long answer as its digest, so a failing test prints a short line. */
+  const brief = (value: unknown): unknown => (typeof value === "string" && value.length > 200 ? sha256(value) : value);
+
+  function changed(world: RecordedPaymentWorld, ...changes: [at: string, answer: unknown][]): RecordedPaymentWorld {
+    return { ...world, answers: new Map([...world.answers, ...changes]) };
+  }
+  /** The saved payment in the first block that ran one runtime, after a parent that ran another. */
+  function upgrade(parent: number, own: number): RecordedPaymentWorld {
+    return changed(
+      saved,
+      [key("state_getStorage", MARKER, PARENT), markerOf(parent)],
+      [key("state_getStorage", MARKER, BLOCK), markerOf(own)],
+      [key("state_getRuntimeVersion", BLOCK), version(own)],
+      [key("state_getRuntimeVersion", PARENT), version(own)],
+      [key("state_getMetadata", PARENT), metadataOf(own)],
+      [key("chain_getBlockHash", saved.height - 2), GRANDPARENT],
+      [key("state_getRuntimeVersion", GRANDPARENT), version(parent)],
+      [key("state_getMetadata", GRANDPARENT), metadataOf(parent)],
+    );
+  }
+  /** The same payment at height 1, where block 0 is the parent, or at height 2, where it is the grandparent. */
+  function lowered(world: RecordedPaymentWorld, height: 1 | 2): RecordedPaymentWorld {
+    const first = height === 1 ? PARENT : GRANDPARENT;
+    const parentHash = height === 1 ? world.genesis : PARENT;
+    const answers = new Map([...world.answers].filter(([at]) => !at.startsWith('["chain_getBlockHash"')).map(([at, answer]) => [at.replace(first, world.genesis), answer] as const));
+    const header = { ...(answers.get(key("chain_getHeader", BLOCK)) as object), number: `0x${height}`, parentHash };
+    const body = answers.get(key("chain_getBlock", BLOCK)) as { block: object };
+    return changed(
+      { ...world, height, parentHash, answers },
+      [key("chain_getBlockHash", height - 1), parentHash],
+      [key("chain_getBlockHash", height), BLOCK],
+      [key("chain_getBlockHash", 0), world.genesis],
+      [key("chain_getHeader", BLOCK), header],
+      [key("chain_getBlock", BLOCK), { ...body, block: { ...body.block, header } }],
+    );
+  }
+
+  const up = upgrade(1014047, 1014049);
+  const parentMarker = (answer: unknown) => changed(up, [key("state_getStorage", MARKER, PARENT), answer]);
+  /** The finalized head is the parent, which the block stage and the head's own stage then both name. */
+  const headAtParent = {
+    ...changed(up, [key("chain_getFinalizedHead"), PARENT], [key("chain_getHeader", PARENT), { number: `0x${(up.height - 1).toString(16)}`, parentHash: GRANDPARENT }]),
+    finalizedHead: PARENT,
+  };
+
+  /** What the recorder asks without the two extra stages, in order. */
+  function usual({ height, blockHash, parentHash, finalizedHead }: RecordedPaymentWorld, channel = true): Call[] {
+    const reads: Call[] = [
+      ["chain_getBlockHash", 0],
+      ["chain_getFinalizedHead"],
+      ["chain_getBlockHash", height],
+      ["chain_getBlockHash", height - 1],
+      ["chain_getHeader", finalizedHead],
+      ["chain_getHeader", blockHash],
+      ["chain_getBlock", blockHash],
+      ["state_getStorage", SYSTEM_EVENTS_KEY, blockHash],
+      ["state_getStorage", MARKER, blockHash],
+      ["state_getRuntimeVersion", blockHash],
+      ["state_getMetadata", parentHash],
+      ["state_getRuntimeVersion", parentHash],
+      ["state_getStorage", NEXT_FEE_MULTIPLIER_KEY, parentHash],
+      ["state_getStorage", MARKER, parentHash],
+    ];
+    return channel ? [...reads, ["state_getStorage", CHANNEL_KEY, parentHash], ["state_getStorage", CHANNEL_KEY, blockHash]] : reads;
+  }
+  const extra = ({ height }: RecordedPaymentWorld, grandparent = GRANDPARENT): Call[] => [
+    ["chain_getBlockHash", height - 2],
+    ["state_getRuntimeVersion", grandparent],
+    ["state_getMetadata", grandparent],
+  ];
+
+  async function record(world: RecordedPaymentWorld, o: Options = {}) {
+    const out = join(makeTempDir("obs-rp-upgrade-"), "out");
+    const node = makeScriptedFactory(world, o.answer);
+    let stage = 0;
+    const result = await runRecordPayment(
+      (rpcUrl) => (++stage === o.unopened ? network(() => "silent", { rpcUrl, failOpen: true }).t : node.factory(rpcUrl)),
+      {
+        height: world.height,
+        out,
+        channel: o.channel === undefined ? CHANNEL : o.channel,
+        rpc: TESTNET_RPC_URL,
+        sourceSha: null,
+        voucher: o.voucher,
+        planner: o.planner,
+        clock: () => "2026-12-02T00:00:00.000Z",
+      },
+    );
+    return { out, result, asked: node.asked.map(({ method, params }): Call => [method, ...params]) };
+  }
+  type Recorded = Awaited<ReturnType<typeof record>>;
+  function expectKept({ out, result }: Recorded, stages: readonly string[]): void {
+    expect(result.code, result.reason).toBe(EXIT.ok);
+    expect(result.summary!.runs).toEqual(stages);
+    expect(readdirSync(join(out, "runs")).sort()).toEqual([...stages].sort());
+    expect(readdirSync(join(out, "lists")).sort()).toEqual(stages.map((name) => `${name}.json`).sort());
+  }
+  function expectDropped({ out, result }: Recorded, reason: string): void {
+    expect(result).toEqual({ code: EXIT.crashed, reason, summary: null });
+    expect(readdirSync(out)).toEqual([]);
+  }
+  const reply = (method: string, param: unknown, answer: Reply): Options => ({
+    answer: (m, params) => (m === method && params[0] === param ? answer : undefined),
+  });
+  const hashReply = (answer: Reply) => reply("chain_getBlockHash", up.height - 2, answer);
+  const versionReply = (answer: Reply) => reply("state_getRuntimeVersion", GRANDPARENT, answer);
+  const metadataReply = (answer: Reply) => reply("state_getMetadata", GRANDPARENT, answer);
+  /** A copy of a recording with its runs changed and every checksum made again. */
+  function savedAgain(out: string, change: (runs: Map<string, SavedRun>) => void): string {
+    const runs = readRuns(out);
+    change(runs);
+    return writeRuns(makeTempDir("obs-rp-again-"), runs);
+  }
+  const parentFacts = (p: typeof base) => [p.buyer, p.miner, p.escrowRaw, p.minerPaidRaw, p.matchesExpected];
+
+  it.each([
+    [1014047, 1014049],
+    [1014049, 1014057],
+  ])("records the grandparent's hash, version and metadata after the channel: %i, then %i", async (parent, own) => {
+    const world = upgrade(parent, own);
+    const r = await record(world);
+    expectKept(r, [...STAGES, ...EXTRA]);
+    expect(r.asked).toEqual([...usual(world), ...extra(world)]);
+    const runs = readRuns(r.out);
+    expect(EXTRA.map((name) => runs.get(name)!.calls.map((c) => brief(c.result)))).toEqual([[GRANDPARENT], [version(parent), sha256(metadataOf(parent))]]);
+  });
+
+  it("asks for the finalized head's header as before when that head is the parent", async () => {
+    const r = await record(headAtParent);
+    expectKept(r, [...STAGES, ...EXTRA]);
+    expect(r.asked).toEqual([...usual(headAtParent), ...extra(headAtParent)]);
+    expect(r.asked.filter(([method, at]) => method === "chain_getHeader" && at === PARENT)).toHaveLength(1);
+  });
+
+  it("asks for block 0 again at height 2 and keeps the recording", async () => {
+    const world = lowered(up, 2);
+    const r = await record(world);
+    expectKept(r, [...STAGES, ...EXTRA]);
+    expect(r.asked).toEqual([...usual(world), ...extra(world, world.genesis)]);
+    expect(r.asked.filter(([method, at]) => method === "chain_getBlockHash" && at === 0)).toHaveLength(2);
+    expect(checkPayment(r.out, CHANNEL, AMOUNT)).toMatchObject({ height: 2, buyer: base.buyer, miner: base.miner });
+    expect(() => feeLevel(r.out)).toThrow("ambiguous recorded answer for chain_getBlockHash");
+    expect(feeLevel(savedAgain(r.out, (runs) => runs.delete("grandparent-hash")))).toMatchObject({ height: 2, block: BLOCK });
+  });
+
+  it.each([
+    ["a later reviewed runtime at the parent", upgrade(1014057, 1014049)],
+    ["a channel whose record is gone after the block", changed(up, [key("state_getStorage", CHANNEL_KEY, BLOCK), null])],
+  ])("runs both stages for %s", async (_name, world) => {
+    const r = await record(world);
+    expectKept(r, [...STAGES, ...EXTRA]);
+    expect(r.asked).toEqual([...usual(world), ...extra(world)]);
+  });
+
+  it("keeps the recording when the node gives the parent's own hash for the grandparent", async () => {
+    const world = changed(up, [key("chain_getBlockHash", up.height - 2), PARENT]);
+    const r = await record(world);
+    expectKept(r, [...STAGES, ...EXTRA]);
+    expect(r.asked).toEqual([...usual(world), ...extra(world, PARENT)]);
+  });
+
+  const silentPlan: PaymentPlanner = { ...defaultPlanner, parentMetadata: (at) => defaultPlanner.parentMetadata(at).filter((c) => c.params[0] !== MARKER) };
+  it.each<[name: string, world: RecordedPaymentWorld, options?: Options, requests?: Call[]]>([
+    ["no channel is given", up, { channel: null }, usual(up, false)],
+    ["the parent ran the block's own runtime", parentMarker(markerOf(1014049))],
+    ["the parent ran a runtime that is not reviewed", parentMarker(markerOf(1014050))],
+    ["the parent ran 1014058, whose review is open", parentMarker(markerOf(STAGED))],
+    ["the parent ran 1014058 with a made up review", parentMarker(markerOf(STAGED))],
+    ["the parent's marker gives another name and version", parentMarker(markerOf(1014047, "Flop-testnet"))],
+    ["the parent's marker gives another name only", parentMarker(markerOf(1014049, "Flop-testnet"))],
+    ["the parent has no marker", parentMarker(null)],
+    ["the parent's marker is no hex bytes", parentMarker("0x123")],
+    ["the plan does not ask for the parent's marker", up, { planner: silentPlan }, usual(up).filter(([, at, block]) => at !== MARKER || block !== PARENT)],
+    ["the channel has no record at the parent", changed(up, [key("state_getStorage", CHANNEL_KEY, PARENT), null])],
+    ["the block is block 1", lowered(up, 1)],
+  ])("asks only the earlier requests when %s", async (name, world, options = {}, requests = usual(world)) => {
+    if (name.endsWith("a made up review")) stage1014058();
+    const r = await record(world, options);
+    expectKept(r, options.channel === null ? STAGES.slice(0, -1) : STAGES);
+    expect(r.asked).toEqual(requests);
+  });
+
+  it("stops before the parent's metadata when the block's marker has another name", async () => {
+    const world = changed(up, [key("state_getStorage", MARKER, BLOCK), markerOf(1014049, "Flop-testnet")]);
+    const r = await record(world);
+    expectDropped(r, "no reviewed runtime: the block's LastRuntimeUpgrade names spec \"Flop-testnet\" 1014049, which no reviewed line names");
+    expect(r.asked).toEqual(usual(world).slice(0, 10));
+  });
+
+  it.each([
+    ["block", "without an upgrade", BLOCK, parentMarker(markerOf(1014049)), STAGES, []],
+    ["parent", "without an upgrade", PARENT, parentMarker(markerOf(1014049)), STAGES, []],
+    ["block", "after an upgrade", BLOCK, up, [...STAGES, ...EXTRA], extra(up)],
+    ["parent", "after an upgrade", PARENT, up, [...STAGES, ...EXTRA], extra(up)],
+  ])("keeps a version answer at the %s, %s, that it refuses at the grandparent", async (stage, _when, at, world, stages, more) => {
+    for (const bad of [{ ...version(1014049), specName: "" }, version(-1)]) {
+      const r = await record(changed(world, [key("state_getRuntimeVersion", at), bad]));
+      expectKept(r, stages);
+      expect(r.asked).toEqual([...usual(world), ...more]);
+      const run = readRuns(r.out).get(stage === "block" ? "block" : "parent-metadata")!;
+      expect(run.calls.find((c) => c.method === "state_getRuntimeVersion")!.result).toEqual(bad);
+    }
+  });
+
+  it.each<[string, unknown]>([
+    ["null", null],
+    ["in upper case digits", GRANDPARENT.replaceAll("a", "A")],
+    ["without 0x", GRANDPARENT.slice(2)],
+    ["behind a blank", ` ${GRANDPARENT}`],
+    ["one digit short", GRANDPARENT.slice(0, -1)],
+    ["one digit long", `${GRANDPARENT}a`],
+    ["a number", 1064134],
+    ["a list that holds the hash", [GRANDPARENT]],
+  ])("refuses a grandparent hash that is %s", async (_name, result) => {
+    const r = await record(up, hashReply({ result }));
+    expectDropped(r, BAD_HASH);
+    expect(r.asked).toEqual([...usual(up), ...extra(up).slice(0, 1)]);
+  });
+
+  it.each<[string, unknown]>([
+    ["null", null],
+    ["a list", ["flop-testnet", 1014047]],
+    ["no name", { specVersion: 1014047 }],
+    ["an empty name", { specName: "", specVersion: 1014047 }],
+    ["a name of spaces", { specName: "   ", specVersion: 1014047 }],
+    ["a name of a tab and a line feed", { specName: "\t\n", specVersion: 1014047 }],
+    ["a name of a no-break space", { specName: "\u00a0", specVersion: 1014047 }],
+    ["a number as the name", { specName: 1014047, specVersion: 1014047 }],
+    ["no version", { specName: "flop-testnet" }],
+    ["text as the version", { specName: "flop-testnet", specVersion: "1014047" }],
+    ["version -1", { specName: "flop-testnet", specVersion: -1 }],
+    ["version 1.5", { specName: "flop-testnet", specVersion: 1.5 }],
+    ["a version one above 32 bits", { specName: "flop-testnet", specVersion: 4294967296 }],
+  ])("refuses a grandparent version answer with %s", async (_name, result) => {
+    const r = await record(up, versionReply({ result }));
+    expectDropped(r, BAD_VERSION);
+    expect(r.asked).toEqual([...usual(up), ...extra(up)]);
+  });
+
+  it.each<[string, unknown]>([
+    ["version 0", { specName: "flop-testnet", specVersion: 0 }],
+    ["the largest version of 32 bits", { specName: "flop-testnet", specVersion: 4294967295 }],
+    ["blanks around the name", { specName: " flop-testnet ", specVersion: 1014047 }],
+    ["an unknown member", { specName: "flop-testnet", specVersion: 1014047, note: null }],
+    ["the block's own version", { specName: "flop-testnet", specVersion: 1014049 }],
+  ])("keeps a grandparent version answer with %s", async (_name, result) => {
+    const r = await record(up, versionReply({ result }));
+    expectKept(r, [...STAGES, ...EXTRA]);
+    expect(readRuns(r.out).get("grandparent-metadata")!.calls[0]!.result).toEqual(result);
+  });
+
+  it.each<[string, unknown]>([
+    ["null", null],
+    ["empty text", ""],
+    ["0x alone", "0x"],
+    ["text that is no hex", "not-hex"],
+    ["an odd number of digits", "0x123"],
+    ["in upper case digits", "0xAB"],
+    ["a number", 123],
+    ["true", true],
+    ["an empty list", []],
+    ["a list that holds bytes", ["0x00"]],
+    ["an empty object", {}],
+  ])("refuses grandparent metadata that is %s", async (_name, result) => {
+    const r = await record(up, metadataReply({ result }));
+    expectDropped(r, BAD_METADATA);
+    expect(r.asked).toEqual([...usual(up), ...extra(up)]);
+  });
+
+  it("names the version answer first when it refuses both", async () => {
+    const r = await record(changed(up, [key("state_getRuntimeVersion", GRANDPARENT), null], [key("state_getMetadata", GRANDPARENT), null]));
+    expectDropped(r, BAD_VERSION);
+  });
+
+  // The transport's time limit here is 50 ms. No right answer ever follows a bad one, so the clock decides nothing.
+  const nodeError: Reply = { error: { code: -32000, message: "the node gives no answer" } };
+  it.each<[name: string, options: Options, stage: string, call: number, requests: number]>([
+    ["the hash request gets an error", hashReply(nodeError), "grandparent-hash", 0, 1],
+    ["the hash request gets bytes that are not JSON", hashReply({ raw: () => "not JSON" }), "grandparent-hash", 0, 1],
+    ["the hash request gets an answer without an id", hashReply({ raw: () => JSON.stringify({ jsonrpc: "2.0", result: GRANDPARENT }) }), "grandparent-hash", 0, 1],
+    ["the hash request gets the answer to another id", hashReply({ raw: (id) => JSON.stringify({ jsonrpc: "2.0", id: id + 1, result: GRANDPARENT }) }), "grandparent-hash", 0, 1],
+    ["the hash request gets neither result nor error", hashReply({ raw: (id) => JSON.stringify({ jsonrpc: "2.0", id }) }), "grandparent-hash", 0, 1],
+    ["the hash request gets no answer", hashReply("silent"), "grandparent-hash", 0, 1],
+    ["the version request gets an error", versionReply(nodeError), "grandparent-metadata", 0, 3],
+    ["the version request gets no answer", versionReply("silent"), "grandparent-metadata", 0, 3],
+    ["the metadata request gets an error", metadataReply(nodeError), "grandparent-metadata", 1, 3],
+    ["the metadata request gets no answer", metadataReply("silent"), "grandparent-metadata", 1, 3],
+  ])("drops the recording when %s", async (_name, options, stage, call, requests) => {
+    const r = await record(up, options);
+    expectDropped(r, `${stage}: tape.jsonl call ${call} failed`);
+    expect(r.asked).toEqual([...usual(up), ...extra(up).slice(0, requests)]);
+  });
+
+  it.each([
+    ["grandparent-hash", 6, 0],
+    ["grandparent-metadata", 7, 1],
+  ])("drops the recording when the socket of the %s stage does not open", async (stage, unopened, requests) => {
+    const r = await record(up, { unopened });
+    expectDropped(r, `${stage}: tape.jsonl call 0 failed`);
+    expect(r.asked).toEqual([...usual(up), ...extra(up).slice(0, requests)]);
+  });
+
+  it.each([
+    ["1014047, then 1014049", up],
+    ["1014049, then 1014057", upgrade(1014049, 1014057)],
+    ["1014047, then 1014049, with the parent as the finalized head", headAtParent],
+  ])("gives the payment check the parent's channel record: %s", async (_name, world) => {
+    expect(parentFacts(base)).not.toContain(null);
+    expect(base.matchesExpected).toBe(true);
+    const r = await record(world);
+    expect(parentFacts(checkPayment(r.out, CHANNEL, AMOUNT))).toEqual(parentFacts(base));
+    const without = checkPayment(savedAgain(r.out, (runs) => runs.delete("grandparent-metadata")), CHANNEL, AMOUNT);
+    expect(parentFacts(without)).toEqual([null, null, null, null, null]);
+  });
+
+  it("leaves the parent's record unknown when the metadata is another one", async () => {
+    const r = await record(up, metadataReply({ result: "0x00" }));
+    expectKept(r, [...STAGES, ...EXTRA]);
+    const read = checkPayment(r.out, CHANNEL, AMOUNT);
+    expect(parentFacts(read)).toEqual([null, null, null, null, null]);
+    for (const evidence of [read.fieldEvidence.buyer, read.fieldEvidence.miner, read.fieldEvidence.escrowRaw]) {
+      expect(evidence).toContain(`ComputeChannel.Channels seq 0 at ${PARENT} withheld: read not recorded`);
+    }
+    const others = (p: typeof base) => [p.status, p.hash, p.height, p.reportedMinerRaw, p.grossSettlementRaw, p.fees.map((f) => [f.kind, f.raw, f.event, f.payer]), p.channelAfter];
+    expect(others(read)).toEqual(others(base));
+  });
+
+  it("lets channel-cost pair the metadata with its own version", async () => {
+    const good = await record(up);
+    const other = await record(up, metadataReply({ result: "0x00" }));
+    for (const r of [good, other]) expect(readBlocks(r.out).map((b) => [b.hash, b.specVersion])).toEqual([[BLOCK, 1014049]]);
+    const contradicting = await record(changed(up, [key("state_getRuntimeVersion", GRANDPARENT), version(1014049)], [key("state_getMetadata", GRANDPARENT), "0x00"]));
+    expectKept(contradicting, [...STAGES, ...EXTRA]);
+    expect(() => readBlocks(contradicting.out)).toThrow("conflicting runtime metadata");
+    expect(readBlocks(savedAgain(good.out, () => {}))).toHaveLength(1);
+    expect(() => readBlocks(savedAgain(good.out, (runs) => runs.get("grandparent-metadata")!.calls.shift()))).toThrow("conflicting runtime metadata");
+  });
+
+  it("runs both stages before the voucher stages, whose requests stay the same", async () => {
+    const VOUCHER = ["voucher-state", "voucher-instruments"];
+    const decode = vi.spyOn(scaleBlock, "decodeStorageValue");
+    const answer: Options["answer"] = (method, params) => (method === "state_getStorage" && !up.answers.has(key(method, ...params)) ? { result: null } : undefined);
+    const r = await record(up, { voucher: true, answer });
+    expectKept(r, [...STAGES, ...EXTRA, ...VOUCHER]);
+    expect(r.asked.slice(0, 19)).toEqual([...usual(up), ...extra(up)]);
+    const unreviewed = await record(parentMarker(markerOf(1014050)), { voucher: true, answer });
+    expectKept(unreviewed, [...STAGES, ...VOUCHER]);
+    for (const name of VOUCHER) {
+      expect(readFileSync(join(r.out, "lists", `${name}.json`), "utf8")).toBe(readFileSync(join(unreviewed.out, "lists", `${name}.json`), "utf8"));
+    }
+    expect(decode.mock.calls.filter(([input]) => input.pallet === "ComputeChannel")).toHaveLength(0);
   });
 });

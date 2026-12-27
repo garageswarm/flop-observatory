@@ -1,7 +1,6 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, readBoundedText } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON, UNPARSED } from "./exact-integer-json.mjs";
+import { isMain } from "./is-main.mjs";
 
 const RAW_PER_FLOP = 1000000000000000000n;
 const explorerSchema = {
@@ -46,6 +45,8 @@ function renderRows(text, price, schema) {
   const rows = bare ? decoded : decoded?.data;
   if (!Array.isArray(rows)) throw Error("saved channels must be a JSON array or a data envelope");
   const rowSchema = bare ? schema : explorerSchema;
+  // An empty answer is what the saved response holds, not proof that no channel exists.
+  if (rows.length === 0) return ["UNKNOWN (no rows in saved response)"];
   return rows.map((row, index) => renderRow(row, `Row ${index + 1}: `, price, rowSchema));
 }
 
@@ -86,10 +87,10 @@ export function runChannelsReader(args, stdout, stderr) {
     stderr.write(error instanceof BoundedJsonRefusal ? `${BOUNDED_JSON_REFUSAL}\n` : "Refused: expected a readable saved channels body.\n");
     return 2;
   }
-  if (lines.length) stdout.write(lines.join("\n") + "\n");
+  stdout.write(lines.join("\n") + "\n");
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runChannelsReader(process.argv.slice(2), process.stdout, process.stderr);
 }

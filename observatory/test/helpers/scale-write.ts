@@ -93,3 +93,8 @@ export function metadata(types: TypeSpec[], pallets: PalletSpec[], extrinsic = {
     compact(runtime),
   );
 }
+
+export const hexOf = (bytes: Uint8Array): string => "0x" + Buffer.from(bytes).toString("hex");
+/** A System.LastRuntimeUpgrade record: the spec version as a compact number, then the spec name. */
+export const markerBytes = (version: number, name = "flop-testnet"): Uint8Array => cat(compact(version), str(name));
+export const markerOf = (version: number, name?: string): string => hexOf(markerBytes(version, name));

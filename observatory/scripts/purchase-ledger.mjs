@@ -2,7 +2,7 @@ import {
   closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readSync, realpathSync, writeSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import {
   assertBoundedJsonText,
   BOUNDED_JSON_REFUSAL,
@@ -12,6 +12,7 @@ import {
 } from "./bounded-json.mjs";
 import { exactInteger, parseExactJSON } from "./exact-integer-json.mjs";
 import { renderFaucetLimits } from "./faucet-limits.mjs";
+import { isMain } from "./is-main.mjs";
 
 const unknown = "UNKNOWN";
 const channelId = /^0x[0-9a-f]{64}(?![\s\S])/;
@@ -278,6 +279,6 @@ export function runPurchaseLedger(args, _stdout, stderr, between = undefined) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = runPurchaseLedger(process.argv.slice(2), process.stdout, process.stderr);
 }

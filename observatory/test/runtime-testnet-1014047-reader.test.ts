@@ -481,11 +481,12 @@ describe("flop-testnet 1014047 decoder row, changed HwCalibration events, and pa
         planner: {
           ...defaultPlanner,
           parentMetadata(parentHash) {
-            // Replay the two reads actually made. Check the current plan adds only the new exact-parent read.
+            // Replay the two reads actually made. Check the current plan adds only the two later exact-parent reads.
             const current = defaultPlanner.parentMetadata(parentHash);
-            const historical = current.slice(0, -1);
+            const historical = current.slice(0, -2);
             expect(historical).toEqual(JSON.parse(readPkg(`${job.fixture}/lists/parent-metadata.json`)).calls);
-            expect(current.at(-1)).toMatchObject({ method: "state_getStorage", params: [NEXT_FEE_MULTIPLIER_KEY, parentHash] });
+            expect(current.at(-2)).toMatchObject({ method: "state_getStorage", params: [NEXT_FEE_MULTIPLIER_KEY, parentHash] });
+            expect(current.at(-1)).toMatchObject({ method: "state_getStorage", params: [UPGRADE_KEYS.lastRuntimeUpgrade, parentHash] });
             return historical;
           },
         },

@@ -2,6 +2,7 @@ import { heightFromText } from "./height.js";
 import { eventsInBlock } from "./extrinsic-events.js";
 import { compareFeeSplit, FEE_BASELINE, renderFeeSplit } from "./fee-split.js";
 // All assertions here describe answers in one recorded RPC exchange.
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +11,7 @@ import { NATIVE_TOKEN_DECIMALS, units } from "./units.js";
 import { parseZoned } from "./strict.js";
 import { NEXT_FEE_MULTIPLIER_KEY, SYSTEM_EVENTS_KEY } from "./channel-cost/recordings.js";
 import { readAnsweredRecording, type AnsweredCall, type RecordRun } from "./recording-reader.js";
-import { decodeBlockEvents, escrowAccountOf, runtimeOfBlock } from "./scale/block.js";
+import { REVIEWED_CHANNEL_DECODERS, STATE_CLEANUP_VERSION, channelDecoderApproved, decodeBlockEvents, escrowAccountOf, reviewedGenesisOf, runtimeOfBlock } from "./scale/block.js";
 import { UPGRADE_KEYS } from "./upgrade-watch.js";
 import {
   checkPaymentVoucher,
@@ -144,22 +145,23 @@ export function classifyParty(account: unknown, parentRecord: { agent: string; m
   if (account === parentRecord.miner) return "miner";
   return "another account";
 }
+/** The parent block a party's role is read at, and why its channel record gives no party when it does not. */
+interface RoleContext {
+  parentHash: string;
+  noRecord: string | null;
+}
 function roleEvidence(
   role: PartyRole | null,
   beneficiary: string,
   parentRecord: { agent: string; miner: string; seq?: number } | null,
-  roleContext?: { parentHash: string; channelCallSeq: number | null },
+  roleContext?: RoleContext,
 ): string {
   if (role !== null) {
     return roleContext && parentRecord?.seq !== undefined
       ? "ComputeChannel.Channels seq " + parentRecord.seq + " at " + roleContext.parentHash
       : "parent channel record";
   }
-  if (parentRecord === null) {
-    return roleContext && roleContext.channelCallSeq !== null
-      ? "ComputeChannel.Channels seq " + roleContext.channelCallSeq + " at " + roleContext.parentHash + " returned null"
-      : "no parent channel record";
-  }
+  if (parentRecord === null) return roleContext?.noRecord ?? "no parent channel record";
   if (parentRecord.agent === parentRecord.miner && beneficiary === parentRecord.agent) {
     return "ambiguous beneficiary identity: parent channel record names one account as both agent and miner";
   }
@@ -175,7 +177,7 @@ export function pairIssuances(
   events: readonly EventItem[],
   sourceSeq: number,
   parentRecord: { agent: string; miner: string; seq?: number } | null,
-  roleContext?: { parentHash: string; channelCallSeq: number | null },
+  roleContext?: RoleContext,
 ): PaymentIssuance[] {
   return pairIndexedIssuances(events, eventIndices(events, "unknown"), sourceSeq, parentRecord, roleContext);
 }
@@ -185,7 +187,7 @@ function pairIndexedIssuances(
   indices: ReadonlyMap<EventItem, number | null>,
   sourceSeq: number,
   parentRecord: { agent: string; miner: string; seq?: number } | null,
-  roleContext?: { parentHash: string; channelCallSeq: number | null },
+  roleContext?: RoleContext,
 ): PaymentIssuance[] {
   function parseIssued(e: EventItem) {
     if (e.event !== "Issued" || (e.pallet !== "Assets" && e.pallet !== "Ledger")) return null;
@@ -329,6 +331,53 @@ export function answerCall(calls: AnsweredCall[], method: string, ...params: unk
 function answer(calls: AnsweredCall[], method: string, ...params: unknown[]) {
   return answerCall(calls, method, ...params)?.result;
 }
+/** The calls in groups of one key, groups and calls in their recorded order. */
+function grouped(calls: readonly AnsweredCall[], keyOf: (c: AnsweredCall) => string): AnsweredCall[][] {
+  const groups = new Map<string, AnsweredCall[]>();
+  for (const c of calls) {
+    const group = groups.get(keyOf(c));
+    if (group === undefined) groups.set(keyOf(c), [c]);
+    else group.push(c);
+  }
+  return [...groups.values()];
+}
+
+/** Whether one run answered a request more than once. */
+const twiceInOneRun = (calls: readonly AnsweredCall[]): boolean => new Set(calls.map((c) => c.attemptName)).size !== calls.length;
+
+/**
+ * The calls of the runs on testnet. A run whose own genesis answer names another chain is left out whole,
+ * so it can neither fill a gap nor cause a conflict here. A run without a genesis answer belongs to
+ * testnet's, and testnet's own answer counts once. An answer that is no genesis hash (null, upper case,
+ * no 0x) names no chain, so it proves no run foreign: that run stays with all its calls, and its answer
+ * beside testnet's is a second one, which the check refuses. With no run that names testnet nothing is
+ * left out, and the checks that follow refuse.
+ */
+function testnetCalls(calls: readonly AnsweredCall[]): AnsweredCall[] {
+  const testnet = reviewedGenesisOf("flop-testnet");
+  const genesis = calls.filter((c) => c.method === "chain_getBlockHash" && c.params.length === 1 && c.params[0] === 0);
+  const ours = genesis.filter((c) => c.result === testnet);
+  if (ours.length === 0) return [...calls];
+  const namesAnother = (c: AnsweredCall): boolean => typeof c.result === "string" && hashPattern.test(c.result) && c.result !== testnet;
+  const kept = new Set(genesis.filter((c) => !namesAnother(c)).map((c) => c.attemptName));
+  const elsewhere = new Set(genesis.map((c) => c.attemptName).filter((run) => !kept.has(run)));
+  return calls.filter((c) => !elsewhere.has(c.attemptName) && (c === ours[0] || !ours.includes(c)));
+}
+
+/**
+ * The calls with equal answers of separate runs to one request counted once, and the runs that hold each
+ * call kept. Different answers of separate runs all stay, and so does every answer to a request that one
+ * run holds twice.
+ */
+function countedOnce(calls: readonly AnsweredCall[]): { calls: AnsweredCall[]; runsOf: Map<AnsweredCall, string[]> } {
+  const runsOf = new Map<AnsweredCall, string[]>();
+  for (const rows of grouped(calls, (c) => JSON.stringify([c.method, c.params]))) {
+    const same = twiceInOneRun(rows) ? rows.map((c) => [c]) : grouped(rows, (c) => JSON.stringify(c.result));
+    for (const equal of same) runsOf.set(equal[0]!, equal.map((c) => c.attemptName));
+  }
+  return { calls: calls.filter((c) => runsOf.has(c)), runsOf };
+}
+
 function height(value: unknown) {
   const n = record(value).number;
   const parsed = heightFromText(n);
@@ -364,7 +413,9 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
   if (feeBaseline !== undefined && feeBaseline !== FEE_BASELINE) throw Error("unknown fee split baseline");
   if (!hashPattern.test(channel)) throw Error("expected a 32-byte channel ID");
   const expected = expectedRaw(amount);
-  const { calls, endpoints, times } = paymentCalls(dir);
+  const recording = paymentCalls(dir);
+  const { endpoints, times } = recording;
+  const { calls, runsOf } = countedOnce(testnetCalls(recording.calls));
   const vectors = calls.filter(c => c.method === "state_getStorage" && c.params[0] === SYSTEM_EVENTS_KEY);
   if (vectors.length !== 1) throw Error("expected a single recorded block event vector");
   const vector = vectors[0]!, hash = vector.params[1];
@@ -477,20 +528,56 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     lastRuntimeUpgrade: marker,
     shapeText,
   };
-  const channelMatchesAt = (targetHash: string) =>
-    matchStorageReadAt(calls, pin, "ComputeChannel", "Channels", [hex(channel)], targetHash);
+  const channelMatchesAt = (targetHash: string, readPin = pin) =>
+    matchStorageReadAt(calls, readPin, "ComputeChannel", "Channels", [hex(channel)], targetHash);
+  // The parent's record is in the encoding of the runtime that executed the parent, which its own marker names.
+  // A recording without that marker is read with the payment block's, up to the state cleanup runtime.
+  function parentReadPin(): { pin: typeof pin } | { withheld: string } {
+    const markers = calls.filter((c) => c.method === "state_getStorage" && c.params.length === 2 && c.params[0] === UPGRADE_KEYS.lastRuntimeUpgrade && c.params[1] === parent);
+    if (twiceInOneRun(markers)) throw Error("ambiguous recorded answer for state_getStorage");
+    if (markers.length > 1) return { withheld: "conflicting evidence" };
+    if (markers.length === 0) return specVersion >= STATE_CLEANUP_VERSION ? { withheld: "unsupported record shape" } : { pin };
+    const result = markers[0]!.result;
+    if (result === null) return { withheld: "storage returned no value" };
+    if (typeof result !== "string" || !/^0x(?:[0-9a-f]{2})+$/.test(result)) return { withheld: "invalid recorded data" };
+    const parentRuntime = runtimeOfBlock(hex(result), pin.genesisHash);
+    if (!parentRuntime.found) return { withheld: parentRuntime.named === null ? "invalid recorded data" : "runtime not reviewed" };
+    const line = parentRuntime.reviewed;
+    if (!channelDecoderApproved(line, REVIEWED_CHANNEL_DECODERS)) return { withheld: "unsupported record shape" };
+    if (line.specVersion === specVersion) return { pin };
+    // Another runtime wrote it. Its metadata is known by its digest, wherever this recording read it. A request
+    // for metadata with two answers is refused, or the answer that fits would hide the other one. Every answer
+    // is read before one is taken, so one that is no hex bytes refuses on either side of the one that fits.
+    const reads = line.specVersion >= STATE_CLEANUP_VERSION ? [] : calls.filter((c) => c.method === "state_getMetadata");
+    for (const rows of grouped(reads, (c) => JSON.stringify(c.params))) answerCall(rows, "state_getMetadata", ...rows[0]!.params);
+    const own = reads.filter((c) => createHash("sha256").update(hex(c.result)).digest("hex") === line.metadataSha256).at(0);
+    if (own === undefined) return { withheld: "read not recorded" };
+    return { pin: { specName: line.specName, specVersion: line.specVersion, genesisHash: line.genesisHash, metadata: hex(own.result),
+      lastRuntimeUpgrade: hex(result), shapeText: read(join(root, line.shapeFile)) } };
+  }
   const channelMatches = channelMatchesAt(parent);
-  if (channelMatches.length > 1) throw Error("ambiguous recorded answer for state_getStorage");
-  const hasChannelRead = channelMatches.length === 1;
+  if (twiceInOneRun(channelMatches.map((m) => m.call))) throw Error("ambiguous recorded answer for state_getStorage");
+  const hasChannelRead = channelMatches.length > 0;
   const parentAttemptName = hasChannelRead ? channelMatches[0]!.call.attemptName : null;
+  const parentRuns = new Set(channelMatches.flatMap((m) => runsOf.get(m.call) ?? []));
   let parentRecord: { agent: string; miner: string; escrow: string; seq: number; modelHash: string | null } | null = null;
-  let channelCallSeq: number | null = null;
-  if (hasChannelRead) {
-    const m = channelMatches[0]!;
-    if (m.badResult) throw Error("invalid recorded bytes");
-    if (!m.decoded.decoded) throw Error(m.decoded.refused);
-    channelCallSeq = m.call.seq;
-    if (m.decoded.stored) {
+  // Why the parent's channel read gives no record, or null when it gives one or there is no such read.
+  let noParentRecord: string | null = null;
+  if (channelMatches.length > 1) {
+    noParentRecord = "ComputeChannel.Channels at " + parent + ": conflicting evidence";
+  } else if (hasChannelRead) {
+    const recorded = channelMatches[0]!;
+    if (recorded.badResult) throw Error("invalid recorded bytes");
+    const parentRead = recorded.call.result === null ? { pin } : parentReadPin();
+    const m = "withheld" in parentRead ? undefined : parentRead.pin === pin ? recorded : channelMatchesAt(parent, parentRead.pin)[0];
+    const at = "ComputeChannel.Channels seq " + recorded.call.seq + " at " + parent;
+    if (m === undefined) {
+      noParentRecord = at + " withheld: " + ("withheld" in parentRead ? parentRead.withheld : "invalid recorded data");
+    } else if (!m.decoded.decoded) {
+      throw Error(m.decoded.refused);
+    } else if (!m.decoded.stored) {
+      noParentRecord = at + " returned null";
+    } else {
       const rec = record(m.decoded.value);
       if (
         typeof rec.agent !== "string" ||
@@ -510,7 +597,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
   const parentModelHashEvidence = !hasChannelRead
     ? "No parent ComputeChannel.Channels read in this recording."
     : parentRecord === null
-      ? "ComputeChannel.Channels seq " + channelCallSeq + " at " + parent + " returned null"
+      ? noParentRecord!
       : parentRecord.modelHash !== null
         ? "ComputeChannel.Channels seq " + parentRecord.seq + " at " + parent + ", model_hash"
         : "Missing or invalid ComputeChannel.Channels.model_hash at " + parent + ".";
@@ -543,11 +630,10 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
         escrow = { value: f.total, evidence: "System.Events seq " + vector.seq + ", event " + e.index + ", ComputeChannel.EscrowToppedUp.total" };
       }
     }
-    if (hasChannelRead && channelCallSeq !== null && openedEvents.length === 0) {
-      const nullPrefix = "ComputeChannel.Channels seq " + channelCallSeq + " at " + parent + " returned null; ";
-      buyer = { value: null, evidence: nullPrefix + buyer.evidence };
-      miner = { value: null, evidence: nullPrefix + miner.evidence };
-      escrow = { value: null, evidence: nullPrefix + escrow.evidence };
+    if (noParentRecord !== null && openedEvents.length === 0) {
+      buyer = { value: null, evidence: noParentRecord + "; " + buyer.evidence };
+      miner = { value: null, evidence: noParentRecord + "; " + miner.evidence };
+      escrow = { value: null, evidence: noParentRecord + "; " + escrow.evidence };
     }
   }
   const refundNames=["TimedOutRefunded","DegradedRefunded"];
@@ -588,7 +674,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
         role !== null
           ? "ComputeChannel.Channels seq " + parentRecord!.seq + " at " + parent
           : parentRecord === null
-            ? "ComputeChannel.Channels seq " + channelCallSeq + " at " + parent + " returned null"
+            ? noParentRecord!
             : "missing or ambiguous payer identity";
     }
   }
@@ -629,7 +715,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
       if (settledMixed) {
         issuancesEvidence = "Settlement extrinsic is shared with another channel; issuances cannot be attributed to this channel.";
       } else {
-        issuances = pairIndexedIssuances(settledGroup, indices, vector.seq, parentRecord, { parentHash: parent, channelCallSeq });
+        issuances = pairIndexedIssuances(settledGroup, indices, vector.seq, parentRecord, { parentHash: parent, noRecord: noParentRecord });
         issuancesEvidence =
           issuances.length > 0
             ? "System.Events seq " + vector.seq + ", extrinsic " + settledExtrinsic + ", " + issuances.length + " issuance(s) in the settlement extrinsic"
@@ -641,8 +727,8 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
   let transcriptCommitment: PaymentTranscriptCommitment | undefined;
   if (hasChannelRead) {
     const afterMatches = channelMatchesAt(hash);
-    const sameRunMatches = afterMatches.filter((m) => m.call.attemptName === parentAttemptName);
-    const otherRunMatches = afterMatches.filter((m) => m.call.attemptName !== parentAttemptName);
+    const sameRunMatches = afterMatches.filter((m) => runsOf.get(m.call)!.some((run) => parentRuns.has(run)));
+    const otherRunMatches = afterMatches.filter((m) => !sameRunMatches.includes(m));
     const unknownAfter = (evidence: string): PaymentChannelAfter => ({
       recordPresent: null,
       state: null,
@@ -658,20 +744,28 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
       retention: null,
       evidence,
     });
-    if (sameRunMatches.length === 0) {
+    const answerOf = (m: (typeof afterMatches)[number]) => JSON.stringify(m.call.result);
+    const conflicting = afterMatches.some((m) => afterMatches.some((o) => o.call.attemptName !== m.call.attemptName && answerOf(o) !== answerOf(m)));
+    if (twiceInOneRun(sameRunMatches.map((m) => m.call))) {
+      channelAfter = unknownAfter("Ambiguous recorded answer for ComputeChannel.Channels at " + hash + ".");
+      transcriptCommitment = unknownTranscript(channelAfter.evidence);
+    } else if (conflicting) {
+      channelAfter = unknownAfter("ComputeChannel.Channels at " + hash + ": conflicting evidence");
+      transcriptCommitment = unknownTranscript(channelAfter.evidence);
+    } else if (sameRunMatches.length === 0) {
       channelAfter = unknownAfter(
         otherRunMatches.length > 0
           ? "ComputeChannel.Channels read at " + hash + " is not in the parent channel run " + parentAttemptName + "."
           : "Missing ComputeChannel.Channels read at block hash " + hash + ".",
       );
       transcriptCommitment = unknownTranscript(channelAfter.evidence);
-    } else if (sameRunMatches.length > 1) {
-      channelAfter = unknownAfter("Ambiguous recorded answer for ComputeChannel.Channels at " + hash + ".");
-      transcriptCommitment = unknownTranscript(channelAfter.evidence);
     } else {
       const m = sameRunMatches[0]!;
       if (m.badResult) {
         channelAfter = unknownAfter("Invalid recorded bytes for ComputeChannel.Channels at " + hash + ".");
+        transcriptCommitment = unknownTranscript(channelAfter.evidence);
+      } else if (m.call.result !== null && !channelDecoderApproved(execution.reviewed, REVIEWED_CHANNEL_DECODERS)) {
+        channelAfter = unknownAfter("ComputeChannel.Channels seq " + m.call.seq + " at " + hash + " withheld: unsupported record shape");
         transcriptCommitment = unknownTranscript(channelAfter.evidence);
       } else if (!m.decoded.decoded) {
         channelAfter = unknownAfter("ComputeChannel.Channels at " + hash + " refused: " + m.decoded.refused);
@@ -740,7 +834,7 @@ export function checkPayment(dir: string, channel: string, amount?: string, rece
     issuances ??
     (!settled || settledMixed
       ? null
-      : pairIndexedIssuances(settledGroup, indices, vector.seq, parentRecord, { parentHash: parent, channelCallSeq }));
+      : pairIndexedIssuances(settledGroup, indices, vector.seq, parentRecord, { parentHash: parent, noRecord: noParentRecord }));
   const voucher = checkPaymentVoucher({
     calls,
     pin,

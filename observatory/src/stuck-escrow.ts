@@ -2,6 +2,9 @@
 // Reads saved recordings only (zero network access, zero signing). Enforces RULES.md single-page
 // key listing semantics ([prefix, count, null, F], count 1..1000, full count -> UNKNOWN), the
 // Closed escrow trap, and strict fail-closed handling for incomplete or undecodable records.
+// A listing shows the channels still in state. A channel removed from state leaves no trace in it, so
+// what one page holds is reported apart from the totals, and the totals stay UNKNOWN.
+import { createHash } from "node:crypto";
 import { JsonNumberToken } from "./json-number.js";
 import { heightFromText, isBoundedInteger } from "./height.js";
 import { lstatSync, readdirSync } from "node:fs";
@@ -12,10 +15,15 @@ import { TESTNET_RPC_URL } from "./network-profile.js";
 import { own } from "./own.js";
 import { readAnsweredRecording, type AnsweredCall } from "./recording-reader.js";
 import {
+  REVIEWED_CHANNEL_DECODERS,
+  channelDecoderApproved,
   decodeConstantValue,
   decodeStorageValue,
   escrowAccountOf,
+  isDigest,
+  isHash32,
   runtimeOfBlock,
+  sourceEntry,
   storageKeyOf,
   storagePrefixOf,
 } from "./scale/block.js";
@@ -25,8 +33,23 @@ import { UPGRADE_KEYS } from "./upgrade-watch.js";
 
 const PKG_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
-export const STUCK_ESCROW_SCHEMA = "flop-observatory/stuck-escrow@0";
+export const STUCK_ESCROW_SCHEMA = "flop-observatory/stuck-escrow@1";
 export const STUCK_ESCROW_BUNDLE_SCHEMA = "flop-observatory/stuck-escrow-bundle@0";
+
+/** One reviewed population: every channel in state at one block, before any was removed. */
+export type ReviewedPopulation = Readonly<{
+  genesisHash: string;
+  specName: string;
+  specVersion: number;
+  finalizedHash: string;
+  /** The sha256 of the recording's top-level SHA256SUMS. */
+  recordingSha256: string;
+  /** One pair for each channel, in the order of the storage keys: the sha256 of the key and of the value. */
+  preLoss: readonly (readonly [keySha256: string, valueSha256: string])[];
+}>;
+
+/** The reviewed populations. Empty: none has been reviewed, so every total stays UNKNOWN. */
+export const REVIEWED_POPULATIONS: readonly ReviewedPopulation[] = Object.freeze([]);
 
 const HASH32 = /^0x[0-9a-f]{64}$/;
 const HEX_BYTES = /^0x(?:[0-9a-f]{2})*$/;
@@ -121,13 +144,14 @@ export function collectBundleFiles(dir: string): readonly (readonly [string, Uin
   return entries;
 }
 
-/** Verifies top-level nested SHA256SUMS (written by sumsOf) when present. */
-export function verifyBundleSums(dir: string): void {
+/** Verifies top-level nested SHA256SUMS (written by sumsOf) and returns its text. */
+export function verifyBundleSums(dir: string): string {
   const sumsPath = join(dir, "SHA256SUMS");
   const files = collectBundleFiles(dir);
   const actual = sumsOf(files);
   const expected = readUtf8Regular(sumsPath);
   if (actual !== expected) throw new Error("top-level SHA256SUMS mismatch in stuck-escrow bundle");
+  return actual;
 }
 
 export interface StateBucketSummary {
@@ -152,6 +176,30 @@ export interface ExpiredChannelDetail {
   deadline: number | null;
   opening_deposit_raw: string;
 }
+
+/** What this page of the listing holds for one state or bucket. Never a total. */
+export interface ListingObservation {
+  keys_listed: number | null;
+  opening_deposits_sum_raw: string | null;
+}
+
+export interface ListingObservations {
+  pending_ack: ListingObservation;
+  open: ListingObservation;
+  settling: ListingObservation;
+  closed: ListingObservation;
+  expiry_buckets: {
+    pending_ack_past_deadline: ListingObservation;
+    settling_past_challenge_end: ListingObservation;
+    open_past_sla_max_duration: ListingObservation;
+    open_past_reattest_every: ListingObservation;
+    open_past_max_unconsented: ListingObservation;
+  };
+  expired_open_ids: string[] | null;
+  note: typeof LISTING_NOTE;
+}
+
+const LISTING_NOTE = "Channels removed from state are not counted.";
 
 export interface StuckEscrowReport {
   schema: typeof STUCK_ESCROW_SCHEMA;
@@ -178,6 +226,8 @@ export interface StuckEscrowReport {
     keys_undecodable: number;
     truncation_reason: string | null;
   };
+  /** Whether the listing is known to hold every channel: "reviewed" only for a reviewed population. */
+  retention: "unresolved" | "reviewed";
   by_state: {
     pending_ack: StateBucketSummary;
     open: StateBucketSummary;
@@ -192,6 +242,7 @@ export interface StuckEscrowReport {
     open_past_reattest_every: ExpiryBucketSummary;
     open_past_max_unconsented: ExpiryBucketSummary;
   };
+  listing_observations: ListingObservations;
   escrow_account_balance: {
     stored: boolean;
     free_raw: string | null;
@@ -232,9 +283,61 @@ function readRawU128Field(obj: Record<string, unknown>, field: string): string |
   return typeof v === "string" && DEC_UINT.test(v) ? v : null;
 }
 
-/** Reads a saved Phase 1 stuck-escrow recording bundle and returns deterministic summary stats. */
-export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?: boolean }): StuckEscrowReport {
-  verifyBundleSums(recordingDir);
+const POPULATION_KEYS: readonly string[] = ["genesisHash", "specName", "specVersion", "finalizedHash", "recordingSha256", "preLoss"];
+
+/** A preLoss list as pairs of digests, each read once, or null when any part of it is malformed. */
+function digestPairs(value: unknown): [string, string][] | null {
+  if (!Array.isArray(value)) return null;
+  const pairs: [string, string][] = [];
+  for (const item of value as unknown[]) {
+    if (!Array.isArray(item) || item.length !== 2) return null;
+    const [key, stored] = item as unknown[];
+    if (!isDigest(key) || !isDigest(stored)) return null;
+    pairs.push([key, stored]);
+  }
+  return pairs;
+}
+
+/**
+ * Whether the list holds one reviewed population of exactly this recording, and that population is the
+ * listing, key by key and value by value. One malformed entry spoils the whole list, and a well formed
+ * entry of another recording point is passed over.
+ */
+function populationReviewed(
+  populations: readonly ReviewedPopulation[],
+  at: { genesisHash: string; specName: string; specVersion: number; finalizedHash: string; recordingSha256: string },
+  listed: readonly (readonly [string, string])[],
+): boolean {
+  if (!Array.isArray(populations)) return false;
+  let same = 0;
+  let bound = false;
+  for (const raw of populations as readonly unknown[]) {
+    const entry = sourceEntry(raw, POPULATION_KEYS);
+    if (entry === null || !isHash32(entry.get("finalizedHash")) || !isDigest(entry.get("recordingSha256"))) return false;
+    const preLoss = digestPairs(entry.get("preLoss"));
+    if (preLoss === null) return false;
+    if (entry.get("genesisHash") !== at.genesisHash || entry.get("specName") !== at.specName ||
+        entry.get("specVersion") !== at.specVersion || entry.get("finalizedHash") !== at.finalizedHash) continue;
+    same++;
+    bound = entry.get("recordingSha256") === at.recordingSha256 && preLoss.length === listed.length &&
+      preLoss.every(([key, stored], i) => key === listed.at(i)?.[0] && stored === listed.at(i)?.[1]);
+  }
+  return same === 1 && bound;
+}
+
+const sha256 = (bytes: Uint8Array | string): string => createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * Reads a saved Phase 1 stuck-escrow recording bundle and returns deterministic summary stats. The totals
+ * have values only when reviewedPopulations holds the population of this exact recording. The command
+ * passes REVIEWED_POPULATIONS and nothing else.
+ */
+export function checkStuckEscrow(
+  recordingDir: string,
+  reviewedPopulations: readonly ReviewedPopulation[],
+  opts?: { listExpiredIds?: boolean },
+): StuckEscrowReport {
+  const recordingSha256 = sha256(verifyBundleSums(recordingDir));
 
   const bundleBytes = readRegularFile(join(recordingDir, "bundle.json"));
   const parsedBundle = strictJson(bundleBytes, true);
@@ -258,9 +361,23 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   if (sortedStages.join(",") !== listDirFiles.join(",") || sortedStages.join(",") !== runDirs.join(",")) {
     throw new Error("bundle.json runs disagrees with lists/ or runs/ directory contents");
   }
+  if (listedStages.some((n) => n !== "keys" && n.startsWith("keys"))) throw new Error("bundle.json lists more than one keys stage");
+
+  const stagesRead = new Map<string, AnsweredCall[]>();
+  const stageCalls = (stage: string): AnsweredCall[] => {
+    const calls = stagesRead.get(stage) ?? readStage(recordingDir, stage, rpc);
+    stagesRead.set(stage, calls);
+    return calls;
+  };
 
   // Validate required stages: anchor, head-header, head, parent-metadata, keys, escrow-account.
-  const anchorCalls = readStage(recordingDir, "anchor", rpc);
+  const anchorCalls = stageCalls("anchor");
+  if (anchorCalls.filter((c) => c.method === "chain_getBlockHash" && c.params.at(0) === 0).length > 1) {
+    throw new Error("anchor stage holds more than one genesis answer");
+  }
+  if (anchorCalls.filter((c) => c.method === "chain_getFinalizedHead").length > 1) {
+    throw new Error("anchor stage holds more than one finalized head");
+  }
   const genesisCall = anchorCalls.find((c) => c.method === "chain_getBlockHash" && c.params.length === 1 && c.params.at(0) === 0);
   const finHeadCall = anchorCalls.find((c) => c.method === "chain_getFinalizedHead" && c.params.length === 0);
   const genesis = genesisCall?.result;
@@ -269,7 +386,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
     throw new Error("anchor stage missing valid genesis or finalized head hash");
   }
 
-  const headerCalls = readStage(recordingDir, "head-header", rpc);
+  const headerCalls = stageCalls("head-header");
   const headerCall = headerCalls.find((c) => c.method === "chain_getHeader" && c.params.at(0) === finalizedHash);
   if (!headerCall || !isRecord(headerCall.result)) throw new Error("head-header stage missing header for finalized hash");
   const headerNumRaw = own(headerCall.result, "number");
@@ -282,7 +399,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
     throw new Error(`invalid finalized block height: ${finalizedHeight}`);
   }
 
-  const headCalls = readStage(recordingDir, "head", rpc);
+  const headCalls = stageCalls("head");
   const heightHash = headCalls.find((c) => c.method === "chain_getBlockHash" && c.params.at(0) === finalizedHeight)?.result;
   if (heightHash !== finalizedHash) throw new Error(`head height ${finalizedHeight} hash disagrees with finalized head ${finalizedHash}`);
   const lruRes = headCalls.find((c) => c.method === "state_getStorage" && c.params.at(0) === UPGRADE_KEYS.lastRuntimeUpgrade && c.params.at(1) === finalizedHash)?.result;
@@ -296,7 +413,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
     throw new Error("recorded block runtime is not reviewed for flop-testnet");
   }
 
-  const metaCalls = readStage(recordingDir, "parent-metadata", rpc);
+  const metaCalls = stageCalls("parent-metadata");
   const metaHex = metaCalls.find((c) => c.method === "state_getMetadata" && c.params.at(0) === parentHash)?.result;
   if (typeof metaHex !== "string" || !HEX_BYTES.test(metaHex) || metaHex === "0x") {
     throw new Error("parent-metadata stage missing valid metadata bytes");
@@ -329,7 +446,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   }
 
   // Validate the single-page state_getKeysPaged call strictly against RULES.md 977-985.
-  const keysCalls = readStage(recordingDir, "keys", rpc);
+  const keysCalls = stageCalls("keys");
   if (keysCalls.length !== 1) throw new Error(`keys stage must hold exactly 1 call, found ${keysCalls.length}`);
   const keysCall = keysCalls.at(0)!;
   if (keysCall.method !== "state_getKeysPaged" || keysCall.params.length !== 4) {
@@ -359,6 +476,8 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
     if (!rawKey.startsWith(expectedPrefixHex)) throw new Error(`listed key lacks ComputeChannel.Channels prefix: ${rawKey}`);
     if (seenKeys.has(rawKey)) throw new Error(`duplicate key in listing: ${rawKey}`);
     seenKeys.add(rawKey);
+    // Both are lower case hex of one length, so the order of the text is the order of the bytes.
+    if (rawKey < (channelKeys.at(-1)?.keyHex ?? "")) throw new Error(`keys stage keys are not in strictly increasing order: ${rawKey}`);
     const channelIdBytes = keyBytes.slice(48, 80);
     const rebuilt = storageKeyOf({
       ...pinInput,
@@ -414,13 +533,14 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   const haveChannelStages = channelStageNames.length > 0;
   if (haveChannelStages) {
     for (const stName of channelStageNames) {
-      const chCalls = readStage(recordingDir, stName, rpc);
+      const chCalls = stageCalls(stName);
       for (const c of chCalls) {
         if (c.method !== "state_queryStorageAt" || c.params.length !== 2 || !Array.isArray(c.params.at(0))) {
           throw new Error(`${stName}: expected state_queryStorageAt([keys, blockHash])`);
         }
         const asked = c.params.at(0) as unknown[];
         if (asked.some((x) => typeof x !== "string")) throw new Error(`${stName}: asked keys must be strings`);
+        if (c.params.at(1) !== finalizedHash) throw new Error(`${stName}: asked block hash disagrees with finalized head ${finalizedHash}`);
         const batch = readBatchAnswer(c.result, asked as string[], finalizedHash);
         if (!batch.read) throw new Error(batch.refused);
         for (const [k, val] of batch.values.entries()) {
@@ -440,6 +560,9 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   let keysDecoded = 0;
   let keysAbsent = 0;
   let keysUndecodable = 0;
+  // Bytes nobody tried to decode, because this runtime's channel decoder has no approval. Part of keysUndecodable.
+  let keysWithheld = 0;
+  const decoderApproved = channelDecoderApproved(execRuntime.reviewed, REVIEWED_CHANNEL_DECODERS);
 
   let pendingAckCount = 0;
   let pendingAckRaw = 0n;
@@ -468,6 +591,11 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   if (haveChannelStages) {
     for (const ck of channelKeys) {
       const answer = valueByKey.get(ck.keyHex) ?? null;
+      if (answer !== null && !decoderApproved) {
+        keysUndecodable++;
+        keysWithheld++;
+        continue;
+      }
     const dec = decodeStorageValue({
       ...pinInput,
       pallet: "ComputeChannel",
@@ -605,7 +733,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
   });
   if (!acctKeyRes.derived) throw new Error(acctKeyRes.refused);
   const acctKeyHex = bytesToHex(acctKeyRes.key);
-  const acctCalls = readStage(recordingDir, "escrow-account", rpc);
+  const acctCalls = stageCalls("escrow-account");
   const acctCall = acctCalls.find((c) => c.method === "state_getStorage" && c.params.at(0) === acctKeyHex && c.params.at(1) === finalizedHash);
   if (!acctCall) throw new Error("escrow-account stage missing System.Account(escrowAccount) read");
   const acctAns = acctCall.result;
@@ -631,16 +759,43 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
     throw new Error("System.Account(escrowAccount) missing balance fields");
   }
 
+  // Two different answers to one request leave no answer, whatever stage of the bundle holds the second.
+  const answers = new Map<string, string>();
+  for (const stage of listedStages) {
+    for (const call of stageCalls(stage)) {
+      const request = JSON.stringify([call.method, call.params]);
+      const result = JSON.stringify(call.result);
+      if ((answers.get(request) ?? result) !== result) throw new Error(`${stage}: conflicting recorded answer for ${call.method}`);
+      answers.set(request, result);
+    }
+  }
+
   const effectiveComplete = complete && keysUndecodable === 0 && keysAbsent === 0;
   const effectiveReason = !complete
     ? truncationReason
-    : keysUndecodable > 0
-      ? `${keysUndecodable} channel record(s) failed decode`
-      : keysAbsent > 0
-        ? `${keysAbsent} listed channel key(s) returned absent at the same finalized block`
-        : null;
-  const maybeCount = (n: number): number | null => (effectiveComplete ? n : null);
-  const maybeRaw = (v: bigint): string | null => (effectiveComplete ? v.toString() : null);
+    : keysUndecodable > keysWithheld
+      ? `${keysUndecodable - keysWithheld} channel record(s) failed decode`
+      : keysWithheld > 0
+        ? `${keysWithheld} channel record(s) withheld: unsupported record shape`
+        : keysAbsent > 0
+          ? `${keysAbsent} listed channel key(s) returned absent at the same finalized block`
+          : null;
+
+  const { genesisHash, specName, specVersion } = execRuntime.reviewed;
+  const reviewed = decoderApproved && effectiveComplete && populationReviewed(
+    reviewedPopulations,
+    { genesisHash, specName, specVersion, finalizedHash, recordingSha256 },
+    channelKeys.map((ck) => [sha256(ck.keyBytes), sha256(valueByKey.get(ck.keyHex) ?? new Uint8Array())] as const),
+  );
+  const maybeCount = (n: number): number | null => (reviewed ? n : null);
+  const maybeRaw = (v: bigint): string | null => (reviewed ? v.toString() : null);
+
+  // One row that is absent, withheld or undecodable could belong to any state, so it leaves every observation unknown.
+  const classified = decoderApproved && keysDecoded === channelKeys.length;
+  const observed = (n: number, sum: bigint): ListingObservation => ({
+    keys_listed: classified ? n : null,
+    opening_deposits_sum_raw: classified ? sum.toString() : null,
+  });
 
   const report: StuckEscrowReport = {
     schema: STUCK_ESCROW_SCHEMA,
@@ -667,6 +822,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
       keys_undecodable: keysUndecodable,
       truncation_reason: effectiveReason,
     },
+    retention: reviewed ? "reviewed" : "unresolved",
     by_state: {
       pending_ack: { count: maybeCount(pendingAckCount), opening_deposit_raw: maybeRaw(pendingAckRaw) },
       open: { count: maybeCount(openCount), opening_deposit_raw: maybeRaw(openRaw) },
@@ -709,6 +865,21 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
         rule_detail: "finalized_height > opened_at + ComputeChannel.MaxUnconsentedSessionBlocks",
       },
     },
+    listing_observations: {
+      pending_ack: observed(pendingAckCount, pendingAckRaw),
+      open: observed(openCount, openRaw),
+      settling: observed(settlingCount, settlingRaw),
+      closed: observed(closedCount, closedRaw),
+      expiry_buckets: {
+        pending_ack_past_deadline: observed(pastPendingAckCount, pastPendingAckRaw),
+        settling_past_challenge_end: observed(pastSettlingCount, pastSettlingRaw),
+        open_past_sla_max_duration: observed(pastSlaDurationCount, pastSlaDurationRaw),
+        open_past_reattest_every: observed(pastReattestCount, pastReattestRaw),
+        open_past_max_unconsented: observed(pastUnconsentedCount, pastUnconsentedRaw),
+      },
+      expired_open_ids: classified ? expiredDetails.filter((d) => d.state === "Open").map((d) => d.channel_id).sort() : null,
+      note: LISTING_NOTE,
+    },
     escrow_account_balance: {
       stored: acctDec.stored,
       free_raw: freeRaw,
@@ -720,7 +891,7 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
     totals_reason: "UNKNOWN (Phase 1 does not read ComputeChannel.Total* counters)",
   };
 
-  if (opts?.listExpiredIds === true && effectiveComplete) {
+  if (opts?.listExpiredIds === true && effectiveComplete && decoderApproved) {
     report.expired_channels = expiredDetails.sort((a, b) => (a.channel_id < b.channel_id ? -1 : a.channel_id > b.channel_id ? 1 : 0));
   }
   return report;
@@ -728,27 +899,50 @@ export function checkStuckEscrow(recordingDir: string, opts?: { listExpiredIds?:
 
 /** Renders a concise human-readable report while preserving UNKNOWN on missing/truncated aggregates. */
 export function renderStuckEscrow(r: StuckEscrowReport): string {
-  const fmtBucket = (label: string, b: { count: number | null; opening_deposit_raw: string | null }, extra?: string): string => {
-    if (b.count === null || b.opening_deposit_raw === null) {
-      return `${label}: UNKNOWN (${r.scan.truncation_reason ?? "incomplete scan"})${extra ? ` ${extra}` : ""}`;
-    }
-    return `${label}: ${b.count} channels, ${b.opening_deposit_raw} raw${extra ? ` ${extra}` : ""}`;
+  const why = r.scan.truncation_reason ?? (r.scan.complete ? "retention unresolved" : "incomplete scan");
+  const fmtBucket = (label: string, b: { count: number | null; opening_deposit_raw: string | null }): string =>
+    b.count === null || b.opening_deposit_raw === null
+      ? `${label}: UNKNOWN (${why})`
+      : `${label}: ${b.count} channels, ${b.opening_deposit_raw} raw`;
+  const fmtListed = (label: string, o: ListingObservation): string =>
+    `${label}: listed keys ${o.keys_listed ?? "UNKNOWN"}, sum of opening deposits ${o.opening_deposits_sum_raw === null ? "UNKNOWN" : `${o.opening_deposits_sum_raw} raw`}`;
+  const seen = r.listing_observations;
+  const account = r.escrow_account_balance;
+  const buckets = {
+    pending_ack_past_deadline: "Bucket pending_ack_past_deadline [deadline_field_in_state]",
+    settling_past_challenge_end: "Bucket settling_past_challenge_end [deadline_field_in_state]",
+    open_past_sla_max_duration: "Bucket open_past_sla_max_duration [runtime_rule_unknown]",
+    open_past_reattest_every: "Bucket open_past_reattest_every [runtime_rule_unknown]",
+    open_past_max_unconsented: "Bucket open_past_max_unconsented [runtime_rule_unknown]",
   };
   const lines = [
     `Stuck-escrow check (${r.network}, runtime ${r.runtime.specName} ${r.runtime.specVersion}, finalized #${r.finalized_height} ${r.finalized_hash})`,
     `Trust: ${r.trust} (${r.trust_note})`,
     `Scan: complete=${String(r.scan.complete)}, listed=${r.scan.keys_listed}/${r.scan.count_limit}, decoded=${r.scan.keys_decoded}, absent=${r.scan.keys_absent}, undecodable=${r.scan.keys_undecodable}`,
+    `Observations of this listing at ${r.finalized_hash}`,
+    fmtListed("PendingAck", seen.pending_ack),
+    fmtListed("Open", seen.open),
+    fmtListed("Settling", seen.settling),
+    fmtListed("Closed", seen.closed),
+    fmtListed(buckets.pending_ack_past_deadline, seen.expiry_buckets.pending_ack_past_deadline),
+    fmtListed(buckets.settling_past_challenge_end, seen.expiry_buckets.settling_past_challenge_end),
+    fmtListed(buckets.open_past_sla_max_duration, seen.expiry_buckets.open_past_sla_max_duration),
+    fmtListed(buckets.open_past_reattest_every, seen.expiry_buckets.open_past_reattest_every),
+    fmtListed(buckets.open_past_max_unconsented, seen.expiry_buckets.open_past_max_unconsented),
+    `Open IDs (runtime_rule_unknown): ${seen.expired_open_ids === null ? "UNKNOWN" : JSON.stringify(seen.expired_open_ids)}`,
+    seen.note,
     fmtBucket("PendingAck", r.by_state.pending_ack),
     fmtBucket("Open", r.by_state.open),
     fmtBucket("Settling", r.by_state.settling),
     fmtBucket("Non-Closed total", r.by_state.non_closed),
-    fmtBucket("Closed (excluded from held sums)", r.by_state.closed),
-    fmtBucket("Bucket pending_ack_past_deadline [deadline_field_in_state]", r.expiry_buckets.pending_ack_past_deadline),
-    fmtBucket("Bucket settling_past_challenge_end [deadline_field_in_state]", r.expiry_buckets.settling_past_challenge_end),
-    fmtBucket("Bucket open_past_sla_max_duration [runtime_rule_unknown]", r.expiry_buckets.open_past_sla_max_duration),
-    fmtBucket("Bucket open_past_reattest_every [runtime_rule_unknown]", r.expiry_buckets.open_past_reattest_every),
-    fmtBucket("Bucket open_past_max_unconsented [runtime_rule_unknown]", r.expiry_buckets.open_past_max_unconsented),
-    `Escrow account (${r.escrow_account}): free=${r.escrow_account_balance.free_raw ?? "UNKNOWN"} raw, reserved=${r.escrow_account_balance.reserved_raw ?? "UNKNOWN"} raw, frozen=${r.escrow_account_balance.frozen_raw ?? "UNKNOWN"} raw`,
+    // Only a reviewed population gives this line numbers, and they are the numbers of the reviewed listing.
+    fmtBucket(r.by_state.closed.count === null ? "Closed (excluded from held sums)" : "Closed (listed keys, excluded from held sums)", r.by_state.closed),
+    fmtBucket(buckets.pending_ack_past_deadline, r.expiry_buckets.pending_ack_past_deadline),
+    fmtBucket(buckets.settling_past_challenge_end, r.expiry_buckets.settling_past_challenge_end),
+    fmtBucket(buckets.open_past_sla_max_duration, r.expiry_buckets.open_past_sla_max_duration),
+    fmtBucket(buckets.open_past_reattest_every, r.expiry_buckets.open_past_reattest_every),
+    fmtBucket(buckets.open_past_max_unconsented, r.expiry_buckets.open_past_max_unconsented),
+    `Escrow account (${r.escrow_account}): free=${account.free_raw ?? "UNKNOWN"} raw${account.stored ? "" : " (account not stored)"}, reserved=${account.reserved_raw ?? "UNKNOWN"} raw, frozen=${account.frozen_raw ?? "UNKNOWN"} raw`,
     `Cumulative Total* counters: ${r.totals_reason}`,
   ];
   return lines.join("\n");

@@ -301,6 +301,8 @@ export async function runRecordStuckEscrow(
       }
       if (seen.has(k)) return fail(EXIT.crashed, `keys stage returned duplicate key: ${k}`);
       seen.add(k);
+      // Lower case hex of one length sorts as its bytes do. The reader refuses any other order.
+      if (k < (keys.at(-1) ?? "")) return fail(EXIT.crashed, `keys stage keys are not in strictly increasing order: ${k}`);
       keys.push(k);
     }
 
