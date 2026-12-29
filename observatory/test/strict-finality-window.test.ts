@@ -13,6 +13,7 @@ import { requestListText } from "../src/recording-reader.js";
 import { canonicalJson } from "../src/store.js";
 import { UPGRADE_KEYS } from "../src/upgrade-watch.js";
 import { DEVNET_GENESIS } from "../src/status.js";
+import { accepted } from "./helpers/accepted.js";
 
 const SETTLE = new URL("../fixtures/testnet-1014049-note/bundles/settle-1064136/", import.meta.url).pathname;
 const WINDOW = new URL("../fixtures/testnet-1014040-window/", import.meta.url).pathname;
@@ -166,7 +167,7 @@ describe("a block is matched only by the header chain from the reported finalize
       () => ({ number: HEIGHT, parentHash: one }), () => ({ number: "0x0103cc8", parentHash: one }),
     ];
     for (const blockHeader of unreadable) {
-      const itself = matched({ head: BLOCK, headers: {}, blockHeader });
+      const itself = accepted(() => matched({ head: BLOCK, headers: {}, blockHeader }));
       expect([itself.match, itself.observation.finalizedHead.height], String(blockHeader)).toEqual([null, "UNKNOWN"]);
       expect(matched({ head: two, headers: { [two]: header(HEIGHT + 1, BLOCK) }, blockHeader }).match, String(blockHeader)).toBe(true);
     }
@@ -248,16 +249,37 @@ describe("the recorded event needs the channel read at the recorded block", () =
 });
 
 describe("a window the default view refuses is still counted block by block", () => {
-  it("counts linked, not linked and unchained blocks of a forked window", { timeout: 120_000 }, () => {
+  const thirdHash = "0xb68d34333495538a5b7d16092dcd760a205973f7eff92539484831cca379ada0";
+
+  function forkWindow() {
+    const forked = copy(WINDOW);
+    rewrite(forked, (method, params, result) => method === "chain_getHeader" && params[0] === thirdHash
+      ? { ...(result as object), parentHash: hashOf("fork") } : result);
+    return forked;
+  }
+
+  it("counts 600 linked blocks with the original head", () => {
     const whole = strictBoard(WINDOW);
     expect(whole.headerMatch).toEqual({ linked: 600, notLinked: 0, noChain: 0 });
-    const forked = copy(WINDOW);
-    const third = readFinalityWindow(WINDOW).blocks[2]!.hash;
-    rewrite(forked, (method, params, result) => method === "chain_getHeader" && params[0] === third
-      ? { ...(result as object), parentHash: hashOf("fork") } : result);
-    expect(() => readBlocks(forked)).toThrow("recorded parent hash mismatch");
-    expect(strictBoard(forked).headerMatch).toEqual({ linked: 598, notLinked: 1, noChain: 1 });
+  });
 
+  it("checks the third block hash at height 304226 against the recording", () => {
+    const third = readFinalityWindow(WINDOW).blocks[2]!.hash;
+    expect(third).toBe(thirdHash);
+  });
+
+  it("refuses the recorded parent hash mismatch at the fork", () => {
+    const forked = forkWindow();
+    expect(() => readBlocks(forked)).toThrow("recorded parent hash mismatch");
+  });
+
+  it("counts 598 linked blocks, one mismatch and one unchained block at the fork", () => {
+    const forked = forkWindow();
+    expect(strictBoard(forked).headerMatch).toEqual({ linked: 598, notLinked: 1, noChain: 1 });
+  });
+
+  it("counts 600 unchained blocks and reports unknown matches without a readable head", () => {
+    const forked = forkWindow();
     rewrite(forked, (method, _params, result) => method === "chain_getFinalizedHead" ? "0x" : result);
     expect(strictBoard(forked).headerMatch).toEqual({ linked: "UNKNOWN", notLinked: "UNKNOWN", noChain: 600 });
   });

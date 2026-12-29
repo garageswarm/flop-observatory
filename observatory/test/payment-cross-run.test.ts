@@ -16,6 +16,7 @@ import { network } from "./helpers/answering.js";
 import { type SavedCall, type SavedRun, readRuns, writeRuns } from "./helpers/payment-bundle.js";
 import { markerOf } from "./helpers/scale-write.js";
 import { NO_VALUE, STAGED, stage1014058, stagedApproval } from "./helpers/staged-1014058.js";
+import { accepted } from "./helpers/accepted.js";
 
 const FIXTURES = new URL("../fixtures/", import.meta.url).pathname;
 const saved = readRuns(join(FIXTURES, "testnet-1014049-note/bundles/settle-1064136"));
@@ -105,7 +106,7 @@ describe("runs of another chain", () => {
 
   it("count testnet's own genesis once however often it was read", () => {
     for (const at of ORDERS) expect(check((runs) => add(runs, at, [genesis(G1)]))).toEqual(alone);
-    expect(check((runs) => { runs.get("anchor")!.calls.push(genesis(G1)); })).toEqual(alone);
+    expect(accepted(() => check((runs) => { runs.get("anchor")!.calls.push(genesis(G1)); }))).toEqual(alone);
   });
 
   it("refuse one run that names two chains, and a recording that names no testnet", () => {
@@ -305,28 +306,56 @@ describe("the runtime a parent's channel record is read under", () => {
       expect(() => check(older(own, own))).toThrow(REFUSED);
     });
 
-    it("is refused when another request has an answer that is no hex bytes, in either order", async () => {
-      const bad = (result: unknown): SavedCall => ({ ...own, params: ["0x" + "78".repeat(32)], result });
-      const NO_BYTES = "invalid recorded bytes";
-      for (const result of ["0xZZ", "0x", "", "0x0", "00", "0X00", "0xAB", "0x00 ", null, 0, 7, false, true, [], ["0x00"], {}, { bytes: "0x00" }]) {
-        for (const at of ORDERS) expect(() => check((runs) => { older(own)(runs); add(runs, at, [bad(result)]); }), `${JSON.stringify(result)}, ${at}`).toThrow(NO_BYTES);
-        for (const calls of [[own, bad(result)], [bad(result), own], [bad(result)]]) expect(() => check(older(...calls)), JSON.stringify(result)).toThrow(NO_BYTES);
+    const bad = (result: unknown): SavedCall => ({ ...own, params: ["0x" + "78".repeat(32)], result });
+    const NO_BYTES = "invalid recorded bytes";
+    const invalid = ["0xZZ", "0x", "", "0x0", "00", "0X00", "0xAB", "0x00 ", null, 0, 7, false, true, [], ["0x00"], {}, { bytes: "0x00" }];
+
+    it.each([
+      ["refuses all 17 invalid byte answers in a-run before the parent run", ORDERS[0]!],
+      ["refuses all 17 invalid byte answers in z-run after the parent run", ORDERS[1]!],
+    ] as const)("%s", (_name, at) => {
+      for (const result of invalid) {
+        expect(() => check((runs) => { older(own)(runs); add(runs, at, [bad(result)]); }), `${JSON.stringify(result)}, ${at}`).toThrow(NO_BYTES);
       }
+    });
+
+    it.each([
+      ["refuses all 17 invalid byte answers after the expected call in the parent run", 1],
+      ["refuses all 17 invalid byte answers before the expected call in the parent run", 2],
+      ["refuses all 17 invalid byte answers alone in the parent run", 3],
+    ] as const)("%s", (_name, placement) => {
+      for (const result of invalid) {
+        const calls = placement === 1 ? [own, bad(result)] : placement === 2 ? [bad(result), own] : [bad(result)];
+        expect(() => check(older(...calls)), JSON.stringify(result)).toThrow(NO_BYTES);
+      }
+    });
+
+    it("reports invalid recorded bytes for null in both CLI run orders", async () => {
       for (const at of ORDERS) {
         const refused = await command(bundle((runs) => { older(own)(runs); add(runs, at, [bad(null)]); }));
         expect(refused, at).toEqual({ out: "", err: `flop-observatory: ${NO_BYTES}\n`, exits: [2] });
       }
     });
 
-    it("is not read, so refuses nothing, when the parent ran the payment block's runtime, one not reviewed, or 1014058", () => {
+    it.each([
+      ["ignores null, 7, empty text and invalid hex in all three placements with no parent marker", null, 0],
+      ["ignores paired metadata calls in all three placements with no parent marker", null, 4],
+      ["ignores null, 7, empty text and invalid hex in all three placements with parent runtime 1014049", 1014049, 0],
+      ["ignores paired metadata calls in all three placements with parent runtime 1014049", 1014049, 4],
+      ["ignores null, 7, empty text and invalid hex in all three placements with parent runtime 1014050", 1014050, 0],
+      ["ignores paired metadata calls in all three placements with parent runtime 1014050", 1014050, 4],
+      ["ignores null, 7, empty text and invalid hex in all three placements with parent runtime 1014058", 1014058, 0],
+      ["ignores paired metadata calls in all three placements with parent runtime 1014058", 1014058, 4],
+      ["ignores null, 7, empty text and invalid hex in all three placements with parent runtime 1014059", 1014059, 0],
+      ["ignores paired metadata calls in all three placements with parent runtime 1014059", 1014059, 4],
+    ] as const)("%s", (_name, version, start) => {
       const other = (result: unknown, n = "78"): SavedCall => ({ ...own, params: ["0x" + n.repeat(32)], result });
       const answers: SavedCall[][] = [[other(null)], [other(7)], [other("")], [other("0xZZ")], [own, other(null)], [own, own], [own, cut], [other("0x00"), other("0x01")]];
-      for (const parentMarker of [[], ...[1014049, 1014050, 1014058, 1014059].map((version) => [marker(markerOf(version))])]) {
-        const without = check(atParent(...parentMarker));
-        for (const calls of answers) {
-          expect(check(atParent(...parentMarker, ...calls))).toEqual(without);
-          for (const at of ORDERS) expect(check((runs) => { atParent(...parentMarker)(runs); add(runs, at, calls); })).toEqual(without);
-        }
+      const parentMarker = version === null ? [] : [marker(markerOf(version))];
+      const without = check(atParent(...parentMarker));
+      for (const calls of answers.slice(start, start + 4)) {
+        expect(accepted(() => check(atParent(...parentMarker, ...calls)))).toEqual(without);
+        for (const at of ORDERS) expect(accepted(() => check((runs) => { atParent(...parentMarker)(runs); add(runs, at, calls); }))).toEqual(without);
       }
     });
 
@@ -359,7 +388,7 @@ describe("the runtime a parent's channel record is read under", () => {
     it("withholds both records while the decoder is not approved, with and without the parent's marker", () => {
       stage1014058();
       for (const more of [[], [marker(markerOf(STAGED))]]) {
-        const read = check((runs) => { staged(runs); atParent(...more)(runs); });
+        const read = accepted(() => check((runs) => { staged(runs); atParent(...more)(runs); }));
         expect(readUnder1014049()).toEqual([]);
         expectNoParentFacts(read, withheld("unsupported record shape"));
         expect(read.channelAfter).toMatchObject(afterWithheld);
@@ -426,7 +455,7 @@ describe("the payment recorder and the parent's runtime", () => {
     const asked = readRuns(dir).get("parent-metadata")!.calls.map((c) => [c.method, ...c.params]);
     expect(asked).toContainEqual(["state_getStorage", LRU, PARENT]);
     expect(checkPayment(dir, CHANNEL)).toMatchObject({ buyer: alone.buyer, miner: alone.miner });
-    expect(readFeeTarget(dir)).toMatchObject({ height: alone.height, specVersion: 1014049 });
+    expect(accepted(() => readFeeTarget(dir))).toMatchObject({ height: alone.height, specVersion: 1014049 });
   });
 
   it("reads accounts from the parent's record only under a runtime and decoder that are reviewed", async () => {

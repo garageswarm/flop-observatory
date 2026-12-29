@@ -49,7 +49,7 @@ export interface VerdictRefusalCase {
   readonly config: string | null;
   readonly at: "input" | "pair" | "lines";
   readonly code: 2 | 4;
-  readonly reason: "track2: file" | "track2: schema" | "track2: usage" | "track2: config" | "track2: charge";
+  readonly reason: "track2: file" | "track2: schema" | "track2: usage" | "track2: config";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -762,7 +762,6 @@ export const VERDICT_REFUSALS: readonly VerdictRefusalCase[] = [
     refusal("lines", "track2: schema", name + " with a finality", file([flopJob([event], { finality: "fixture_trusted" })]), config)),
   ...DOCUMENTS.slice(1).map(([name, file, config]) =>
     refusal("lines", "track2: schema", name + " with the ids Job and job", file([flopJob([], { id: "Job" }), flopJob([], { id: "job" })]), config)),
-  // The first schema version takes both ids. The charge table, which folds case, does not.
-  refusal("lines", "track2: charge", "flop /1 with the ids Job and job", flopDocument(1, [flopJob([], { id: "Job" }), flopJob([], { id: "job" })])),
-  refusal("lines", "track2: charge", "flop /1 with the ids Job and job after a good job", flopDocument(1, [GOOD_FLOP, flopJob([OPENED], { id: "a" }), flopJob([OPENED], { id: "A" })])),
+  refusal("lines", "track2: schema", "flop /1 with the ids Job and job", flopDocument(1, [flopJob([], { id: "Job" }), flopJob([], { id: "job" })])),
+  refusal("lines", "track2: schema", "flop /1 with the ids Job and job after a good job", flopDocument(1, [GOOD_FLOP, flopJob([OPENED], { id: "a" }), flopJob([OPENED], { id: "A" })])),
 ];

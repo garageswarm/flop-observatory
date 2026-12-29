@@ -408,6 +408,35 @@ describe("contradictions inside one job, and verdicts (sections 7 item 2 and 8 i
     expect(source).not.toMatch(/\bDate\b|\bperformance\b|hrtime|setTimeout|maxTimeoutSeconds"\)/);
   });
 
+  it("reads no clock, no environment and no network", () => {
+    const module = readFileSync(new URL("../src/x402.ts", import.meta.url), "utf8");
+    const script = readFileSync(new URL("../scripts/x402-jobs.mjs", import.meta.url), "utf8");
+    const importsOf = (source: string) => Array.from(
+      source.matchAll(/^import (?:type )?\{([^}]+)\} from "([^"]+)";$/gm),
+      ([, names = "", from = ""]) => [from, names.split(",").map((name) => name.trim()).filter(Boolean)],
+    );
+
+    for (const source of [module, script]) {
+      expect(source).not.toMatch(/\bDate\b|\bperformance\b|hrtime|setTimeout|process\.env|\bfetch\b|node:(?:http|https|net|tls|dns)\b|4217|42431/);
+      expect(source).not.toMatch(/\b(?:WebSocket|require|eval|Function|getBuiltinModule|globalThis)\b|process\.(?!argv|exitCode|stdout|stderr)|console\./);
+      expect(source.match(/\bimport\b(?!\.meta)/g)).toHaveLength(importsOf(source).length);
+    }
+    expect(importsOf(module)).toEqual([
+      ["node:crypto", ["createHash"]],
+      ["./own.js", ["own"]],
+      ["./strict-json.js", ["readStrictJson"]],
+      ["./job-shape.js", ["JOB_ID", "isRecord", "keysAre"]],
+      ["./job-v2.js", ["JOB_SCHEMA_V2", "LIMITS", "effectiveLimit", "readAssetBounds", "reconcileV2", "uintOf"]],
+      ["./job-v2.js", ["JobRowV2", "ReconcileResultV2"]],
+    ]);
+    expect(importsOf(script)).toEqual([
+      ["./bounded-json.mjs", ["BOUNDED_JSON_REFUSAL", "BoundedJsonRefusal", "MAX_SAVED_JSON_BYTES", "MAX_TOOL_JSON_BYTES", "readBoundedText"]],
+      ["./is-main.mjs", ["isMain"]],
+      ["../dist/strict-json.js", ["readStrictJson"]],
+      ["../dist/x402.js", ["REPLAY_WARNING", "adaptX402Evidence", "reconcileX402Text"]],
+    ]);
+  });
+
   it("copies no hostile string from extra, extensions, error text or the signature", () => {
     const hostile = "<script>alert(1)</script>";
     const record = settle("j1", { errorReason: hostile, errorMessage: hostile, extra: { x: hostile }, extensions: { x: hostile } }, { accepted: { extra: { x: hostile } } });

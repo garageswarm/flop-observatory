@@ -10,6 +10,7 @@
 // pallet, a field or variant name of only digits, a signed extension listed twice, a map with no hasher, and a map of several hashers whose
 // key is not a tuple of as many types. It knows no pallet and no type by
 // name: what the observatory relies on is the shape pin's to say (src/scale/shape.ts).
+import { createHash } from "node:crypto";
 import { MAX_INPUT_BYTES, Reader, ScaleError, toHex, withinSize } from "./reader.js";
 
 export const PRIMITIVES = Object.freeze(["bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "u256", "i8", "i16", "i32", "i64", "i128", "i256"] as const);
@@ -321,15 +322,21 @@ function check(m: Metadata): void {
 
 /** Successful parses kept, newest first, at most PARSED_MAX. A refusal is never kept. */
 const PARSED_MAX = 16;
-const PARSED: { bytes: Uint8Array; md: Metadata }[] = [];
+const PARSED: { bytes: Uint8Array; md: Metadata; sha256?: string }[] = [];
 const SLOT = new TextEncoder();
+
+/** Read the internal length and require a live Uint8Array, even for an empty view. */
+function metadataLength(v: Uint8Array): number {
+  const length = Uint8Array.prototype.findLastIndex.call(v, () => true) + 1;
+  SLOT.encodeInto("", v);
+  return length;
+}
 
 /** Bounded internal-slot copy of caller bytes; detached or oversized inputs refuse with ScaleError. */
 function copyMetadataBytes(v: Uint8Array): Uint8Array {
   let length: number;
   try {
-    length = Uint8Array.prototype.findLastIndex.call(v, () => true) + 1;
-    SLOT.encodeInto("", v);
+    length = metadataLength(v);
   } catch {
     throw new ScaleError("the metadata is not bytes");
   }
@@ -345,14 +352,39 @@ function copyMetadataBytes(v: Uint8Array): Uint8Array {
   return own;
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.byteLength !== b.byteLength || a.length !== b.length) return false;
-  const va = new DataView(a.buffer, a.byteOffset, a.byteLength);
-  const vb = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  let k = 0;
-  for (; k + 4 <= a.byteLength; k += 4) if (va.getUint32(k) !== vb.getUint32(k)) return false;
-  for (; k < a.byteLength; k++) if (va.getUint8(k) !== vb.getUint8(k)) return false;
+/** Compare the exact spans of the private views, including any final one to three bytes. */
+function sameContents(a: Uint8Array, b: Uint8Array): boolean {
+  const left = new DataView(a.buffer, a.byteOffset, a.byteLength);
+  const right = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let offset = 0;
+  for (; offset + 4 <= a.byteLength; offset += 4) {
+    if (left.getUint32(offset) !== right.getUint32(offset)) return false;
+  }
+  for (; offset < a.byteLength; offset++) {
+    if (left.getUint8(offset) !== right.getUint8(offset)) return false;
+  }
   return true;
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.byteLength === b.byteLength && a.length === b.length && sameContents(a, b);
+}
+
+/** A hit requires the full bytes of a successful parse. Hash only the private copy. */
+export function keptHash(bytes: Uint8Array): string | undefined {
+  let kept: (typeof PARSED)[number] | undefined;
+  try {
+    const length = metadataLength(bytes);
+    if (length > MAX_INPUT_BYTES || bytes.length !== length || bytes.byteLength !== length) return undefined;
+    // The caller may shadow buffer and byteOffset. Only inspect private views.
+    const own = copyMetadataBytes(bytes);
+    kept = PARSED.find(k => sameBytes(k.bytes, own));
+  } catch {
+    return undefined;
+  }
+  if (kept === undefined) return undefined;
+  kept.sha256 ??= createHash("sha256").update(kept.bytes).digest("hex");
+  return kept.sha256;
 }
 
 /** Freezes every object and array below v. Byte arrays are copied on each property read. */
@@ -379,8 +411,8 @@ export function parseMetadata(bytes: Uint8Array): Metadata {
     }
   }
   const md = frozenDeep(parseOnce(ownBytes));
+  if (PARSED.length === PARSED_MAX) PARSED.pop();
   PARSED.unshift({ bytes: ownBytes, md });
-  if (PARSED.length > PARSED_MAX) PARSED.pop();
   return md;
 }
 

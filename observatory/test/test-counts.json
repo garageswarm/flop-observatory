@@ -1,0 +1,634 @@
+{
+  "ad-fields.test.ts": {
+    "tests": 13,
+    "names": "d2a4c2799e6283c86659f0155a7183e7f95a6e20c691fb11ba3a61e2cf740dab"
+  },
+  "agent-voucher.test.ts": {
+    "tests": 33,
+    "names": "f9bec25a5ed8a22b31e4d8e34953172cc054f0fd7598b8437e28d3a6d769decd"
+  },
+  "attempts-check.test.ts": {
+    "tests": 12,
+    "names": "4e18ac5f33fe600ddf0afd58008211b7ba81826894c8ed0d9f796cfb01e3f517"
+  },
+  "batch-record-cut.test.ts": {
+    "tests": 6,
+    "names": "a7ee855e3d6d644829f3075aa29e08590364518f79f1254a0d4fcb5f5e866a03"
+  },
+  "bounded-json.test.ts": {
+    "tests": 13,
+    "names": "5aa3609090dc42c1932458d57b28b528570cd6d838efcca096db8862b6f32cab"
+  },
+  "census.test.ts": {
+    "tests": 176,
+    "names": "fe07fc6d1f4e8a1b6941158b401912a68179b9ca6729111087ed24359db7eae3"
+  },
+  "channel-cost-boundaries.test.ts": {
+    "tests": 74,
+    "names": "490408ceb31ca2ad5be7f5bca3cf28585e23ab665fe340d2381c72609f60be2d"
+  },
+  "channel-cost-cli.test.ts": {
+    "tests": 99,
+    "names": "c49b07c5dde70b97ee3e151c0bbd508d0f285e82fb282e260812d624ed920ab8"
+  },
+  "channel-cost-fee-json.test.ts": {
+    "tests": 3,
+    "names": "a33d7284c915b919569f8182f50908417b819e4d10d944fe31cd5999ee3da7b7"
+  },
+  "channel-cost-miner-receipts.test.ts": {
+    "tests": 3,
+    "names": "9bd4888882f02541fa36545abfa825b22550f720c7f8a511c4af10ee9244f2b3"
+  },
+  "channel-cost-reasons.test.ts": {
+    "tests": 4,
+    "names": "3734016b4b76a2d87d794340ccc2a23f4c9d06b6b5a3511ea976a7472ea999d0"
+  },
+  "channel-cost.test.ts": {
+    "tests": 32,
+    "names": "4212f2d0f3ebba625fbcc716c5840dd0e56fce34b2b19278808b57443db2cfd1"
+  },
+  "channel-outcomes.test.ts": {
+    "tests": 10,
+    "names": "5dff639e72d84192359d2cd8454f2ce8c95662e7ba7e64452f7aa438b069e277"
+  },
+  "channels-reader-followup.test.ts": {
+    "tests": 6,
+    "names": "c8c0d03f98ca54c2055e1685d0e3ebc4b9531d99b3d220c3a0ada8c7e461ac59"
+  },
+  "channels-reader.test.ts": {
+    "tests": 4,
+    "names": "ebb7de902f09a9dcd0475a17729e9512ca31fe6f86c89a3486973b1ac9fe0f21"
+  },
+  "compare-dashboard.test.ts": {
+    "tests": 17,
+    "names": "ffa500b1649f6fd07851b446064776ac83f38eba47c620dfaa09be2ddb309e85"
+  },
+  "compare-provenance.test.ts": {
+    "tests": 7,
+    "names": "d23f7bd7fad00054b303505f17fe430660c8d34a9ec017a68dc9401926d098df"
+  },
+  "consistency.test.ts": {
+    "tests": 14,
+    "names": "d874512c178ce8067e556c19fc526c78a99051a28e94d4c8b24003ad996ceb72"
+  },
+  "drift.test.ts": {
+    "tests": 40,
+    "names": "4f1b3fbfba287bed69a693a0aba6c45d7740fd407f97ef44513d7f39d84c17d0"
+  },
+  "dry-run-status.test.ts": {
+    "tests": 13,
+    "names": "9e69f7790d39123ab9b8cd384e4acb45a41af82f479ca01445cb2bf8763abffd"
+  },
+  "escrow-correlation.test.ts": {
+    "tests": 8,
+    "names": "409ecefea21be7b7d36e026473544485185b20e18cfb092c66610d5aafbd3c67"
+  },
+  "escrow-reader.test.ts": {
+    "tests": 1,
+    "names": "c035f84eb4a0da5f1a27923b69892ae8918d850256e115daedcb717ebb80454c"
+  },
+  "escrow.test.ts": {
+    "tests": 180,
+    "names": "cb63b82cfc5c0805925dfdab4eb5d2fcdb8900709afe80f1c612f8d7893e2eb7"
+  },
+  "events.test.ts": {
+    "tests": 16,
+    "names": "532cc4cabcb0ae07ef7854e3c96c6f7bd21be27a1e179b5990df0276521ec1ea"
+  },
+  "faucet-guidance-provenance.test.ts": {
+    "tests": 2,
+    "names": "4b6c76bd8db0ef97545122cf19b0d6825b937eb7800baad9d6d769a74b581807"
+  },
+  "faucet-guidance.test.ts": {
+    "tests": 10,
+    "names": "a0106af1b3423df25289c4b49a36f638ba71eb57925c1126751a730cbcc6af8f"
+  },
+  "faucet-limits.test.ts": {
+    "tests": 6,
+    "names": "582227fc1e8af9ce53713d304d39f31a68a19e8457755baf3d1451ff066a4f7e"
+  },
+  "fee-level.test.ts": {
+    "tests": 24,
+    "names": "eb873d2f20787caa4bc6ff28d95b9fc5eb7d2f1512a86dfc59d7958c1f73a416"
+  },
+  "fee-split.test.ts": {
+    "tests": 21,
+    "names": "22f0a1df55db578cba57e25f82e3fbe70779961c2a225a1f2bbff6ef65759cf3"
+  },
+  "first-five-minutes.test.ts": {
+    "tests": 16,
+    "names": "e428a666b6482dd917ef060a7bcf39f23ad2a4bc3b8232de7a8ebfcf67f9b4af"
+  },
+  "freeze-line-size.test.ts": {
+    "tests": 4,
+    "names": "1a332fe22f37ebd0a5851651aafef9335865b7d134e69f640b55f209ed973f8c"
+  },
+  "fromhex-reach.test.ts": {
+    "tests": 2,
+    "names": "b08894edea062e1d175969a3bec6b9124d4dfc8e074dbb0c945738abc0b6b407"
+  },
+  "hash.test.ts": {
+    "tests": 20,
+    "names": "282e68624cfa7bfd836c662c9b9fec54a424b30588d4d5d3c6cd91e9986c8ff1"
+  },
+  "height.test.ts": {
+    "tests": 5,
+    "names": "27d6843fa524bc9956d47abd53f5231012ca2e14128581589c1995200217c788"
+  },
+  "history.test.ts": {
+    "tests": 8,
+    "names": "faba1380d542631276c176b31a1f332037b9259350dd83df6b686cc77fadb52a"
+  },
+  "interleaved-fastest.test.ts": {
+    "tests": 6,
+    "names": "8360ee1b64308ce8022fb7c3c70c770becd37a93e585eb811f0118716a5dde61"
+  },
+  "job-case.test.ts": {
+    "tests": 4,
+    "names": "50523566be661f08c017e167969205296b63260f923ecf6862864769530ba38d"
+  },
+  "job-charge.test.ts": {
+    "tests": 13,
+    "names": "b3af48f35ecee6e4d90c9921a65dbf293856bec34bf5d910fb0ef4ee6a86777b"
+  },
+  "job-facts-oracle.test.ts": {
+    "tests": 10,
+    "names": "06a87d7fec2b958c23e585e35a4a30b65df8e45658dc585dc168fd5c61f20c15"
+  },
+  "job-facts-rules.test.ts": {
+    "tests": 24,
+    "names": "21d29b4d5c872ff51f68d2f8fdd6872b7436af20fac67ac1ee3b1c548c8f791d"
+  },
+  "job-promotion-rules.test.ts": {
+    "tests": 70,
+    "names": "a0d3fe465e149f051766bd6c9ae7425b7f0a3f13492663d3751d157538c418ca"
+  },
+  "job-reconcile.test.ts": {
+    "tests": 6,
+    "names": "1c3a50dd7499898717770413e65da7053aebcff701e02aa8b649d92dfec53dd2"
+  },
+  "job-shape.test.ts": {
+    "tests": 2,
+    "names": "3b710c5efff427d736d39f3fd348662a55ae4413bc5281b9c72bd2ca04ce1d44"
+  },
+  "job-v2.test.ts": {
+    "tests": 26,
+    "names": "a218c8191685229eac520d9166654ea75a17c74c0031f088c4139ea40bad3019"
+  },
+  "linked-scripts.test.ts": {
+    "tests": 21,
+    "names": "a8d2510a4905534b1c17eefcb76d79dc9f84797dd61f3429465d240578a6a149"
+  },
+  "live-page.test.ts": {
+    "tests": 8,
+    "names": "2c86ea1c7a40609eb8ef91a34feb212cd4f080c15cbb626f79b1b30d0b914066"
+  },
+  "live-run.test.ts": {
+    "tests": 30,
+    "names": "7c2f0bdd427445a1eccd5b028c0d27638d5b2bdd1e5bb6a6f88fb154211c35e8"
+  },
+  "local-output-policies.test.ts": {
+    "tests": 13,
+    "names": "5a3d5be77fb96c845be5239243a90c28b0800f840c2205dd2b15f1d32548e3cd"
+  },
+  "mcp.test.ts": {
+    "tests": 13,
+    "names": "386c37c6722d7c6b8032fa68be18daf2f1e8fdd3a9b4e6fb438036ff79a6cb5a"
+  },
+  "memo-caller-bytes.test.ts": {
+    "tests": 1,
+    "names": "843acda7f9696736603404d91fafac1fc12e53ee24a732e8aac6d4f09fac325b"
+  },
+  "miner-board-reads.test.ts": {
+    "tests": 2,
+    "names": "3ae938db5da9b98a0a4bcb7b3f89475e5f182a5ac0b53d1e327928900a1ff81f"
+  },
+  "miner-board.test.ts": {
+    "tests": 67,
+    "names": "fd54b153438185deed430ae0dddfbecd9e512a02f2ddab944e56c72f8ad0c2ed"
+  },
+  "missing-list.test.ts": {
+    "tests": 5,
+    "names": "503a8d0751b802fe5f5fea9482945117389d3bd318bb28eef004350dc273555c"
+  },
+  "multi-rail-tempo.test.ts": {
+    "tests": 10,
+    "names": "60445a795d7f34a530de52c16792fab35b00376873ffa300cc0c537a60244494"
+  },
+  "multi-rail.test.ts": {
+    "tests": 15,
+    "names": "3c61ffeb83dda0a91f25f261cdaad5b254f607df7409122c97ac3da0d2e53494"
+  },
+  "mutate-why.test.ts": {
+    "tests": 7,
+    "names": "d7a06759b0e0801b6d515dda302f670db55638c0f396f463422a1a4235215cd4"
+  },
+  "net.test.ts": {
+    "tests": 93,
+    "names": "b9d5e3ae0b0b76e5dfc65b3beb23827c223c42783ef5da0fac85ba00b17dea5f"
+  },
+  "network-profile.test.ts": {
+    "tests": 4,
+    "names": "a253323bc82f93cf970748aacde1b46fb3605741a484791f57f0277391395447"
+  },
+  "offer-fit-cure.test.ts": {
+    "tests": 4,
+    "names": "8ad80ee3d682dfcd4730cf085df8d8508ecb5dac93eaee9acf9e0d5ec3f83e52"
+  },
+  "offer-fit.test.ts": {
+    "tests": 14,
+    "names": "9f188aea64931e8edf4fef145537348972c281fb72d7edc1a84e385b43752460"
+  },
+  "offer-freshness-overflow.test.ts": {
+    "tests": 17,
+    "names": "8932c7f97aa45df12653141b9700e4fcc9bffd1ef7de6a691bf3c68f0d559e5c"
+  },
+  "offer-freshness-regression.test.ts": {
+    "tests": 19,
+    "names": "2c2e21eec583569da916051712c5f04148b18287270de8cf0f4ce77a98cd2770"
+  },
+  "offer-freshness.test.ts": {
+    "tests": 14,
+    "names": "b4e9db6ba11271699160d313a007e53aba66618edd2a98afb1b2c9f0893f347a"
+  },
+  "offers-reader.test.ts": {
+    "tests": 13,
+    "names": "d5a4d408ee562cb37821bde4a9bc753211693b38ae850cc9b4cfcd4ad3e6eee9"
+  },
+  "package-bin.test.ts": {
+    "tests": 3,
+    "names": "0dcb99b1c258fc386d10c0b3ec698e0acd2fc69da2bd4a07e9ebfa3bf8601358"
+  },
+  "package-check-script.test.ts": {
+    "tests": 5,
+    "names": "56e52c4872dcc1781b089979b61c92c89fe578da23c28621c118cb5cb9abd70f"
+  },
+  "package-exports.test.ts": {
+    "tests": 4,
+    "names": "51cb16a149b861ddc0fe7de929b590051f9eac9c29d9b45c9d91273c5af9df1a"
+  },
+  "page.test.ts": {
+    "tests": 40,
+    "names": "c1629a5c9e7fa1134a7e062494c93ae5e762fbe1cc26328108e74d808eb49693"
+  },
+  "payment-boundaries.test.ts": {
+    "tests": 40,
+    "names": "23ed58551f1b6ffbeeaf53122058f838a99cb65d52bd386c3f7616a798ccbb00"
+  },
+  "payment-check.test.ts": {
+    "tests": 5,
+    "names": "cd0ce22c779b021624de8775fd5ac86d24bd2e387739a266d48cffca4b935fd7"
+  },
+  "payment-cross-run.test.ts": {
+    "tests": 44,
+    "names": "c1bd422d6c473b26f14be17f61e414e2e74f476874a07cfdbf3b384677174d79"
+  },
+  "payment-delivery-link.test.ts": {
+    "tests": 15,
+    "names": "da87c97f83fb818a14b92071d9d1efd8791d988d536a1ac142683c89685c999e"
+  },
+  "payment-finality.test.ts": {
+    "tests": 11,
+    "names": "75c9b92a9e80cb6103d5193dba3c9d760312991d3031bc97f55bc2f74d48334e"
+  },
+  "payment-json-shape.test.ts": {
+    "tests": 13,
+    "names": "bb0efaac0487d71b1ba2139557f77689fa0c64025300eb7a6160c347f84476bf"
+  },
+  "payment-parties.test.ts": {
+    "tests": 29,
+    "names": "e60e037abe26cd5c56ebf1a0b25c3d93a58449b941dc84e39f653b310983fef1"
+  },
+  "payment-readme-count.lab.test.ts": {
+    "tests": 1,
+    "names": "7804e6502ef155186c5a54ab04e505687836d5ccae9f8e1c3c26822496c75cad"
+  },
+  "payment-receipt-evidence.test.ts": {
+    "tests": 8,
+    "names": "0c9ff0358d043f840e909261b9f650a96babd6649dc545bcb331f7b873b27d18"
+  },
+  "payment-receipt.test.ts": {
+    "tests": 50,
+    "names": "ecc9d7d43cf70767d7e005a557c1aeef2f47f337ef63f5f7aa560d0da12e7edc"
+  },
+  "payment-refusal-guide.test.ts": {
+    "tests": 15,
+    "names": "2113932c3468a2ee135366e2d56a32f5f70b4a9292027f8edf244c16d2f40ad3"
+  },
+  "payment-refusals.test.ts": {
+    "tests": 3,
+    "names": "e68841d19827e7bd2e982def920e60a2f718ee9a69dd6a93d8230267626d06ec"
+  },
+  "payment-state-after.test.ts": {
+    "tests": 17,
+    "names": "6c0af07cf9653a841ecf235b943cab951e8ad47739848437d0221841afe657ae"
+  },
+  "payment-tape-refusals.test.ts": {
+    "tests": 2,
+    "names": "300418546c63cf7ac633f801434934ea0bc65cc16685bf30a24566f776a1585e"
+  },
+  "payment-unknown-reasons.test.ts": {
+    "tests": 7,
+    "names": "63007aeb94d09ff6a14031521d252853e8ea68aa804f672b009397b4e750bb00"
+  },
+  "payment-voucher.test.ts": {
+    "tests": 17,
+    "names": "f8a3dffa3801f7080eeda444611af574de0878bb62870fcf466a6b0ea0b38117"
+  },
+  "payment-without-amount.test.ts": {
+    "tests": 9,
+    "names": "c124020df0244a2d9e140a0b1149d3c34c23bb2ed9dc1c838c25670b3e36a5c8"
+  },
+  "pin-memo.test.ts": {
+    "tests": 8,
+    "names": "e4ade77ad8ae0b51d8a393b9b67e63b01a09a256e8472fc1f73690b6743552f4"
+  },
+  "published-real.test.ts": {
+    "tests": 5,
+    "names": "e8611baad907a7a7a5156c0b3aed2a94abee3b679e9de2cc7954822aa6ac8020"
+  },
+  "published.test.ts": {
+    "tests": 22,
+    "names": "9c86a583a920a26736d870146e8805fc1deadbd4910a0ffdd99dc7f32d02487a"
+  },
+  "purchase-ledger-ideas.test.ts": {
+    "tests": 9,
+    "names": "1f56044dc2c54e4e96803ea801284bd79ff33c10103dcd518d6ceecb0dcca922"
+  },
+  "purchase-ledger-io.test.ts": {
+    "tests": 24,
+    "names": "ae65c27ecf36dbfcbf4442521e30094945650c3909338dbb4c4832431d9436fd"
+  },
+  "purchase-ledger.test.ts": {
+    "tests": 32,
+    "names": "552163bd09454b1edf7269b103be9722392b1fc7fb63f1936fee5a3a65a14496"
+  },
+  "real-recording.test.ts": {
+    "tests": 3,
+    "names": "738c287be244eb545e13f1960ca62893e4332a3ca770f0dab4901bc664384a8f"
+  },
+  "recognition-gate.test.ts": {
+    "tests": 51,
+    "names": "9913fb2d2059a58cacb374a38fe36199967fe7d7fb1d6be3dcf09818484b48a1"
+  },
+  "reconcile-jobs-command.test.ts": {
+    "tests": 6,
+    "names": "400e316f18ea805050d1a4f1b5a0a8094265c991b51678edaef799466ffcd910"
+  },
+  "record-out.test.ts": {
+    "tests": 14,
+    "names": "c1d167d2df323266ab2fda2b63f67947ea1f53a78f96ec55187caba0794ffe35"
+  },
+  "record-payment.test.ts": {
+    "tests": 97,
+    "names": "6d01a699e314b61e7083823a73de41d5092a4452a6c9ca292a80b97aff860b18"
+  },
+  "recording-once.test.ts": {
+    "tests": 3,
+    "names": "aa42b0d2a28534fbed65f136db1d2b6aa85b96df2de93ec4e4c30f2767ef550d"
+  },
+  "recording-reader-rules.test.ts": {
+    "tests": 9,
+    "names": "71344242d9286b4ab109ca2261b40fd6e95070a63ba0177dae7195cd9c6d8ad0"
+  },
+  "recording-reader.test.ts": {
+    "tests": 4,
+    "names": "31806cddc00e3ef76e876267d132acfac0c9a8e67a1911ca23b4334668919ed6"
+  },
+  "recording.test.ts": {
+    "tests": 44,
+    "names": "98baa5794716ad2fa50edcfecad2e075b5352f2841f2a6a6d915cfd090155683"
+  },
+  "recordings-cut.test.ts": {
+    "tests": 4,
+    "names": "79ec3eb47f63f3ec874e0adf8e95a03b9b75e03bbf59ef0999c23879b69d7688"
+  },
+  "reference.test.ts": {
+    "tests": 6,
+    "names": "44c30903aee84be1353dd97b5e652422c65ef0b2884c7c22a8c5e754e22fbf9d"
+  },
+  "release-cut.test.ts": {
+    "tests": 18,
+    "names": "9bf4b9fdf403d57d77a6846250737af304944fa36d5256fd8e4aaf32113ce419"
+  },
+  "replaced-29-lines.test.ts": {
+    "tests": 2,
+    "names": "54d6e862d50798f71ef61eaaa5973381ad0954a77e8dc6862dcff73ead4bf3d1"
+  },
+  "requests.test.ts": {
+    "tests": 22,
+    "names": "a4e5b94af87687f1dcea07ad1bf36f4a7120c6badbae2518ce9da8fcc75ef94c"
+  },
+  "retry-command.test.ts": {
+    "tests": 29,
+    "names": "05e02762139f17b674caa3d49afd2491b24552a45c8332c5e189af34920b4d38"
+  },
+  "retry-decision.test.ts": {
+    "tests": 18,
+    "names": "5f4c52f3ff5752bcca2c77299d5d8114a14f55cca12453072c4376498d97b14e"
+  },
+  "retry-inventory.test.ts": {
+    "tests": 12,
+    "names": "aa698cab70ccd53277aa9354b39a8f5ff35687250344f6d5945c8d8918d754d9"
+  },
+  "review-1014039-kills.test.ts": {
+    "tests": 4,
+    "names": "8d6454a6023a8bc2d3c73bc649dc6e5fb65076269585d7ea14b58f7250fede9e"
+  },
+  "review-1014039-witness.test.ts": {
+    "tests": 9,
+    "names": "5ca3cc8a8600b8effeb3ade7727c30f089ae10f87b07259df30210e9d91b2dbe"
+  },
+  "review-1014040-defects.test.ts": {
+    "tests": 2,
+    "names": "4a3fd8fe629c5b60abf01f5d16bac931852b923bf9e6aebdc34ed7b6e408b7ad"
+  },
+  "review-decoder.test.ts": {
+    "tests": 39,
+    "names": "6b5548f0c6fcd31816c832d8123580c7d5e69d7047c2028bcee20a42712555b1"
+  },
+  "review-o1-list.test.ts": {
+    "tests": 5,
+    "names": "02905cdf38cd464f4755d725a28b3576c29c168ab5ec5ac32a4264d4cf1af93a"
+  },
+  "review-o1-whys.test.ts": {
+    "tests": 2,
+    "names": "03c217057c908ed9cee18af57da38a11441cd5b2a95f263e3db3f3d095ab9377"
+  },
+  "review-shape4-words.test.ts": {
+    "tests": 5,
+    "names": "e67c3c45938d7d8ab4b4cd57b8b3e6102097d3d04fab0bfff7aa1babeedbf5be"
+  },
+  "rpc-head.test.ts": {
+    "tests": 20,
+    "names": "661c714b8a6e08874e91a6e579a8013819d4847516e9761b72cfea383c165b77"
+  },
+  "runtime-switch-block.test.ts": {
+    "tests": 4,
+    "names": "81d32262a044fa20b62c7bb4d8aeba96eb76da7ca615979044142e04091e849b"
+  },
+  "runtime-testnet-1014040-built.test.ts": {
+    "tests": 8,
+    "names": "1364f87c26b9cd4a68942df54976d58386a1528b533ec1bd449965211c7b2375"
+  },
+  "runtime-testnet-1014042-reader.test.ts": {
+    "tests": 8,
+    "names": "71a33d97585b6a1d99ec28db47e8e4e9a3b2539894995d43f060ec3a7bd1b0c0"
+  },
+  "runtime-testnet-1014047-reader.test.ts": {
+    "tests": 7,
+    "names": "21630dc94ebeda672843293696fd12195acb6ca36e38be8ea939dd116bec07dd"
+  },
+  "runtime-testnet-1014049-review.test.ts": {
+    "tests": 6,
+    "names": "ce21faaef96bad852b2ef1e9b6413ea97c44ed3f6db3522ee91d482708157011"
+  },
+  "runtime-testnet-1014057-pin.test.ts": {
+    "tests": 6,
+    "names": "cb014b8e3b613cd230173f02097497c58ce8eb84cd053a776aa2e33ceb1cff53"
+  },
+  "runtime-testnet-1014057-readers.test.ts": {
+    "tests": 9,
+    "names": "ef7ba7c796a6165678c8965e1d2c9e7542289cf0ecbef60578ca24e6a064ebf1"
+  },
+  "runtime-testnet-1014058-pin.test.ts": {
+    "tests": 5,
+    "names": "9689cbbf292c37aa573e04489bf9afee9e293f1172908ce8ebfba75f61a0d7bf"
+  },
+  "runtime-transition.test.ts": {
+    "tests": 8,
+    "names": "8db38f455a03b68ebe2d83caec6fea59e8d66a322ae6d9c340b1f3563fe90b34"
+  },
+  "scale-decode.test.ts": {
+    "tests": 19,
+    "names": "0b168ec619ef14fd8b796701f91a27c88995c47722b02e47c97476f682cedcc8"
+  },
+  "scale-fuzz.test.ts": {
+    "tests": 29,
+    "names": "070ef9227b071ba502907c2fc2b093e82eb8d64c3f07096bf7fac8cbb89c4b88"
+  },
+  "scale-metadata.test.ts": {
+    "tests": 24,
+    "names": "d17d78c3cac2b2d660454903552e221ab9f49bd0873691c4e872f7c81b3f3f21"
+  },
+  "scale-reader.test.ts": {
+    "tests": 42,
+    "names": "4b98619494eda10d49445cfa214bb48e907573f165e7b8135f0449ab7c6e8aef"
+  },
+  "shape-file-hash-unchecked.test.ts": {
+    "tests": 1,
+    "names": "8210091347fa21f36d351fb89f9757ba1d78b068843a9a98154df60c61d1fa6d"
+  },
+  "shape-name-depth.test.ts": {
+    "tests": 1,
+    "names": "1e2ad014f6946c01a6b2813763db7a4a042fef18c62eea0fde52f3af80675491"
+  },
+  "shape-pin-derived.test.ts": {
+    "tests": 4,
+    "names": "2ded76ffc116c4f0d58d4c3b633d462035d497c993cb3b2179371a65850eb209"
+  },
+  "snapshot-bad-name.test.ts": {
+    "tests": 1,
+    "names": "a60161114e981e65d6290c641398f849de66a918d2d7a24ae8ebc5cfa5690e9f"
+  },
+  "snapshot.test.ts": {
+    "tests": 22,
+    "names": "4317fdbea8a291bf8f43fc8ab0f1fdf1c683d1597c40423c64834f2eb4daeb95"
+  },
+  "source.test.ts": {
+    "tests": 9,
+    "names": "d9a3ecfb5ddd8de5bfedc3d02212d1017da9c1a3c58a775d8535b1523d4e02d3"
+  },
+  "state-cleanup-gate.test.ts": {
+    "tests": 17,
+    "names": "ff537951f9cb7127ad99aa3549c6f0a4d678dead40928f1244159855ef041d64"
+  },
+  "status-imd-flop-pin.lab.test.ts": {
+    "tests": 1,
+    "names": "9253c40844c67448773f677e1253cd061d70a7507fab1179b12d75cea6d7bd9f"
+  },
+  "status-schema.test.ts": {
+    "tests": 15,
+    "names": "de59fc974e7a9ef6ac6ebea8086881c36f93b210d7ada69de6aceadcd5650d81"
+  },
+  "status.test.ts": {
+    "tests": 134,
+    "names": "303b42a0c9d8164654d79be2d17c2b582129220eb6ac379de6cdf57484bd5a17"
+  },
+  "storage-key.test.ts": {
+    "tests": 9,
+    "names": "ab64b240e88749709fd11d06c91eab4cc365ce23e6e12c745ec5c75a051e6dc6"
+  },
+  "store.test.ts": {
+    "tests": 23,
+    "names": "c565887576f7a05b599aa345db9918834dcfd06cdb6fb5595d6bf968f65fd96e"
+  },
+  "strict-finality-guards.test.ts": {
+    "tests": 71,
+    "names": "d06d970e9a3441e7fcd2c474731e4dbae3e8496cf1e51eef5e8336fca1dcbf24"
+  },
+  "strict-finality-window.test.ts": {
+    "tests": 20,
+    "names": "a8c21c5eabe1d8e31ff29deaa7ad01db39f9c214f082ef140c27545a54222836"
+  },
+  "strict-json.test.ts": {
+    "tests": 13,
+    "names": "595314570ae831a45e5bb0fa2eee4445d2c74e1b7a35e26d5abf7dc74ebcf036"
+  },
+  "strict.test.ts": {
+    "tests": 66,
+    "names": "e760c9c3c1710f0829b390282aca4f13b2a265fc7f5cd72e07bbb8ba4c06d67b"
+  },
+  "stuck-escrow-retention.test.ts": {
+    "tests": 19,
+    "names": "e0b5f9756310805c099186eb0612f8d66c1614de5e59dc3e3ac350e5965c19d4"
+  },
+  "stuck-escrow.test.ts": {
+    "tests": 60,
+    "names": "f5bbfe1f3d478864c73ea9c9fbd47a1d5fc4174a8126b8547be2498b80fe7746"
+  },
+  "tape.test.ts": {
+    "tests": 26,
+    "names": "8930de395c29d17c77813be51e2c5ec36cd04b7d46a1e906592736ab8ac5da72"
+  },
+  "tempo-command.test.ts": {
+    "tests": 8,
+    "names": "bdf38ae360a43aeade09116dbf01cbbe0d5a8663ca6c9c455c293480810def65"
+  },
+  "tempo.test.ts": {
+    "tests": 37,
+    "names": "b47e567056481cd16dd954696bd9ccee03be2ca21dce362e7001923bf30818c0"
+  },
+  "verdict-command.test.ts": {
+    "tests": 83,
+    "names": "1e5cc9115a721c5328da241a5d753df55e15b2efca8e50f1afbd716a5d840e8b"
+  },
+  "verdict-envelope-check.test.ts": {
+    "tests": 45,
+    "names": "85e4f743ac6e6950faef601d1cb89d6c1954167c9638b1c92d8634c6599209dc"
+  },
+  "verdict-rows.test.ts": {
+    "tests": 16,
+    "names": "e66bd144b660c50f7ffbc4db0bc75efc7f308b4bbfeddba00ba8cd67897702a6"
+  },
+  "verify-bundled-fixture.test.ts": {
+    "tests": 5,
+    "names": "59c1d171022bb9a1c5a7b0f283a698ab67e1ca6fdbce63ca2a85f8d8d8b9b6f6"
+  },
+  "voucher-estimate.test.ts": {
+    "tests": 10,
+    "names": "209750ab29b87c6bb808fa4ede4637cc31d0d1eac721157f82830c55e2880060"
+  },
+  "voucher-shape-1014042.test.ts": {
+    "tests": 41,
+    "names": "56d07669873c5d35d60ba0fa3f8ac98921c46093960c5c1d49a5210cb31709b7"
+  },
+  "x402-command.test.ts": {
+    "tests": 8,
+    "names": "b75cc1743e5ca46437261271fc1c91e4c87842380aaa0cb5854fcd41dd98fc5d"
+  },
+  "x402.test.ts": {
+    "tests": 38,
+    "names": "252628b2c89f3fd1106b25ff08e040605dc7d9aabd2c0c499e3c2fa066ff257a"
+  }
+}

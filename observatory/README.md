@@ -22,6 +22,7 @@ This command checks the bytes of the bundled fixture and the calls in the four r
 - [Try a payment check](#try-a-payment-check)
 - [Commands](#commands)
 - [Job reconciliation](#job-reconciliation)
+- [Saved payment records and retries](#saved-payment-records-and-retries)
 - [Live network status](#live-network-status)
 - [Recordings](#recordings)
 - [Decoder](#decoder)
@@ -52,6 +53,13 @@ Each row names the file or test that makes the claim true.
 | Pinned runtime | `test/runtime-testnet-1014042-reader.test.ts` refuses an unreviewed runtime and does not open a missing shape file. |
 | UNKNOWN fail closed | `test/payment-unknown-reasons.test.ts` requires a missing miner amount to print UNKNOWN with a reason. `test/payment-check.test.ts` leaves a channel missing from the tape as null rather than a zero amount. |
 | Zero telemetry | `test/payment-delivery-link.test.ts` requires the checker and the receipt reader to import no transport and to record zero network attempts. `scripts/verify-bundled-fixture.mjs` imports no network module. |
+| An x402 authorization with no settle is finished false and `settlement_pending`. An x402 settle is finished `UNKNOWN` and `finality`. Neither is finished true. | `test/x402.test.ts` |
+| A Tempo charge or session alone is finished `UNKNOWN` and `finality`. A Tempo proof keeps finished false and `proof-no-payment`. | `test/tempo.test.ts` |
+| The Tempo module and the Tempo command are scanned for no network import of the named kinds. | `test/tempo.test.ts` |
+| The x402 module and the x402 command are scanned for no network import of the named kinds, and the import list is pinned. | `test/x402.test.ts` |
+| The verdict command and its module import only the listed modules. | `test/verdict-command.test.ts` |
+| The retry command and its module import only the listed modules. | `test/retry-command.test.ts` |
+| A purchase with any x402 or Tempo attempt is `HOLD`. | `test/retry-command.test.ts` |
 
 ## Check your own job
 
@@ -181,6 +189,25 @@ starts again from the first snapshot in the new log.
 ## Job reconciliation
 
 `node scripts/reconcile-jobs.mjs --file saved.json` reads one saved `job-reconciliation/1` file and prints which jobs finished, who was paid, and what still needs checking. It is offline. It does not read a payment recording and it does not change `check-payment`. Asserted evidence does not name a payee. A payee is named only when the saved job carries finality fixture_trusted. Without that field the payee is unknown. A reconcile hold stays in place when a later refund or a later closed view arrives. Unknown stays unknown and is never 0. The result does not infer retry permission and does not grant a new paid request. See [docs/job-reconciliation.md](../docs/job-reconciliation.md).
+
+## Saved payment records and retries
+
+The two job commands say they read local files only. The verdict command and the retry command say they read the files they are given and nothing else.
+
+The x402 job command and the Tempo job command say they open no network connection.
+
+Within one `job-reconciliation/1` file, job ids must be unique ignoring ASCII letter case, so an exact repeat or a change of case alone refuses the whole file as a schema error, and the report keeps each accepted id as written.
+
+`ELIGIBLE_FOR_OWNER_REVIEW` is a question for the owner and is no permission to pay.
+
+See [Saved payment records and retries](../docs/saved-payment-records.md).
+
+| Command | Goes in | Comes out | It never says |
+| --- | --- | --- | --- |
+| `node scripts/x402-jobs.mjs` | a config file and either an evidence file or a document | one JSON report, or exit 2 | that a job finished true |
+| `node scripts/tempo-jobs.mjs` | a config file and either an evidence file or a document | one JSON report, or exit 2 for a refusal it catches | that a job finished true |
+| `node scripts/verdict-envelopes.mjs` | one saved file, and a config file when the rail is x402 or tempo | one line per job whose verdict is `COULD_PAY_TWICE` or `UNKNOWN` | that a retry is safe |
+| `node scripts/retry-decision.mjs` | one inventory and the saved line of each attempt that has one | one line whose decision is `HOLD` or `ELIGIBLE_FOR_OWNER_REVIEW` | that you may pay |
 
 ## Live network status
 
@@ -313,8 +340,9 @@ rerun here), which says why for each. The synthetic
 tapes that read a runtime version hold both reads, and their `meta.json` names where each answer
 comes from. `fixtures/upgrade-*` show each case: before the authorisation, the authorising block, the
 first block of the new runtime (each on a log of the ones before it), a runtime no line names, both
-reads failed, and answers that are no storage answer. `mutants/upgrade.json` holds the bugs they must
-catch.
+reads failed, and answers that are no storage answer. `mutants/upgrade.json` lists historical
+fault injections. Every row names a test file absent from this repository, so none of these rows
+counts as current test coverage.
 
 The command runs by hand. No check run reads the chain or publishes a reading. Its new line is in the output folder's `snapshots.jsonl`. Add that line by
 hand to `<log>/<UTC date of observed_at>.jsonl` before the next run, or the next run does not build
@@ -342,8 +370,9 @@ hold no anchor call: a first run's tape replays as a first run exactly, and on a
 anchor any of them is refused at the call it never answered, unless a test answers it, synthetic, as that fixture's own chain would
 (`test/helpers/tapes.ts`, not in this repository, says each answer and why). Synthetic readings in `fixtures/anchor-*`, made
 the same way, hold the anchor call and show each case of the anchor and the spec floor.
-`mutants/live.json`, `mutants/memory.json` and
-`mutants/anchor.json` hold the bugs they must catch.
+`mutants/live.json`, `mutants/memory.json` and `mutants/anchor.json` list fault injections and
+the tests intended to catch them. Each catalog includes historical rows that name test files
+absent from this repository. Those rows do not count as current test coverage.
 
 ## Recordings
 
@@ -944,9 +973,9 @@ gains CalibrationOracles at 110, and Proxy's PureCreated names a ProxyType that 
 SudoOperational at 5. These took the candidate from 517 types to 519. The MarketStates value
 adds the 520th type. Read 5 reads the optional value at the pinned finalized head. It carries
 the model hash and the u128 `epoch_price_per_gflop`. The upgrade recording supplies its type.
-The new ComputeChannel storage entries and errors named in `compare.txt` remain outside the
-shape. No block of 1014038 is decoded yet. The recordings hold none, and the block where
-1014038 began is unknown.
+The new ComputeChannel storage entries and errors named in the recording's `compare.txt` (not in
+this repository) remain outside the shape. No block of 1014038 is decoded yet. The recordings hold
+none, and the block where 1014038 began is unknown.
 
 Eight reviewed runtimes, two of testnet. The eighth line of `REVIEWED` is `flop-testnet`
 1014039 on testnet's genesis `0x918abd58...d800`: metadata `2924379f...5a89` of 482985 bytes, and
@@ -1186,7 +1215,7 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `src/files.ts` | the one way src reads a file it is handed: a regular file only, opened without waiting, so a named pipe is refused instead of blocking |
 | `tools/recount.py` | independent census recount, written from RULES.md alone |
 | `fixtures/` | saved scenarios; `meta.json` says which values are real and which are made up; `live-*` and `memory-*` are synthetic tapes; `published-*` are real published readings, with their provenance; `recording-*` are real recordings, byte for byte, each with the request list it was made from: this repository holds the first (compute channel events) and the sixth (the two channel settles); the second, third, fourth, fifth and seventh stay in the lab and are not in this repository |
-| `mutants/` | the injected bugs and the tests that must catch them |
+| `mutants/` | fault-injection rows and named test files (some historical rows reference test files not in this repository or stale snippets and are not current coverage) |
 | `test/setup.ts` | the runtime block on every network and process path, its one exemption (`runShell`, for `test/publish-shell.test.ts` only, a file that is gone and not in this repository, so no file uses it), the leftover attempt check, and the attempts journal |
 | `test/global-setup.ts`, `scripts/attempts-check.mjs` | the journal check once every test file has ended, and again after the run |
 | `scripts/tracked.mjs` | the copy of exactly the tracked files that the mutation runner and the canary work in |
@@ -1208,7 +1237,8 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 | `scripts/replay-1014049-note.mjs`, `scripts/note-fees.mjs`, `scripts/note-recordings.mjs` | offline replay and helper modules for the `flop-testnet` `1014049` runtime switch, fee examples, evidence totals and multiplier bundles |
 | `scripts/test-cost-reader.mjs`, `scripts/test-first-five-minutes.mjs`, `scripts/test-package-description.mjs`, `scripts/test-payment-contract.mjs`, `scripts/test-payment-example.mjs`, `scripts/test-payment-quickstart.mjs`, `scripts/test-payment-refusal-guide.mjs` | Node `--test` integration and documentation suites covering `channel-cost`, the top quickstart guides, package metadata, `check-payment`, `fee-level`, `replay-1014049-note.mjs` and `PAYMENT-REFUSALS.md` |
 | `scripts/timings.mjs` | per-step timing summary formatter for check runs |
-| `scripts/test-report-check.mjs`, `test/test-counts.json` | historical lab test-count report checker and count pin file (both not in this repository) |
+| `scripts/test-report-check.mjs` | historical lab test-count report checker (not in this repository) |
+| `test/test-counts.json` | whole-tree test counts and SHA-256 hashes of newline-separated full test names in run order, by file. Five lab test files are omitted from the standalone export. |
 
 ## Offline recording reader
 
@@ -1355,6 +1385,20 @@ behind an account. `--sources` prints, for one miner's row, the tape file, seq,
 event index and field behind each number. `--fact-sources` prints the same for one of the window's facts:
 `settledMinerUnknown`, `timedOutMinerUnknown` or `askedNoOutcomeDeadlinePassed`. `miner-board` also accepts `--network testnet` (`testnet` is the default and only accepted value).
 
+`--strict-finality` takes `yes` or `no`. The default is `no`.
+
+`no`, and an omitted flag, do not call the strict board command.
+
+`yes` calls the strict board command.
+
+The board view prints `status: UNKNOWN`.
+
+When no recorded block has a chain, the linked count and the not linked count are `UNKNOWN`.
+
+It prints the same disclosure sentence.
+
+A throw on that path is the same strict diagnostic line and exit 2.
+
 ## Payment check
 
 ```sh
@@ -1473,6 +1517,15 @@ node dist/live-page-bin.js \
 - `--ours` is required (one SS58 or 64-hex account per line; comments start with `#`); any malformed entry exits `2`, and any matching account found in `index.html` or any JSON artifact exits `4` before writing `site/`.
 - Optional `--board-recording <dir>` supplies a recorded testnet window for `miner-board` and is the input that causes `buildPublicSite` (`src/live-page.ts`) to emit `board.json` (omitted when `--board-recording` is not passed).
 - Every figure cites its verified source (`status.json`, `upgrade.json`, `snapshot.json`, `run.json`, and `board.json` when `--board-recording` is supplied), unknown or unconfigured reads stay blank grey (`unknown`, never `ok` or `0`), and `SHA256SUMS` covers every emitted file.
+
+`--strict-finality` takes `yes` or `no`. Omitted, or `no`, does not build the strict site. `yes` changes only the miner board
+and `board.json`, so without `--board-recording` it writes the same files as `no`, with no notice.
+
+Before it writes, the strict site refuses when a file other than the miner board block speaks of strict finality. The result code is 4 and the reason is `refused: strict finality outside the miner board`.
+
+That refusal is printed as one stderr line, `flop-observatory: strict diagnostic: "refused: strict finality outside the miner board"`, and the exit code is 4.
+
+The words that count are `strict` and `finality` with the whitespace the expression lists, also after tags are removed and one decode.
 
 ## Compare a settlement with the recorded fee split
 
@@ -1642,6 +1695,20 @@ node dist/cli.js channel-outcomes --role buyer --recordings fixtures/testnet-101
 | timeout-1064137 | 1064137 | flop-testnet 1014049 | present | timed out at extrinsic 8 | UNKNOWN |
 
 With `--role miner` the settled row reads `MinerInferenceFee`. A descriptor read for another instrument in the same recording is not the label. A row with no settlement, no recorded read of that instrument, or a null answer is UNKNOWN.
+
+`--strict-finality` takes `yes` or `no`. The default is `no`.
+
+`no`, and an omitted flag, do not call the strict outcomes command.
+
+`yes` calls the strict outcomes command.
+
+That view sets `status` to `UNKNOWN` and prints `UNKNOWN` in the status column.
+
+It then prints the disclosure sentence.
+
+`Status is UNKNOWN in strict finality: one endpoint's report proves no outcome. The header match says only whether recorded parent links from the reported finalized head reach the block. Consensus finality is not checked. UNKNOWN is never 0.`
+
+A throw on that path is one stderr line, `flop-observatory: strict diagnostic:`, and exit 2.
 
 ## Settled, open and timed out channels (Release 16)
 

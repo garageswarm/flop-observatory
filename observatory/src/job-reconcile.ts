@@ -104,8 +104,9 @@ export function reconcileDocument(raw: unknown): ReconcileResult {
   for (const job of jobs) {
     const row = oneJob(job);
     if (typeof row === "string") return { ok: false, problem: row };
-    if (seen.has(row.id)) return { ok: false, problem: "schema" };
-    seen.add(row.id);
+    const folded = row.id.toLowerCase();
+    if (seen.has(folded)) return { ok: false, problem: "schema" };
+    seen.add(folded);
     rows.push(row);
   }
   return {

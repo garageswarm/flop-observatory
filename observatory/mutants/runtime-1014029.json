@@ -28,7 +28,7 @@
     "file": "src/scale/shape.ts",
     "find": "    shapeSha256: \"11203cea268625b03b627a2851e389498ab6e1f347b11235ecaeb92976ffe587\",",
     "replace": "    shapeSha256: \"c3dd4cb7cea4cfbc69cebfb1e2e6be4e286e03d6a81863618e4dc61f95762960\",",
-    "test": "test/runtime-1014029.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the 1014029 line names its own shape file by sha256, not the 1014027 one, which differs in spec_version alone"
   },
   {

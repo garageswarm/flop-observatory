@@ -1,8 +1,17 @@
 # Payment evidence and open questions
 
-Public chain records give a closer look at four threads: issue 3668, starter repository issue 1, issue 3667, and issue 3691.  
-The records show events and raw amounts. They leave other questions open.  
-Where evidence is missing, the dispute status is UNKNOWN.
+Four public threads ask about payments: issues 3668, 3667 and 3691, and issue 1 of a starter repository. This page lists what public chain records show about each. It is a record of those cases, not a guide to checking your own payment.
+Status UNKNOWN means that the records do not settle the question.
+
+## Words used here
+
+* A channel holds one buyer's deposit for one miner. Open means that the deposit is held. Closed means that it was paid out or returned.
+* An extrinsic is one submitted call in a block. Its number is its place in that block. The signer is the account that signed it.
+* An event is one thing the chain recorded while running a call. `Balances.Withdraw` takes an amount out of an account, `Balances.Deposit` adds one, and `Balances.Transfer` moves one between accounts.
+* `ComputeChannel.TimedOutRefunded` returns a deposit to the buyer. `ComputeChannel.Settled` pays the miner. Either one ends the channel, so this page also calls them terminal events.
+* Raw amounts are whole numbers: 1 FLOP is 1000000000000000000 raw.
+* A read is a set of questions put to one public node. A sampled finalized head is the latest block that node called final at that moment.
+* Null means that the node returned no record.
 
 ## What the records show
 
@@ -32,7 +41,7 @@ At block 1,336,876, extrinsic 142:
 * Event 1100, `ComputeChannel.TimedOutRefunded`: 8000000000000000000 raw (8 FLOP).
 * Event 1101, `Balances.Deposit`: 110756732483260818 raw (0.110756732483260818 FLOP) to another recorded account.
 
-The balance events share the index of the timeout call. The read does not identify a transaction fee, who queued either call, or what caused the timeouts. The reporter replied, “that matches our ledger.” [Issue 3668 thread](https://github.com/flop-labs/network/issues/3668#issuecomment-7722781284)
+In each block, the balance events belong to the same extrinsic as the timeout call. The event numbers are their own places in the block. The read does not identify a transaction fee, who arranged for either call to be sent (the signer only shows which account signed it), or what caused the timeouts. The reporter replied, “that matches our ledger.” [Issue 3668 thread](https://github.com/flop-labs/network/issues/3668#issuecomment-7722781284)
 
 ## Issue 3667
 
@@ -53,5 +62,11 @@ The read observed Open at block 1,408,080 and Closed at block 1,408,081. The ent
 
 These are the individual recorded amounts. The starter repository’s script is `check_vouchers.py`. No output from that script is available for this comparison. The [reply with the chain evidence](https://github.com/kvzuobai/flop-agent-starter/issues/1#issuecomment-7734191939) was posted 15 Dec 12:01:30 UTC.
 
-Operators or agents with a missing block, a locked channel, or a balance mismatch can share a redacted receipt or a public channel ID.  
-Share it in an issue in the FLOP observatory repository or directly in the thread for a read-only chain trace.
+## Share a case of your own
+
+If a block is missing, a channel stays locked, or a balance does not match, open an issue in this repository. An issue is public, and so is everything in it.
+
+* Enough to start: the network, the channel ID, the block number and the amount. These are already public on the chain. They can link your account to you once you post them.
+* Never post: a private key, a seed phrase, a password, an API key or an access token.
+* Remove from a receipt first: names, email addresses, private web addresses, and the text of your request and of the answer.
+* If you are not sure about a field, leave it out and say that you did.

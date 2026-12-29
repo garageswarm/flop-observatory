@@ -1,0 +1,42 @@
+[
+  {
+    "case": "J1",
+    "input": {"v":"job-reconciliation/1","jobs":[{"id":"Job1","origin":"observed","events":[]},{"id":"jOB1","origin":"observed","events":[]}]},
+    "expected": {"ok":false,"problem":"schema"},
+    "exit": 2,
+    "stderr": "reconcile-jobs: schema\n"
+  },
+  {
+    "case": "J1b",
+    "input": {"v":"job-reconciliation/1","jobs":[{"id":"job1","origin":"observed","events":[]},{"id":"x","origin":"observed","events":[]},{"id":"JOB1","origin":"observed","events":[]}]},
+    "expected": {"ok":false,"problem":"schema"},
+    "exit": 2,
+    "stderr": "reconcile-jobs: schema\n"
+  },
+  {
+    "case": "J2",
+    "input": {"v":"job-reconciliation/1","jobs":[{"id":"Job1","origin":"observed","events":[]},{"id":"Job1","origin":"observed","events":[]}]},
+    "expected": {"ok":false,"problem":"schema"},
+    "exit": 2,
+    "stderr": "reconcile-jobs: schema\n"
+  },
+  {
+    "case": "J3",
+    "input": {"v":"job-reconciliation/1","jobs":[{"id":"Job2","origin":"observed","events":[]},{"id":"Job1","origin":"observed","events":[]}]},
+    "expected": {"ok":true,"report":{"v":"job-reconciliation/1","offline":true,"retry":"not_inferred","newPaidRequest":false,"jobs":[
+      {"id":"Job2","finished":false,"paidTo":null,"paidRaw":null,"needsChecking":true,"checkReason":"missing","hold":null,"terminal":null,"state":null},
+      {"id":"Job1","finished":false,"paidTo":null,"paidRaw":null,"needsChecking":true,"checkReason":"missing","hold":null,"terminal":null,"state":null}
+    ]}},
+    "exit": 0,
+    "stderr": ""
+  },
+  {
+    "case": "J4",
+    "input": {"v":"job-reconciliation/1","jobs":[{"id":"jOb1","origin":"observed","events":[]}]},
+    "expected": {"ok":true,"report":{"v":"job-reconciliation/1","offline":true,"retry":"not_inferred","newPaidRequest":false,"jobs":[
+      {"id":"jOb1","finished":false,"paidTo":null,"paidRaw":null,"needsChecking":true,"checkReason":"missing","hold":null,"terminal":null,"state":null}
+    ]}},
+    "exit": 0,
+    "stderr": ""
+  }
+]

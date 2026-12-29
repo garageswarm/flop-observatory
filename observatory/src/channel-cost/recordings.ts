@@ -71,6 +71,23 @@ function bytes(hex: unknown) {
 
 const key = (method: string, params: unknown[]) => JSON.stringify([method, params]);
 
+const RECORDING_BYTES_MAX = 16;
+const RECORDING_SHAPES_MAX = 16;
+
+/** Keep the first distinct metadata answers of this decode, by their full hex text. */
+function bytesOnce() {
+  const made = new Map<string, Buffer>();
+  return (call: AnsweredCall): Buffer => {
+    const result = call.result;
+    if (typeof result !== "string") return bytes(result);
+    const kept = made.get(result);
+    if (kept !== undefined) return kept;
+    const value = bytes(result);
+    if (made.size < RECORDING_BYTES_MAX) made.set(result, value);
+    return value;
+  };
+}
+
 // The recording reader accepts only canonical JSON tape rows, including nested objects.
 function sameAnswer(a: unknown, b: unknown) {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -258,7 +275,8 @@ export function readFeeTarget(dir: string) {
 }
 
 function decodeBundle({ index, vectors }: ReturnType<typeof loadBundle>, withWallet: boolean, withFees = false): CostBlock[] {
-  const shapeCache = new Map<string, string>();
+  const metadataBytes = bytesOnce();
+  const shapeTexts = new Map<string, string>();
   const get = (m: string, ...p: unknown[]) => index.get(key(m, p))?.result;
   const genesisHash = text(get("chain_getBlockHash", 0));
   const metadataByVersion = new Map<string, AnsweredCall>();
@@ -268,7 +286,7 @@ function decodeBundle({ index, vectors }: ReturnType<typeof loadBundle>, withWal
     if (call.method !== "state_getMetadata") continue;
     if (call.params.length !== 1) throw Error("state_getMetadata needs one block hash");
     const metaHash = text(call.params[0]);
-    const digest = createHash("sha256").update(bytes(call.result)).digest("hex");
+    const digest = createHash("sha256").update(metadataBytes(call)).digest("hex");
     if (!metadataBySha.has(digest)) metadataBySha.set(digest, call);
     const at = get("state_getRuntimeVersion", metaHash);
     if (at === undefined) {
@@ -310,18 +328,19 @@ function decodeBundle({ index, vectors }: ReturnType<typeof loadBundle>, withWal
       const metadata = exact ?? (specVersion >= STATE_CLEANUP_VERSION ? undefined
         : metadataByVersion.get(JSON.stringify([specName, specVersion])) ?? metadataBySha.get(metadataSha256));
       if (!metadata) throw Error("missing recorded runtime metadata");
-      if (!shapeCache.has(shapeFile)) shapeCache.set(shapeFile, read(join(dirname(fileURLToPath(import.meta.url)), "../..", shapeFile)));
+      const shapeText = shapeTexts.get(shapeFile) ?? read(join(dirname(fileURLToPath(import.meta.url)), "../..", shapeFile));
       const input = {
         specName,
         specVersion,
         genesisHash,
-        metadata: bytes(metadata.result),
-        shapeText: shapeCache.get(shapeFile)!,
+        metadata: metadataBytes(metadata),
+        shapeText,
         lastRuntimeUpgrade,
         events: bytes(c.result),
       };
       const decoded = decodeBlockEvents(input);
       if (!decoded.decoded) throw Error(decoded.refused);
+      if (shapeTexts.size < RECORDING_SHAPES_MAX) shapeTexts.set(shapeFile, shapeText);
       return {
         ...(withFees ? { feeBody: feeBody(index.get(key("chain_getBlock", [hash])), header) } : {}),
         ...(withWallet ? { walletTerms: walletTerms(input, parentHash, exact,
@@ -476,12 +495,14 @@ function runPlaces(dir: string): ReadonlyMap<string, number> {
 function decodeObserved({ index, vectors }: ReturnType<typeof loadBundle>, places: ReturnType<typeof runPlaces>): Omit<StrictBlock, keyof HeaderMatch>[] {
   if (!vectors.length) throw Error("no recorded event vectors");
   const get = (m: string, ...p: unknown[]) => index.get(key(m, p))?.result;
+  const metadataBytes = bytesOnce();
+  const shapeTexts = new Map<string, string>();
   const genesisHash = text(get("chain_getBlockHash", 0));
   const recorded = [...index.values()].filter((c) => c.method === "state_getMetadata").map((call) => {
     if (call.params.length !== 1) throw Error("strict finality: a metadata read takes one block hash");
     const at = get("state_getRuntimeVersion", text(call.params[0]));
     const version = at === undefined ? null : JSON.stringify([object(at).specName, object(at).specVersion]);
-    return { call, version, digest: createHash("sha256").update(bytes(call.result)).digest("hex") };
+    return { call, version, digest: createHash("sha256").update(metadataBytes(call)).digest("hex") };
   });
   for (const a of recorded) {
     if (a.version !== null && recorded.some((b) => b.version === a.version && b.call.result !== a.call.result))
@@ -510,13 +531,15 @@ function decodeObserved({ index, vectors }: ReturnType<typeof loadBundle>, place
         : recorded.find((m) => m.version === JSON.stringify([specName, specVersion]))?.call
           ?? recorded.find((m) => m.digest === metadataSha256)?.call);
     if (!metadata) throw Error("missing recorded runtime metadata");
+    const shapeText = shapeTexts.get(shapeFile) ?? read(join(dirname(fileURLToPath(import.meta.url)), "../..", shapeFile));
     const decoded = decodeBlockEvents({
       specName, specVersion, genesisHash, lastRuntimeUpgrade,
-      metadata: bytes(metadata.result),
-      shapeText: read(join(dirname(fileURLToPath(import.meta.url)), "../..", shapeFile)),
+      metadata: metadataBytes(metadata),
+      shapeText,
       events: bytes(c.result),
     });
     if (!decoded.decoded) throw Error(decoded.refused);
+    if (shapeTexts.size < RECORDING_SHAPES_MAX) shapeTexts.set(shapeFile, shapeText);
     blocks.push({
       height, hash, run: places.get(c.attemptName)!, seq: c.seq, specName, specVersion,
       events: decoded.events.map((e) => ({

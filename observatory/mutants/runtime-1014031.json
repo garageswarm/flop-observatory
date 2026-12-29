@@ -236,7 +236,7 @@
     "file": "src/scale/shape.ts",
     "find": "    shapeSha256: \"de2e8b641a567c8bbc4a96b222ea7e0d03d7d214d7da997a001cfb7f584380ba\",",
     "replace": "    shapeSha256: \"11203cea268625b03b627a2851e389498ab6e1f347b11235ecaeb92976ffe587\",",
-    "test": "test/runtime-1014031.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the 1014031 line names its own shape file by sha256, not the 1014029 one"
   },
   {
@@ -252,7 +252,7 @@
     "file": "src/scale/shape.ts",
     "find": "    shapeFile: \"shapes/tzkv-runtime-1014031.json\",",
     "replace": "    shapeFile: \"shapes/tzkv-runtime-1014029.json\",",
-    "test": "test/runtime-1014031.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line names the shape file of its own spec"
   },
   {

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOUNDED_JSON_REFUSAL } from "../scripts/bounded-json.mjs";
 import { runReconcileJobs } from "../scripts/reconcile-jobs.mjs";
+import { reconcileDocument } from "../src/job-reconcile.js";
 
 const CHANNEL = "0x" + "11".repeat(32);
 const CASES = fileURLToPath(new URL("./job-cases.json", import.meta.url));
@@ -55,6 +56,23 @@ const settled = JSON.stringify({
 });
 
 describe("reconcile jobs command", () => {
+  it("checks job ID spellings across documents in the reader and --file", () => {
+    const cases = JSON.parse(readFileSync(new URL("./job-id-spellings.json", import.meta.url), "utf8")) as {
+      case: string;
+      input: unknown;
+      expected: ReturnType<typeof reconcileDocument>;
+      exit: number;
+      stderr: string;
+    }[];
+    expect(cases.map((row) => row.case)).toEqual(["J1", "J1b", "J2", "J3", "J4"]);
+    for (const row of cases) {
+      expect(reconcileDocument(row.input), row.case).toStrictEqual(row.expected);
+      const file = writeJob(scratch("job-id-"), JSON.stringify(row.input));
+      const stdout = row.expected.ok ? JSON.stringify(row.expected.report, null, 2) + "\n" : "";
+      expect(run(["--file", file]), row.case).toStrictEqual({ code: row.exit, stderr: row.stderr, stdout });
+    }
+  });
+
   it("prints usage and does not read a file when the arguments are not one mode", () => {
     const dir = scratch("reconcile-usage-");
     const path = writeJob(dir, settled);

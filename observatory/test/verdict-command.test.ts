@@ -50,7 +50,6 @@ const CHECKS = [
   ["config text", 4, "track2: config"],
   ["records", 4, "track2: file"],
   ["jobs", 4, "track2: schema"],
-  ["charge", 4, "track2: charge"],
 ] as const;
 type Check = (typeof CHECKS)[number][0];
 
@@ -557,7 +556,6 @@ describe("the order of the checks", () => {
     "config text": (p) => p.config && { ...p, config: { ...p.config, text: "{}" } },
     "records": (p) => (evidence(p.sample) ? { ...p, items: [...p.items, null] } : null),
     "jobs": (p) => (evidence(p.sample) ? null : { ...p, items: [...p.items, p.items[0]] }),
-    "charge": (p) => (p.sample.v === V1 ? { ...p, items: [...p.items, ...["Job", "job"].map((id) => ({ id, origin: "observed", events: [] }))] } : null),
   };
   const broken = (sample: Sample, checks: readonly Check[]): Parts | null => checks.reduce<Parts | null>((p, check) => p && BREAK[check](p), whole(sample));
   function answer({ sample, flags, mark, tail, keys, items, config }: Parts): Run {
@@ -580,10 +578,9 @@ describe("the order of the checks", () => {
   });
 
   it("tries every pair of checks but those that no one input can fail", () => {
-    // Only an input with a configuration can fail one, and only a flop document of version 1 reaches the
-    // charge check. Records are read from an evidence file, and one that is refused gives no jobs to read.
+    // Evidence files have records and documents have jobs. Neither can fail both checks.
     const untried = pairs.filter((pair) => SAMPLES.every((sample) => broken(sample, pair) === null));
-    expect(untried).toEqual([["config load", "charge"], ["config text", "charge"], ["records", "jobs"], ["records", "charge"]]);
+    expect(untried).toEqual([["records", "jobs"]]);
   });
 
   it("answers each of these runs by its first fault", () => {
@@ -649,9 +646,12 @@ describe("the refusals of the rail's own readers", () => {
     expect(run(argsOf(s, input))).toEqual(success(joined(linesOf({ ...s, rows }, input))));
   });
 
-  it("names the charge when two ids of a version 1 document differ in case only", () => {
+  it("refuses repeated job IDs in a version 1 document at schema validation", () => {
     const s = sampleOf("flop", V1);
-    for (const ids of [["Job", "job"], ["job", "x", "JOB"]]) expect(run(argsOf(s, textOf({ ...s, items: ids.map((id) => job(s, { id })) }))), ids.join()).toEqual(refusal("charge"));
+    for (const ids of [["Job1", "jOB1"], ["job1", "x", "JOB1"], ["Job1", "Job1"]]) {
+      const items = ids.map((id) => job(s, { id }));
+      expect(run(argsOf(s, textOf({ ...s, items }))), ids.join()).toEqual(refusal("jobs"));
+    }
   });
 
   it.each(SAMPLES.filter(evidence))("$name: one bad record or 65 records refuse the whole run", (s) => {

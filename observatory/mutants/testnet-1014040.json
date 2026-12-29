@@ -4,7 +4,7 @@
     "file": "src/scale/shape.ts",
     "find": "  Object.freeze({\n    specName: \"flop-testnet\",\n    specVersion: 1014040,\n    genesisHash: \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",\n    metadataSha256: \"0014d425eaca101953eb9d7961bdcc2c2fb6105cff63dedf8a7b27966b43d9d4\",\n    metadataBytes: 483008,\n    shapeFile: \"shapes/flop-testnet-1014040.json\",\n    shapeSha256: \"40bd7ea5c03f35758ad922b4e889e2f438a0c94ef3574466ec9c393d814db36e\",\n  }),\n",
     "replace": "",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "with the row dropped no line names flop-testnet 1014040, and block 304224 and every block of the window is refused"
   },
   {
@@ -12,7 +12,7 @@
     "file": "src/scale/shape.ts",
     "find": "    specName: \"flop-testnet\",\n    specVersion: 1014040,",
     "replace": "    specName: \"flop-testnet\",\n    specVersion: 1014041,",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line names the spec the version at P answers and each block's own record names, 1014040, no other"
   },
   {
@@ -20,7 +20,7 @@
     "file": "src/scale/shape.ts",
     "find": "    specName: \"flop-testnet\",\n    specVersion: 1014040,",
     "replace": "    specName: \"tzkv-runtime\",\n    specVersion: 1014040,",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line is found by testnet's spec name; devnet's name at the same version selects no block of the window"
   },
   {
@@ -28,7 +28,7 @@
     "file": "src/scale/shape.ts",
     "find": "    specVersion: 1014040,\n    genesisHash: \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",",
     "replace": "    specVersion: 1014040,\n    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line is reviewed for the genesis anchor 0 of the window answered, never devnet's of the same spec number"
   },
   {
@@ -36,7 +36,7 @@
     "file": "src/scale/shape.ts",
     "find": "metadataSha256: \"0014d425eaca",
     "replace": "metadataSha256: \"0014d425eacb",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line names P's metadata, meta-304224 seq 0, by its sha256; another digest refuses 304224"
   },
   {
@@ -44,7 +44,7 @@
     "file": "src/scale/shape.ts",
     "find": "metadataBytes: 483008,",
     "replace": "metadataBytes: 483009,",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line names P's metadata by its length beside its sha256"
   },
   {
@@ -52,7 +52,7 @@
     "file": "src/scale/shape.ts",
     "find": "shapeFile: \"shapes/flop-testnet-1014040.json\",\n    shapeSha256: \"",
     "replace": "shapeFile: \"shapes/flop-testnet-1014040.json\",\n    shapeSha256: \"0",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line names the shape file the writer wrote from P's metadata by its sha256; another digest refuses 304224"
   },
   {
@@ -60,7 +60,7 @@
     "file": "src/scale/shape.ts",
     "find": "    shapeFile: \"shapes/flop-testnet-1014040.json\",",
     "replace": "    shapeFile: \"shapes/flop-testnet-1014039.json\",",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line's shape file is its own, named from its spec; the 1014039 shape refuses the permission byte 6"
   },
   {
@@ -68,7 +68,7 @@
     "file": "src/scale/shape.ts",
     "find": "const matches = ofSpec.filter(r => r.genesisHash === genesisHash);",
     "replace": "const matches = ofSpec;",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "a line is found by spec name, version and genesis together: H's own record on devnet's genesis is refused, naming both"
   },
   {
@@ -76,7 +76,7 @@
     "file": "src/scale/shape.ts",
     "find": "name === \"tzkv-runtime\" && version === 1014038;",
     "replace": "(name === \"tzkv-runtime\" && version === 1014038) || (name === \"flop-testnet\" && version === 1014040);",
-    "test": "test/runtime-testnet-1014040.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "ModelRegistry.MarketStates is stated for devnet's 1014038 alone; testnet 1014040 states no market price"
   },
   {

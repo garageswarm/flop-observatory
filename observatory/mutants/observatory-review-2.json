@@ -4,7 +4,7 @@
     "file": "src/scale/shape.ts",
     "find": "    if (known !== undefined) return said(n, known);",
     "replace": "    if (known !== undefined) return known;",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "a name found in the memo is written again uncharged"
   },
   {
@@ -12,7 +12,7 @@
     "file": "src/scale/shape.ts",
     "find": "name: f.name === null ? null : said(n, f.name)",
     "replace": "name: f.name",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "a field name is written uncharged"
   },
   {
@@ -20,7 +20,7 @@
     "file": "src/scale/shape.ts",
     "find": "return { index: v.index, name: said(n, v.name), fields:",
     "replace": "return { index: v.index, name: v.name, fields:",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "a variant name is written uncharged"
   },
   {
@@ -28,7 +28,7 @@
     "file": "src/scale/shape.ts",
     "find": "default: hexOf(n, e.fallback) };",
     "replace": "default: toHex(e.fallback) };",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "an entry's default is written as hex uncharged"
   },
   {
@@ -36,7 +36,7 @@
     "file": "src/scale/shape.ts",
     "find": "value: hexOf(n, k.constant.value) }",
     "replace": "value: toHex(k.constant.value) }",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "a constant's value is written as hex uncharged"
   },
   {
@@ -44,7 +44,7 @@
     "file": "src/scale/shape.ts",
     "find": "write(n, 2 + 2 * bytes.length);",
     "replace": "write(n, 2 + bytes.length);",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "hex is charged one character a byte, not the two it writes"
   },
   {
@@ -52,7 +52,7 @@
     "file": "src/scale/shape.ts",
     "find": "  if (typeof v === \"string\") return said(n, v);",
     "replace": "  if (typeof v === \"string\") return v;",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "the spec name is written uncharged"
   },
   {
@@ -68,7 +68,7 @@
     "file": "src/scale/shape.ts",
     "find": "hashers: e.hashers.map((h) => said(n, h)), key:",
     "replace": "hashers: [...e.hashers], key:",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "an entry's hashers are written uncharged"
   },
   {
@@ -76,7 +76,7 @@
     "file": "src/scale/shape.ts",
     "find": "return { modifier: said(n, e.modifier), hashers:",
     "replace": "return { modifier: e.modifier, hashers:",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "an entry's modifier is written uncharged"
   },
   {
@@ -84,7 +84,7 @@
     "file": "src/scale/shape.ts",
     "find": "kind: said(n, d.kind)",
     "replace": "kind: d.kind",
-    "test": "test/shape-chars.test.ts",
+    "test": "test/review-decoder.test.ts",
     "why": "a type's kind is written uncharged"
   },
   {
@@ -124,7 +124,7 @@
     "file": "src/scale/shape.ts",
     "find": "    SLOT.encodeInto(\"\", v as Uint8Array);",
     "replace": "    if (!(v instanceof Uint8Array)) throw new ScaleError(\"by prototype\");",
-    "test": "test/bytes-slot.test.ts",
+    "test": "test/payment-refusal-guide.test.ts",
     "why": "bytes are judged by their prototype again, not by the slot"
   },
   {

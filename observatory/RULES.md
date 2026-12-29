@@ -1561,7 +1561,7 @@ no stored value of testnet (later `1014042`, `1014047` and `1014049` payment and
 the try `head` answered; steps 3 to 5 were followed. What that leaves unproved: no real block of 1014038 has been decoded;
 its metadata was read at that head, at a distance after its first block that is not known, since no
 call asked where 1014038 began; no block, event or stored value around the upgrade was read, so the
-new storage entries and errors of ComputeChannel that the folder's `compare.txt` names are read
+new storage entries and errors of ComputeChannel that the folder's `compare.txt` (not in this repository) names are read
 from the metadata alone; and this repository's stored values were not read
 before and after that upgrade.
 
@@ -1647,8 +1647,11 @@ reader can say whether the upgrade changed a prefix, a hasher or a stored value.
   entry points and example result. These contracts leave the read-only and evidence rules in
   sections 4, 8 and 9 unchanged.
 - `scripts/reconcile-jobs.mjs` reads one saved `job-reconciliation/1` file, or one saved file of
-  stated examples, and it does not contact a network. A finished job, the payee, and a reconcile
-  hold come only from observed events in that file. Asserted events do not name a payee.
+  stated examples, and it does not contact a network. Within one `job-reconciliation/1` file,
+  job IDs must be unique ignoring ASCII letter case, so an exact repeat or a change of case
+  alone causes the reader to refuse the entire file as a schema error, while the report
+  preserves each accepted ID as written. A finished job, the payee, and a reconcile hold come
+  only from observed events in that file. Asserted events do not name a payee.
   A payee is named only when the saved job carries finality fixture_trusted. Without that
   field the payee is unknown. The
   command does not infer retry permission and does not grant a new paid request. Unknown stays

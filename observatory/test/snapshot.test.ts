@@ -3,10 +3,26 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildSnapshot } from "../src/snapshot.js";
 import { FixtureSource } from "../src/source.js";
 import { DEVNET_GENESIS } from "../src/status.js";
+
+const listing = vi.hoisted(() => ({ once: null as null | { name: Buffer; isFile: () => boolean }[] }));
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const real = actual.readdirSync;
+  const readdirSync = ((dir: Parameters<typeof real>[0], options?: Parameters<typeof real>[1]) => {
+    if (listing.once !== null) {
+      const rows = listing.once;
+      listing.once = null;
+      return rows;
+    }
+    return real(dir, options as never);
+  }) as typeof actual.readdirSync;
+  return { ...actual, readdirSync };
+});
 
 const fx = (name: string) => FixtureSource.fromDir(fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)));
 const NOW = "2026-11-09T23:47:53Z";
@@ -139,6 +155,26 @@ describe("fixture source: unreadable event pages are reported, never dropped", (
   });
 
   // A page file whose name is not valid UTF-8: test/snapshot-bad-name.test.ts, which runs on every machine.
+
+  it("refuses one directory entry whose name bytes are not valid UTF-8, and reads no page", async () => {
+    const dir = scenario((d) => {
+      mkdirSync(join(d, "event-pages"));
+      // This file is the name a lossy UTF-8 decode would open. The strict refusal must not read it.
+      writeFileSync(join(d, "event-pages", "01-\uFFFD.json"), page);
+    });
+    const name = Buffer.from([0x30, 0x31, 0x2d, 0xff, 0x2e, 0x6a, 0x73, 0x6f, 0x6e]);
+    listing.once = [{ name, isFile: () => true }];
+    try {
+      const src = FixtureSource.fromDir(dir);
+      expect({ errors: await src.eventPageErrors(), pages: await src.eventPages() }).toEqual({
+        errors: ["event-pages/01-%FF.json: not a page file (its name is not valid UTF-8)"],
+        pages: [],
+      });
+    } finally {
+      listing.once = null;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   it("a page file name that is UTF-8 is shown as itself but for %, control characters and line separators, each as %XX of its bytes (r9 I2, r10 I2, 6-U3)", async () => {
     const names = ["01%FF.json", "02\na.json", "03\u0085b.json", "04\u2028c.json", "05\u00e9d.json", "06\u001fe.json", "07\u007ff.json", "08\u2029g.json", "09\u009fh.json"];

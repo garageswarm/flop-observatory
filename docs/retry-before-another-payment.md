@@ -1,5 +1,23 @@
 # What a saved evidence file can say
 
+This page is a list of rules, not a guide you can run. The command it describes, and its example files, are not in this repository.
+Every word in an evidence file is believed as written. `observed` is only a label: anyone who writes a file can put it there, and SAFE_TO_RETRY rests on it.
+A clear is a field that says nothing is pending. A hold is a field that says a payment was made or may still be. A conflict is two fields that cannot both be true.
+
+This is a whole evidence file. Its result is DO_NOT_RETRY, because the channel is Open:
+
+```json
+{"receipts":[],
+ "channel":{"origin":"observed","value":{"channelId":"0x0bdfe2215f675434899b961f6097c4e1b19b586733336369753fb272632628bb","state":"Open","escrowRaw":"10515157354390945975"}},
+ "terminal":{"origin":"observed","value":null},
+ "voucher":{"origin":"asserted","value":null},
+ "account":{"origin":"asserted","value":null},
+ "nonce":{"origin":"asserted","value":null},
+ "error":{"origin":"asserted","value":null}}
+```
+
+`"value":null` says that you have nothing for that field. Leaving the whole field out gives UNKNOWN.
+
 This check reads one saved evidence file and returns one of SAFE_TO_RETRY, DO_NOT_RETRY, or UNKNOWN.
 It does not send a payment, and it does not use the network, a key, or a signature.
 A receipt is one saved record of a payment attempt.
@@ -65,6 +83,7 @@ Exit 0 is not permission to pay.
 UNKNOWN exits 2.
 Help with no file, a missing file, and an unreadable file also exit 2 and print no verdict.
 Exit 2 by itself is not a verdict.
+Read the output: a verdict is one line of JSON on standard output, and those three print a message on standard error.
 
 ## Worked examples
 

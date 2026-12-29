@@ -4,7 +4,7 @@
     "file": "src/scale/shape.ts",
     "find": "  const ofSpec = lines.filter((r) => r.specName === specName && r.specVersion === specVersion);",
     "replace": "  const ofSpec = REVIEWED.filter((r) => r.specName === specName && r.specVersion === specVersion);",
-    "test": "test/runtime-1014035.test.ts",
+    "test": "test/runtime-transition.test.ts",
     "why": "lineFor finds a line among the lines it is given, so a test can plant a second line of one spec on another genesis and see each chain take its own"
   },
   {

@@ -1,4 +1,5 @@
 // What the strict finality views may say, and that the flag changes nothing until it is yes.
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
@@ -12,9 +13,10 @@ import { RUN_SCHEMA } from "../src/live-run.js";
 import { minerBoard, renderStrictBoard, renderStrictSources, strictBoard, strictSources } from "../src/miner-board.js";
 import { TESTNET_GENESIS, TESTNET_RPC_URL } from "../src/network-profile.js";
 import { EXIT, sumsText } from "../src/run-command.js";
-import { hashSnapshot, logLine } from "../src/store.js";
+import { canonicalJson, hashSnapshot, logLine } from "../src/store.js";
 import { refuseStrict, strictRefusal } from "../src/strict-refusal.js";
 import type { Snapshot } from "../src/types.js";
+import { accepted } from "./helpers/accepted.js";
 
 const bundles = new URL("../fixtures/testnet-1014049-note/bundles/", import.meta.url).pathname;
 const dirs = ["settle-1064136", "open-1064137", "timeout-1064137"].map((n) => join(bundles, n));
@@ -25,6 +27,17 @@ writeFileSync(ownList, "# no accounts\n");
 afterAll(() => rmSync(box, { recursive: true, force: true }));
 const slow = { timeout: 120_000 };
 const MINER = "0x" + "ab".repeat(32);
+
+// The original full recordings supply the byte lengths and SHA-256 values.
+function fingerprint(text: string) {
+  return [Buffer.byteLength(text), createHash("sha256").update(text).digest("hex")] as const;
+}
+
+// Keep the recorded Node version fixed so site bytes are independent of the runner.
+const recordedNode = { node: "v22.23.5" };
+const read = (out: string, name: string) => readFileSync(join(out, name), "utf8");
+const fileFingerprints = (out: string, names: string[]) =>
+  Object.fromEntries(names.map(name => [name, fingerprint(read(out, name))]));
 
 const files = createRequire(import.meta.url)("node:fs") as typeof import("node:fs");
 /** What the last command wrote to stdout as a stream, which a pipe may not have taken when the command ends. */
@@ -105,40 +118,87 @@ describe("the strict views take no status from one endpoint", () => {
     expect(() => renderStrictOutcomes({ disclosure: strictDisclosure(), outcomes: rows })).toThrow("same role");
   });
 
-  it("gives the board window facts only, and lists header reads where the default view lists events", slow, () => {
+  it("reports the exact board keys and counts all 600 linked headers", () => {
     const b = strictBoard(window);
     expect(Object.keys(b)).toEqual(["schema", "finality", "disclosure", "status", "span", "headerMatch"]);
     claimsNothing(renderStrictBoard(b));
     expect(renderStrictBoard(b).split("\n").slice(-3)).toEqual(["header match linked: 600", "header match not linked: 0", "header match no chain: 0"]);
-    for (const [miner, fact] of [[MINER, undefined], [undefined, "settledMinerUnknown"]] as const) {
-      const found = strictSources(window, miner, fact);
-      expect(Object.keys(found)[0]).toBe("finality");
-      expect(found.blocks).toHaveLength(600);
-      const text = renderStrictSources(found);
-      expect(text.split("\n")[0]).toMatch(/^finality: reported finalized head: /);
-      expect(text).not.toContain(MINER);
-      claimsNothing(text);
-      claimsNothing(JSON.stringify(found, null, 2));
-    }
+  });
+
+  function checkSources(miner: string | undefined, fact: string | undefined) {
+    const found = strictSources(window, miner, fact);
+    expect(Object.keys(found)[0]).toBe("finality");
+    expect(found.blocks).toHaveLength(600);
+    const text = renderStrictSources(found);
+    expect(text.split("\n")[0]).toMatch(/^finality: reported finalized head: /);
+    expect(text).not.toContain(MINER);
+    claimsNothing(text);
+    claimsNothing(JSON.stringify(found, null, 2));
+  }
+
+  it("lists all 600 header reads by miner without exposing the account", () => {
+    checkSources(MINER, undefined);
+  });
+
+  it("lists all 600 header reads for settledMinerUnknown without making a claim", () => {
+    checkSources(undefined, "settledMinerUnknown");
+  });
+
+  it("refuses an invalid miner and an unknown window fact", () => {
     expect(() => strictSources(window, "not an account", undefined)).toThrow("--sources takes a miner account");
     expect(() => strictSources(window, undefined, "opened")).toThrow("no window fact of that name");
   });
 });
 
 describe("the strict flag on the command line", () => {
-  it("prints the strict views for yes, and the default bytes for no and for no flag", slow, async () => {
-    for (const command of [outcomes, board]) {
-      for (const format of ["text", "json"]) {
-        const plain = await cli(...command, "--format", format);
-        const off = await cli(...command, "--format", format, "--strict-finality", "no");
-        const on = await cli(...command, "--format", format, ...strict);
-        expect([off.exits, off.out, off.err]).toEqual([plain.exits, plain.out, plain.err]);
-        expect([on.exits, on.err]).toEqual([[], ""]);
-        expect(on.out).not.toBe(plain.out);
-        expect(on.out).toContain("single_endpoint_rpc_reported");
-        claimsNothing(on.out);
-      }
-    }
+  it.each([
+    ["keeps default outcome text for no and prints the strict text for yes", "text"],
+    ["keeps default outcome JSON for no and prints the strict JSON for yes", "json"],
+  ] as const)("%s", async (_name, format) => {
+    const command = outcomes;
+    const plain = await cli(...command, "--format", format);
+    const off = await cli(...command, "--format", format, "--strict-finality", "no");
+    const on = await cli(...command, "--format", format, ...strict);
+    expect([off.exits, off.out, off.err]).toEqual([plain.exits, plain.out, plain.err]);
+    expect([on.exits, on.err]).toEqual([[], ""]);
+    expect(on.out).not.toBe(plain.out);
+    expect(on.out).toContain("single_endpoint_rpc_reported");
+    claimsNothing(on.out);
+  });
+
+  const plainBoard = {
+    text: [[],[25125,"f4c7d54407c92b9851607caf7bf43826207e6be6bc903d74b62f941e6222fbdd"],""],
+    json: [[],[63240,"fa97c5617a2cb547dd423d546b362b6b024064a1743e9b08ffc33d6f5776a3f8"],""],
+  };
+
+  it.each([
+    ["checks the plain board text and exit record with the flag omitted", "text"],
+    ["checks the plain board JSON and exit record with the flag omitted", "json"],
+  ] as const)("%s", async (_name, format) => {
+    const plain = await cli(...board, "--format", format);
+    expect([plain.exits, fingerprint(plain.out), plain.err]).toEqual(plainBoard[format]);
+  });
+
+  it.each([
+    ["matches the plain board text and exit record with explicit no", "text"],
+    ["matches the plain board JSON and exit record with explicit no", "json"],
+  ] as const)("%s", async (_name, format) => {
+    const off = await cli(...board, "--format", format, "--strict-finality", "no");
+    expect([off.exits, fingerprint(off.out), off.err]).toEqual(plainBoard[format]);
+  });
+
+  it.each([
+    ["prints distinct board text with the endpoint disclosure for yes", "text"],
+    ["prints distinct board JSON with the endpoint disclosure for yes", "json"],
+  ] as const)("%s", async (_name, format) => {
+    const on = await cli(...board, "--format", format, ...strict);
+    expect([on.exits, on.err]).toEqual([[], ""]);
+    expect(fingerprint(on.out)).not.toEqual(plainBoard[format][1]);
+    expect(on.out).toContain("single_endpoint_rpc_reported");
+    claimsNothing(on.out);
+  });
+
+  it("puts finality first in the strict JSON for settledMinerUnknown", async () => {
     const sources = await cli(...board, ...strict, "--fact-sources", "settledMinerUnknown", "--format", "json");
     expect(Object.keys(JSON.parse(sources.out))[0]).toBe("finality");
   });
@@ -215,43 +275,85 @@ function liveRecording(name = "recording", conflicts: string[] = [], source = `l
 }
 
 describe("the strict live site", () => {
-  it("puts window facts and no account where the miner board was", { timeout: 120_000 }, async () => {
-    const recording = liveRecording();
-    const build = (name: string, over: { boardRecording?: string; strictFinality?: boolean } = {}) => {
-      const out = join(box, name);
-      return { out, res: buildPublicSite({ recording, out, ours: new Set(), now: NOW, ...over }) };
-    };
-    const read = (out: string, name: string) => readFileSync(join(out, name), "utf8");
-    const account = minerBoard(window, new Set()).rows[0]!.miner;
+  const account = "0xc0ee049dc27147d64298b59332e797718920820f58edc64877a4671c53ea025c";
+  const defaultSite = {
+    files: {
+      "SHA256SUMS": [466,"7266e52d1020492e3e881364f87c7c4e9bf6a439c248059458c7ef7fc7a2fac8"],
+      "board.json": [302737,"e5c2265ad8c7d5ecd39d6f87974f3762f3d231a848e715a169ca8dd4d12ac3da"],
+      "index.html": [104665,"30f7cccacf95141e9a23b1ac4692f3ec180f0d8f79c6c52b8162d02291db3556"],
+      "run.json": [477,"c6a693c6b47ab582f6896e667f9c22707161e2b4b5610917c24e2fec7f40f7f2"],
+      "snapshot.json": [2380,"9d75bdd1fb72f849e88a8aacec8a31670789afb3aca2f9cb2191eb562a247ba8"],
+      "status.json": [1302,"1d68597ca06f8c793626eb50a270bf475039af5ac1aa475d5439f63cd6d0eae4"],
+      "upgrade.json": [850,"c35e9edde6ec82d875f3e99e52ddc949a60a5933029bc47e7b8222121c85e712"],
+    },
+    prefix: [10753,"21f89c216b052b61b6416afc98dd51bac726d50469c9f6ad3fabba4402d64333"],
+  };
+  const expectedBoard = [627,"314de66bfd17a7206f312a73658226f7c97ad39a557e0e76af371e58625a1c08"];
 
-    const plain = build("site-default", { boardRecording: window });
-    const off = build("site-off", { boardRecording: window, strictFinality: false });
+  function build(recording: string, name: string, over: { boardRecording?: string; strictFinality?: boolean } = {}) {
+    const out = join(box, name);
+    return { out, res: buildPublicSite({ recording, out, ours: new Set(), now: NOW, ...over }) };
+  }
+
+  it("keeps the same files without a board and checks the miner used for exclusion", () => {
+    const miner = minerBoard(window, new Set()).rows[0]!.miner;
+    expect(miner).toBe(account);
+    const recording = liveRecording("live-no-board", [], undefined, recordedNode);
+    const bare = build(recording, "site-strict-no-board", { strictFinality: true });
+    const none = build(recording, "site-no-board");
+    expect(bare.res.files).toEqual(none.res.files);
+    for (const name of none.res.files) expect(read(bare.out, name), name).toBe(read(none.out, name));
+  });
+
+  it("checks the default site files and page prefix with the flag omitted", () => {
+    const recording = liveRecording("live-default", [], undefined, recordedNode);
+    const plain = build(recording, "site-default", { boardRecording: window });
     expect([plain.res.code, plain.res.reason]).toEqual([EXIT.ok, plain.res.reason]);
-    for (const name of plain.res.files) expect(read(off.out, name), name).toBe(read(plain.out, name));
+    const files = fileFingerprints(plain.out, plain.res.files);
+    const prefix = fingerprint(read(plain.out, "index.html").split("<h2>Miner board</h2>")[0]!);
+    expect({ files, prefix }).toEqual(defaultSite);
+  });
 
-    const on = build("site-strict", { boardRecording: window, strictFinality: true });
-    expect([on.res.code, on.res.files]).toEqual([EXIT.ok, plain.res.files]);
+  it("matches every default site file with strict finality off", () => {
+    const recording = liveRecording("live-off", [], undefined, recordedNode);
+    const off = build(recording, "site-off", { boardRecording: window, strictFinality: false });
+    expect(off.res.files).toEqual(Object.keys(defaultSite.files));
+    for (const [name, expected] of Object.entries(defaultSite.files)) {
+      expect(fingerprint(read(off.out, name)), name).toEqual(expected);
+    }
+  });
+
+  it("shows the strict board and its disclosure without the miner account", () => {
+    const recording = liveRecording("live-strict", [], undefined, recordedNode);
+    const on = build(recording, "site-strict", { boardRecording: window, strictFinality: true });
+    expect([on.res.code, on.res.files]).toEqual([EXIT.ok, Object.keys(defaultSite.files)]);
     const html = read(on.out, "index.html");
     const board = JSON.parse(read(on.out, "board.json"));
     expect(board.schema).toBe("flop-observatory/feed-miner-board-strict@0");
     expect(board.snapshot_hash).toBe(on.res.snapshotHash);
-    expect(board.board).toEqual(JSON.parse(JSON.stringify(strictBoard(window))));
+    expect(fingerprint(canonicalJson(board.board))).toEqual(expectedBoard);
     expect(html).toContain(`data-k="board.status" data-v="UNKNOWN"`);
     expect(html).toContain(`data-k="board.linked" data-v="600"`);
     expect(html).toContain("single_endpoint_rpc_reported");
     expect(html).not.toMatch(/board\.withheld_ours|Who is behind an account|data-k="board\.miner/);
     for (const text of [html, JSON.stringify(board)]) expect(text).not.toContain(account);
-    expect(html.split("<h2>Miner board</h2>")[0]).toBe(read(plain.out, "index.html").split("<h2>Miner board</h2>")[0]);
+    expect(fingerprint(html.split("<h2>Miner board</h2>")[0]!)).toEqual(defaultSite.prefix);
     expect(read(on.out, "SHA256SUMS")).toBe(sumsText(on.out));
+  });
 
-    const bare = build("site-strict-no-board", { strictFinality: true });
-    const none = build("site-no-board");
-    expect(bare.res.files).toEqual(none.res.files);
-    for (const name of none.res.files) expect(read(bare.out, name), name).toBe(read(none.out, name));
+  it("checks the full strict board used to verify the site feed", () => {
+    const board = JSON.parse(JSON.stringify(strictBoard(window)));
+    expect(fingerprint(canonicalJson(board))).toEqual(expectedBoard);
+  });
 
-    const missing = build("site-bad-board", { boardRecording: join(box, "missing"), strictFinality: true });
+  it("refuses a missing board recording without creating the site", () => {
+    const recording = liveRecording("live-bad-board", [], undefined, recordedNode);
+    const missing = build(recording, "site-bad-board", { boardRecording: join(box, "missing"), strictFinality: true });
     expect([missing.res.code, existsSync(missing.out)]).toEqual([EXIT.refused, false]);
+  });
 
+  it("passes the strict flag through the live page command to the board feed", async () => {
+    const recording = liveRecording("live-command", [], undefined, recordedNode);
     // The command passes its flag on to the build.
     const out = join(box, "site-command"), saved = process.argv, code = process.exitCode;
     process.argv = [saved[0]!, "live-page-bin.js", "--recording", recording, "--out", out, "--ours", ownList, "--now", NOW,
@@ -274,35 +376,48 @@ describe("the strict live site", () => {
 describe("a strict view repeats no folder name, which could word an outcome or a payee", () => {
   const claim = `settled and paid 5 to ${MINER}`;
   const named = (source: string, n: number) => {
-    const dir = join(box, `${claim} ${n}`);
+    const dir = join(mkdtempSync(join(box, "named-")), `${claim} ${n}`);
     cpSync(source, dir, { recursive: true });
     return dir;
   };
 
-  it("numbers outcome rows in the order given and gives the one board recording no label", slow, () => {
+  function checkSurfaces(surfaces: string[], checkClaims = true) {
+    for (const surface of surfaces) {
+      expect(surface).not.toContain("paid 5 to");
+      expect(surface).not.toContain(MINER);
+    }
+    if (checkClaims) for (const surface of surfaces) claimsNothing(surface);
+  }
+
+  it("numbers the two outcome recordings in order and hides their folder names", () => {
     const report = strictOutcomeReport([named(dirs[0]!, 1), named(dirs[1]!, 2)]);
     const text = renderStrictOutcomes(report);
     expect(report.outcomes.map((r) => r.bundle)).toEqual(["1", "2"]);
     expect(text).toContain("| 2 | 1064137 |");
     expect(text).toContain("recording: 2\n");
     expect(text).toContain("recording 2: UNKNOWN because ");
+    checkSurfaces([text, JSON.stringify(report)]);
+  });
 
+  it("keeps just the three span keys and hides the board folder name", () => {
     const folder = named(window, 3);
     const board = strictBoard(folder);
     expect(Object.keys(board.span)).toEqual(["first", "last", "blocks"]);
+    checkSurfaces([renderStrictBoard(board), JSON.stringify(board)]);
+  });
+
+  it("keeps the named recording out of the site HTML and board feed", () => {
+    const folder = named(window, 3);
     const out = join(box, "site-named-board");
     const built = buildPublicSite({ recording: liveRecording("live-for-names"), out, ours: new Set(), now: NOW, boardRecording: folder, strictFinality: true });
     expect(built.code).toBe(EXIT.ok);
+    checkSurfaces(["index.html", "board.json"].map(name => read(out, name)), false);
+  });
+
+  it("keeps the recording name and miner out of the text and JSON sources", () => {
+    const folder = named(window, 3);
     const sources = strictSources(folder, undefined, undefined);
-    const surfaces = [
-      text, JSON.stringify(report), renderStrictBoard(board), JSON.stringify(board), renderStrictSources(sources), JSON.stringify(sources),
-      ...["index.html", "board.json"].map((name) => readFileSync(join(out, name), "utf8")),
-    ];
-    for (const surface of surfaces) {
-      expect(surface).not.toContain("paid 5 to");
-      expect(surface).not.toContain(MINER);
-    }
-    for (const surface of surfaces.slice(0, 6)) claimsNothing(surface);
+    checkSurfaces([renderStrictSources(sources), JSON.stringify(sources)]);
   });
 
   it("names a source run by its place among the request lists, whatever its folder is called", slow, async () => {
@@ -356,41 +471,88 @@ describe("where the strict live page ends", () => {
     return { out, res: buildPublicSite({ recording, out, ours: new Set(), now: NOW, ...over }) };
   };
 
+  const ordinary = {
+    [EXIT.ok]: {
+      files: {
+        "SHA256SUMS": [389,"3e44128206412052195f07116494fae96dbb7c2497def4d9f5ae714780d34c2d"],
+        "index.html": [10941,"2dc7730b4138a856710815096a3c290084a88fbef3eadaacea8d9fae96af49c2"],
+        "run.json": [477,"86fb987d45206f77e3fbb5cd104bbd79f8d25c0c2c115b6dccb33b3f275e2ba4"],
+        "snapshot.json": [2364,"9d5e23f6c7cc8931163a1e56b7c92ea74ad35c69a6482f4a9846d62e0b57cedf"],
+        "status.json": [1302,"e79e2ad7abcdbc5c804e2a15649b46d6bda386e82c5752d14159041a687a0da4"],
+        "upgrade.json": [850,"7df780a95b2d04edfee3af5044c580b22d94ad04414b466247a8b8934ca13102"],
+      },
+      prefix: [10663,"2bad975c864ca424874aaa3fd13cac2850267761b5e01098bb93d93c1c0ce739"],
+      linked: [10702,"83a334c89262dbfb3ad60ed12d6ee7393da60d373b9c0b81d824d7fc60a29e3e"],
+    },
+    [EXIT.reset]: {
+      files: {
+        "SHA256SUMS": [389,"46988278dcb6474b8329a61a165ba56481c22a72e7e1a941df5ea349aee0e4b9"],
+        "index.html": [11148,"ed403b887e8497e01ca103735cb21a7dcd6e0d72f7bc16ff6bfd1a0df87f5d0d"],
+        "run.json": [477,"03b1750239e857a7a82bfb57e64e16ac6c0cf9bad83bc9346cec3a3b90b6e20f"],
+        "snapshot.json": [2397,"4964967286c777bf02702c00fb87692594c4c3a063687818bf0f518140569a12"],
+        "status.json": [1335,"668e053f2ac9adfbc04a382612bd807c504a0f96b8b87fbdb6ff1d4d0f92e766"],
+        "upgrade.json": [850,"991574c85de04bdaf4a114a9a0600f53e65b76235e26a294dffc639d3726578f"],
+      },
+      prefix: [10870,"6e46d29aed26e9a39f6dbce9815c2a9d681e2e566116cc78cb22aec170f6a3fb"],
+      linked: [10909,"c10cd283a9ff78ab83a84892204ba7ee28c9b7793a5f967c3daf3ea02efec9fc"],
+    },
+  };
+  const span = { first: 304224, last: 304823, blocks: 600 };
+
   it.each([
-    ["a good reading", [], EXIT.ok],
-    ["a reset signal", [marker], EXIT.reset],
-  ] as const)("says so in the board's block, and leaves the rest of the site as it was, for %s", slow, (label, conflicts, code) => {
-    const recording = liveRecording(`live-scope-${code}`, [...conflicts], marker);
+    ["keeps the ordinary and bare site files identical for a good reading", [], EXIT.ok],
+    ["keeps the ordinary and bare site files identical for a reset signal", [marker], EXIT.reset],
+  ] as const)("%s", (label, conflicts, code) => {
+    const recording = liveRecording(`live-plain-${code}`, [...conflicts], marker, recordedNode);
     const plain = build(recording, `scope-plain-${code}`, {});
-    const on = build(recording, `scope-on-${code}`, { boardRecording: window, strictFinality: true });
-    expect([plain.res.code, on.res.code], label).toEqual([code, code]);
-    const board = strictBoard(window), was = read(plain.out, "index.html"), is = read(on.out, "index.html");
-
-    // Only the board's block and board.json speak of strict finality.
+    expect(plain.res.code, label).toBe(code);
+    const was = read(plain.out, "index.html");
     for (const name of plain.res.files) expect(read(plain.out, name), name).not.toMatch(/strict finality/i);
-
-    // The text the recording supplied stays whole in the ordinary part, line break and all.
-    expect(JSON.parse(read(on.out, "snapshot.json")).pin.source).toBe(marker);
     const at = was.indexOf("<h2>Miner board</h2>"), sums = '<a href="SHA256SUMS">SHA256SUMS</a>';
     expect(was.slice(0, at)).toContain(`data-k="provenance.pin_source" data-v="${marker}"`);
-    expect(is.slice(0, is.indexOf("<h2>Miner board</h2>"))).toBe(was.slice(0, at).replace(sums, `<a href="board.json">board.json</a> \u00b7 ${sums}`));
-
-    const block = is.slice(is.indexOf("<h2>Miner board</h2>"));
-    expect(block.split("\n").slice(0, 4)).toEqual([
-      "<h2>Miner board</h2>", scope,
-      `<p class="note">Source: <a href="board.json">board.json</a> (heights ${board.span.first} to ${board.span.last}, ${board.span.blocks} blocks). ${strictDisclosure().replaceAll("'", "&#39;")}</p>`,
-      `<div class="card"><table data-section="board">`,
-    ]);
-    for (const surface of [block, read(on.out, "board.json")]) expect(surface).not.toMatch(/R9|settled/);
-
-    const same = plain.res.files.filter((name) => name !== "index.html" && name !== "SHA256SUMS");
-    for (const name of same) expect(read(on.out, name), name).toBe(read(plain.out, name));
-    expect(on.res.files).toEqual([...plain.res.files, "board.json"].sort());
-    expect(read(on.out, "SHA256SUMS")).toBe(sumsText(on.out));
+    const files = fileFingerprints(plain.out, plain.res.files);
+    const prefix = fingerprint(was.slice(0, at));
+    const linked = fingerprint(was.slice(0, at).replace(sums, `<a href="board.json">board.json</a> \u00b7 ${sums}`));
+    expect({ files, prefix, linked }).toEqual(ordinary[code]);
 
     const bare = build(recording, `scope-bare-${code}`, { strictFinality: true });
     expect(bare.res.files).toEqual(plain.res.files);
     for (const name of plain.res.files) expect(read(bare.out, name), name).toBe(read(plain.out, name));
+  });
+
+  it.each([
+    ["checks the full board span used in the page for a good reading", EXIT.ok],
+    ["checks the full board span used in the page for a reset signal", EXIT.reset],
+  ] as const)("%s", (_label, code) => {
+    const board = strictBoard(window);
+    expect(board.span, String(code)).toEqual(span);
+  });
+
+  it.each([
+    ["limits strict wording to the board block and feed for a good reading", [], EXIT.ok],
+    ["limits strict wording to the board block and feed for a reset signal", [marker], EXIT.reset],
+  ] as const)("%s", (label, conflicts, code) => {
+    const recording = liveRecording(`live-on-${code}`, [...conflicts], marker, recordedNode);
+    const on = build(recording, `scope-on-${code}`, { boardRecording: window, strictFinality: true });
+    expect(on.res.code, label).toBe(code);
+    const is = read(on.out, "index.html");
+    const plain = ordinary[code];
+    expect(JSON.parse(read(on.out, "snapshot.json")).pin.source).toBe(marker);
+    const at = is.indexOf("<h2>Miner board</h2>");
+    expect(fingerprint(is.slice(0, at))).toEqual(plain.linked);
+
+    const block = is.slice(at);
+    expect(block.split("\n").slice(0, 4)).toEqual([
+      "<h2>Miner board</h2>", scope,
+      `<p class="note">Source: <a href="board.json">board.json</a> (heights ${span.first} to ${span.last}, ${span.blocks} blocks). ${strictDisclosure().replaceAll("'", "&#39;")}</p>`,
+      `<div class="card"><table data-section="board">`,
+    ]);
+    for (const surface of [block, read(on.out, "board.json")]) expect(surface).not.toMatch(/R9|settled/);
+    const files = Object.keys(plain.files);
+    const same = files.filter(name => name !== "index.html" && name !== "SHA256SUMS");
+    for (const name of same) expect(fingerprint(read(on.out, name)), name).toEqual(plain.files[name as keyof typeof plain.files]);
+    expect(on.res.files).toEqual([...files, "board.json"].sort());
+    expect(read(on.out, "SHA256SUMS")).toBe(sumsText(on.out));
   });
 });
 
@@ -588,7 +750,7 @@ describe("a strict refusal on the command line", () => {
     it("lets through text that is not those words, and keeps it as it was", () => {
       for (const text of ["strictfinality", "strict-finality", "strict\u200bfinality", "str\u0456ct finality", "finality strict", "strict&amp;nbsp;finality",
         "strict&#0; finality", "strict&#x85;finality", "strict&#xd800;finality", "strict&#x110000;finality", "strict&#x20finality", "strict&Tabfinality", "strict&NBSP;finality", "strict&#133;finality", "strict&lt;b&gt; &lt;/b&gt;finality"]) {
-        const got = build(from(text));
+        const got = accepted(() => build(from(text)));
         expect([got.res.code, got.res.reason], JSON.stringify(text)).toEqual([EXIT.ok, "static site written"]);
         expect(JSON.parse(readFileSync(join(got.out, "snapshot.json"), "utf8")).pin.source).toBe(text);
       }
@@ -677,7 +839,7 @@ describe("a strict refusal on the command line", () => {
     });
 
     it("builds a site whose text has half a character, which a file cannot hold", () => {
-      const got = build(from("a \ud800 b"), { boardRecording: dirs[0]! });
+      const got = accepted(() => build(from("a \ud800 b"), { boardRecording: dirs[0]! }));
       expect([got.res.code, readFileSync(join(got.out, "index.html"), "utf8").includes("a \ufffd b")]).toEqual([EXIT.ok, true]);
     });
   });
@@ -715,12 +877,19 @@ describe("a strict refusal on the command line", () => {
     expect(JSON.parse(got.err.slice(got.err.indexOf('"')))).toContain(long);
   });
 
-  it("prints a long view whole too", slow, async () => {
+  const sourcesJson = [114432,"bf8420bec09fdfec0920398b11d2cd47822a00693a55d77fcc89086e25098d65"];
+
+  it("checks the full library sources JSON and final newline for the command", () => {
+    const expected = JSON.stringify(strictSources(window, undefined, "settledMinerUnknown"), null, 2) + "\n";
+    expect(fingerprint(expected)).toEqual(sourcesJson);
+  });
+
+  it("writes the entire strict sources JSON through a narrow pipe", async () => {
     const args = [...board, ...strict, "--fact-sources", "settledMinerUnknown", "--format", "json"];
     const got = await run(() => import("../src/cli.js"), args, true, narrow());
     expect([got.err, got.exits]).toEqual(["", []]);
     expect(got.out.length).toBeGreaterThan(65_536);
-    expect(got.out).toBe(JSON.stringify(strictSources(window, undefined, "settledMinerUnknown"), null, 2) + "\n");
+    expect(fingerprint(got.out)).toEqual(sourcesJson);
     expect(streamed).toEqual([]);
   });
 

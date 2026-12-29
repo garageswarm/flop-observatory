@@ -103,11 +103,18 @@ describe("truncation: every prefix of every real value", () => {
 });
 
 describe("single bit flips across every real value", () => {
-  it(
-    "flips every bit of each System.Events value, 78496 cases: each decodes or is refused as a ScaleError, inside the bound",
-    () => {
+  // One-based positions in the recording. Each reference comes from the original loop.
+  const groups = [
+    { first: 1, last: 2, expected: { cases: 22208, decoded: 20430, refused: 1778, maxSteps: 421, maxPerMille: 23 } },
+    { first: 3, last: 5, expected: { cases: 17816, decoded: 16266, refused: 1550, maxSteps: 214, maxPerMille: 22 } },
+    { first: 6, last: 9, expected: { cases: 17496, decoded: 15771, refused: 1725, maxSteps: 133, maxPerMille: 23 } },
+    { first: 10, last: 12, expected: { cases: 20976, decoded: 19222, refused: 1754, maxSteps: 214, maxPerMille: 23 } },
+  ];
+
+  for (const { first, last, expected } of groups) {
+    it(`flips every System.Events bit in recorded blocks ${first}–${last}`, () => {
       const t = tally();
-      for (const b of R.blocks) {
+      for (const b of R.blocks.slice(first - 1, last)) {
         const c = b.events.slice();
         for (let bit = 0; bit < c.length * 8; bit++) {
           const i = bit >> 3;
@@ -117,12 +124,29 @@ describe("single bit flips across every real value", () => {
           c.set([was], i);
         }
       }
-      // Most flips land in an amount, an id or a hash, and still decode: a flip changes a value,
-      // and nothing in the bytes says which value was meant.
-      expect(t).toEqual({ cases: 78496, decoded: 71689, refused: 6807, maxSteps: 421, maxPerMille: 23 });
-    },
-    LONG,
-  );
+      expect(t.cases).toBe(expected.cases);
+      expect(t).toEqual(expected);
+    }, LONG);
+  }
+
+  it("accounts for all 78496 System.Events bit flips across the twelve recorded blocks", () => {
+    expect(R.blocks).toHaveLength(12);
+    const t = tally();
+    let next = 1;
+    for (const { first, last, expected } of groups) {
+      expect(first).toBe(next);
+      next = last + 1;
+      t.cases += expected.cases;
+      t.decoded += expected.decoded;
+      t.refused += expected.refused;
+      t.maxSteps = Math.max(t.maxSteps, expected.maxSteps);
+      t.maxPerMille = Math.max(t.maxPerMille, expected.maxPerMille);
+    }
+    expect(next).toBe(R.blocks.length + 1);
+    // Most flips land in an amount, an id or a hash, and still decode: a flip changes a value,
+    // and nothing in the bytes says which value was meant.
+    expect(t).toEqual({ cases: 78496, decoded: 71689, refused: 6807, maxSteps: 421, maxPerMille: 23 });
+  });
 
   it("flips every bit of System.LastRuntimeUpgrade at each block", () => {
     const t = tally();
@@ -136,14 +160,26 @@ describe("single bit flips across every real value", () => {
     expect(t).toEqual({ cases: 1632, decoded: 1368, refused: 264, maxSteps: 5, maxPerMille: 4 });
   });
 
-  it(
-    "flips 300 seeded bits of the metadata: each parses or is refused as a ScaleError, and the shape of a parse is derived or refused",
-    () => {
-      const rand = seeded(1014014);
+  // Draw once in the original order. Each child checks its own hundred draws independently.
+  const rand = seeded(1014014);
+  const bits = Array.from({ length: 300 }, () => rand.int(R.metadata.length * 8));
+  const metadataGroups = [
+    { first: 1, last: 100, expected: { returned: 76, refused: 24 } },
+    { first: 101, last: 200, expected: { returned: 82, refused: 18 } },
+    { first: 201, last: 300, expected: { returned: 82, refused: 18 } },
+  ];
+  const total = metadataGroups.reduce(
+    (sum, { expected }) => ({ returned: sum.returned + expected.returned, refused: sum.refused + expected.refused }),
+    { returned: 0, refused: 0 },
+  );
+
+  for (const { first, last, expected } of metadataGroups) {
+    it(`flips seeded bits of the metadata, draws ${first}–${last}: each parses or is refused as a ScaleError, and the shape of a parse is derived or refused`, () => {
       const seen = { returned: 0, refused: 0 };
-      for (let k = 0; k < 300; k++) {
+      const draws = bits.slice(first - 1, last);
+      expect(draws).toHaveLength(100);
+      for (const bit of draws) {
         const c = R.metadata.slice();
-        const bit = rand.int(c.length * 8);
         c.set([(c.at(bit >> 3) ?? 0) ^ (1 << (bit & 7))], bit >> 3);
         let md: Metadata | undefined;
         const r = onlyScaleError(() => {
@@ -156,10 +192,10 @@ describe("single bit flips across every real value", () => {
           onlyScaleError(() => decodeEvents(m, R.blocks.at(4)?.events ?? new Uint8Array()));
         }
       }
-      expect(seen).toEqual({ returned: 240, refused: 60 });
-    },
-    LONG,
-  );
+      expect(seen).toEqual(expected);
+      expect(total).toEqual({ returned: 240, refused: 60 });
+    }, LONG);
+  }
 });
 
 describe("random bytes", () => {

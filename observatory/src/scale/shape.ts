@@ -33,7 +33,7 @@
 import { createHash } from "node:crypto";
 import { type Decoded, decodeValue } from "./decode.js";
 import type { Constant, Field, Metadata, StorageEntry, TypeEntry, Variant } from "./metadata.js";
-import { parseMetadata } from "./metadata.js";
+import { keptHash, parseMetadata } from "./metadata.js";
 import { MAX_INPUT_BYTES, ScaleError, toHex } from "./reader.js";
 import { storageEntryOf } from "./storage-key.js";
 
@@ -1136,15 +1136,17 @@ function upgradeOf(md: Metadata, bytes: Uint8Array): { [name: string]: Decoded }
 /** Derived shapes of frozen metadata objects pinned by pinLine. Refusals are never kept. */
 const DERIVED_MAX = 16;
 const DERIVED = new Map<Metadata, { shape: ShapeValue; text: string }>();
+const HASHED_TEXTS_MAX = 16;
+const HASHED_TEXTS: { text: string; sha256: string }[] = [];
 
 function rememberDerived(md: Metadata, shape: ShapeValue, text: string): void {
   if (!Object.isFrozen(md)) return;
   DERIVED.delete(md);
-  DERIVED.set(md, { shape, text });
-  if (DERIVED.size > DERIVED_MAX) {
+  if (DERIVED.size === DERIVED_MAX) {
     const oldest = DERIVED.keys().next().value;
     if (oldest !== undefined) DERIVED.delete(oldest);
   }
+  DERIVED.set(md, { shape, text });
 }
 
 export function pinLine(input: PinInput): Pin {
@@ -1158,17 +1160,19 @@ export function pinLine(input: PinInput): Pin {
   // The line of the spec for this chain: the genesis is checked before any byte is hashed or parsed.
   const reviewed = lineFor(i.specName, i.specVersion, i.genesisHash);
   if (typeof reviewed === "string") return refuse(reviewed);
-  const hash = sha256(i.metadata);
+  const hash = keptHash(i.metadata) ?? sha256(i.metadata);
   if (i.metadata.length !== reviewed.metadataBytes || hash !== reviewed.metadataSha256) {
     return refuse(`the metadata for spec ${reviewed.specVersion} is ${i.metadata.length} bytes with sha256 ${hash}, not the reviewed ${reviewed.metadataBytes} bytes with sha256 ${reviewed.metadataSha256}`);
   }
-  if (sha256(i.shapeText) !== reviewed.shapeSha256) {
+  const keptText = HASHED_TEXTS.find(k => k.text === i.shapeText);
+  const shapeHash = keptText?.sha256 ?? sha256(i.shapeText);
+  if (shapeHash !== reviewed.shapeSha256) {
     const named = schemaNamed(i.shapeText);
     return refuse(`the shape file given is not the reviewed ${reviewed.shapeFile}${named !== null && named !== SHAPE_SCHEMA ? `: it is ${named}, not ${SHAPE_SCHEMA}` : ""}`);
   }
   try {
     const md = parseMetadata(i.metadata);
-    const cached = DERIVED.get(md);
+    const cached = Object.isFrozen(md) ? DERIVED.get(md) : undefined;
     const shape = cached === undefined ? deriveShape(md) : cached.shape;
     const identity = metadataIdentityRefusal(reviewed, shape);
     if (identity !== null) return refuse(identity);
@@ -1179,6 +1183,11 @@ export function pinLine(input: PinInput): Pin {
       return refuse(`the block's LastRuntimeUpgrade names spec ${JSON.stringify(u.spec_name)} ${String(u.spec_version)}, not ${JSON.stringify(reviewed.specName)} ${reviewed.specVersion}`);
     }
     if (cached === undefined) rememberDerived(md, shape, derived);
+    // A rejected pin must leave the accepted texts and their order intact.
+    if (keptText === undefined) {
+      if (HASHED_TEXTS.length === HASHED_TEXTS_MAX) HASHED_TEXTS.pop();
+      HASHED_TEXTS.unshift({ text: i.shapeText, sha256: shapeHash });
+    }
     return { pinned: true, metadata: md, reviewed };
   } catch (e) {
     if (e instanceof ScaleError) return refuse(e.message);

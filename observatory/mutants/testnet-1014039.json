@@ -4,7 +4,7 @@
     "file": "src/scale/shape.ts",
     "find": "    specName: \"flop-testnet\",\n    specVersion: 1014039,",
     "replace": "    specName: \"flop-testnet\",\n    specVersion: 1014036,",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "a block executed by flop-testnet 1014036 is refused by its spec name and version: no line names it"
   },
   {
@@ -12,7 +12,7 @@
     "file": "src/scale/shape.ts",
     "find": "    specName: \"flop-testnet\",\n    specVersion: 1014039,",
     "replace": "    specName: \"flop-testnet\",\n    specVersion: 1014037,",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "a block executed by flop-testnet 1014037 is refused by its spec name and version: no line names it"
   },
   {
@@ -20,7 +20,7 @@
     "file": "src/scale/shape.ts",
     "find": "    specName: \"flop-testnet\",\n    specVersion: 1014039,",
     "replace": "    specName: \"flop-testnet\",\n    specVersion: 1014038,",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the carrier executed flop-testnet 1014038, and its own record is refused by name and version: no line names it"
   },
   {
@@ -28,7 +28,7 @@
     "file": "src/scale/shape.ts",
     "find": "    specName: \"flop-testnet\",\n    specVersion: 1014039,",
     "replace": "    specName: \"tzkv-runtime\",\n    specVersion: 1014039,",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line is found by testnet's spec name; devnet's name at the same version selects no testnet block"
   },
   {
@@ -36,7 +36,7 @@
     "file": "src/scale/shape.ts",
     "find": "    specVersion: 1014039,\n    genesisHash: \"0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800\",",
     "replace": "    specVersion: 1014039,\n    genesisHash: \"0x99c172c095340ace980631f9123544c6bebd4839f3437e463533422d8be2d631\",",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line is reviewed for the genesis call 01 of the boundary answered, never devnet's"
   },
   {
@@ -44,7 +44,7 @@
     "file": "src/scale/shape.ts",
     "find": "metadataSha256: \"2924379fef73",
     "replace": "metadataSha256: \"2924379fef70",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line names the carrier's metadata, tape 64, by its sha256"
   },
   {
@@ -52,7 +52,7 @@
     "file": "src/scale/shape.ts",
     "find": "metadataBytes: 482985,",
     "replace": "metadataBytes: 482986,",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line names the carrier's metadata by its length beside its sha256"
   },
   {
@@ -60,7 +60,7 @@
     "file": "src/scale/shape.ts",
     "find": "shapeFile: \"shapes/flop-testnet-1014039.json\",\n    shapeSha256: \"",
     "replace": "shapeFile: \"shapes/flop-testnet-1014039.json\",\n    shapeSha256: \"0",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the line names the shape file written from tape 64 by its sha256"
   },
   {
@@ -84,7 +84,7 @@
     "file": "src/scale/shape.ts",
     "find": "name === \"tzkv-runtime\" && version === 1014038;",
     "replace": "(name === \"tzkv-runtime\" || name === \"flop-testnet\") && typeof version === \"number\" && version >= 1014038;",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "ModelRegistry.MarketStates is stated for devnet's 1014038 alone; testnet 1014039 states no market price"
   },
   {
@@ -204,7 +204,7 @@
     "file": "src/scale/shape.ts",
     "find": "    shapeFile: \"shapes/flop-testnet-1014039.json\",",
     "replace": "    shapeFile: \"shapes/flop-testnet-1014035.json\",",
-    "test": "test/runtime-testnet-1014039.test.ts",
+    "test": "test/voucher-shape-1014042.test.ts",
     "why": "the review's held mutant: the line's shape file is named from its spec and held by the eighth line test"
   }
 ]

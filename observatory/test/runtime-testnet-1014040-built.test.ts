@@ -30,13 +30,21 @@ describe("the window of 1014040 through the decoder as built, dist/scale/block.j
     expect(Object.keys(built).sort()).toEqual(Object.keys(source).sort());
   });
 
-  it("decodes every block of the window, complete, exactly as the source does: the same blocks, events, refusals and pending reads", () => {
-    const fromBuild = decodeWindow(W, BUILT, pkg);
-    expect([fromBuild.size, fromBuild.decoded.length, fromBuild.refused, fromBuild.pending, fromBuild.complete]).toEqual([W.size, W.size, [], [], true]);
-    expect(fromBuild).toEqual(decodeWindow(W, SOURCE, pkg));
-    // Each block's pin parses the metadata and derives its shape again: two decodes of the window take
-    // more than the default 20 seconds.
-  }, 120_000);
+  for (const first of [304224, 304324, 304424, 304524, 304624, 304724]) {
+    const last = first + 99;
+    it(`decodes blocks ${first}–${last} through the build exactly as through the source`, () => {
+      expect([W.size, W.blocks.length, W.first, W.height]).toEqual([600, 600, 304224, 304823]);
+      const offset = first - W.first;
+      const blocks = W.blocks.slice(offset, offset + 100);
+      expect(blocks).toHaveLength(100);
+      expect(blocks.map((block) => block.n)).toEqual(Array.from({ length: 100 }, (_, i) => first + i));
+
+      const window = { ...W, first, height: last, size: blocks.length, blocks };
+      const fromBuild = decodeWindow(window, BUILT, pkg);
+      expect([fromBuild.size, fromBuild.decoded.length, fromBuild.refused, fromBuild.pending, fromBuild.complete]).toEqual([window.size, window.size, [], [], true]);
+      expect(fromBuild).toEqual(decodeWindow(window, SOURCE, pkg));
+    }, 120_000);
+  }
 
   it("reads the new permission byte through the build: two Proxy.ProxyAdded records, ValidatorActivation then Any", () => {
     const line = reviewedLine({ specName: H.parentVersion?.specName as string, specVersion: H.parentVersion?.specVersion as number, genesisHash: W.genesis });

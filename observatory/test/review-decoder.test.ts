@@ -593,28 +593,33 @@ describe("compact and integer edges", () => {
 });
 
 describe("hashes and storage keys", () => {
-  it("HELD: BLAKE2b at every output size 1 to 64 and xxHash64 at seeds 0 to 3, on every length 0 to 300, equal noble, node and the reference", () => {
-    const r = seeded(9);
-    const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
-    let n = 0;
-    for (let len = 0; len <= 300; len++) {
-      const b = r.bytes(len);
-      for (let out = 1; out <= 64; out++) if (!same(blake2b(b, out), nobleBlake2b(b, { dkLen: out }))) throw new Error(`blake2b ${len} ${out}`);
-      expect(same(blake2b(b, 64), createHash("blake2b512").update(b).digest())).toBe(true);
-      expect(same(blake2b(b, 16), Blake2128(b))).toBe(true);
-      expect(same(blake2b(b, 32), Blake2256(b))).toBe(true);
-      expect(same(hashKeyPart("Blake2_128Concat", b), Blake2128Concat(b))).toBe(true);
-      expect(same(hashKeyPart("Twox128", b), Twox128(b))).toBe(true);
-      expect(same(hashKeyPart("Twox256", b), Twox256(b))).toBe(true);
-      expect(same(hashKeyPart("Twox64Concat", b), Twox64Concat(b))).toBe(true);
-      // A view at an odd offset hashes as its own bytes.
-      const view = cat(u8(0xaa), b, u8(0xbb)).subarray(1, 1 + len);
-      expect(same(hashKeyPart("Twox64Concat", view), Twox64Concat(b))).toBe(true);
-      expect(same(blake2b(view, 16), Blake2128(b))).toBe(true);
-      n++;
-    }
-    expect(n).toBe(301);
-  }, 60_000);
+  // Draw every input in the original order, so each range can run alone on the same bytes.
+  const r = seeded(9);
+  const inputs = Array.from({ length: 301 }, (_, len) => r.bytes(len));
+  const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
+
+  for (const [first, last] of [[0, 149], [150, 300]] as const) {
+    it(`HELD: BLAKE2b at every output size 1 to 64 and xxHash64 at seeds 0 to 3, on every length ${first} to ${last}, equal noble, node and the reference`, () => {
+      let n = 0;
+      for (const b of inputs.slice(first, last + 1)) {
+        const len = b.length;
+        for (let out = 1; out <= 64; out++) if (!same(blake2b(b, out), nobleBlake2b(b, { dkLen: out }))) throw new Error(`blake2b ${len} ${out}`);
+        expect(same(blake2b(b, 64), createHash("blake2b512").update(b).digest())).toBe(true);
+        expect(same(blake2b(b, 16), Blake2128(b))).toBe(true);
+        expect(same(blake2b(b, 32), Blake2256(b))).toBe(true);
+        expect(same(hashKeyPart("Blake2_128Concat", b), Blake2128Concat(b))).toBe(true);
+        expect(same(hashKeyPart("Twox128", b), Twox128(b))).toBe(true);
+        expect(same(hashKeyPart("Twox256", b), Twox256(b))).toBe(true);
+        expect(same(hashKeyPart("Twox64Concat", b), Twox64Concat(b))).toBe(true);
+        // A view at an odd offset hashes as its own bytes.
+        const view = cat(u8(0xaa), b, u8(0xbb)).subarray(1, 1 + len);
+        expect(same(hashKeyPart("Twox64Concat", view), Twox64Concat(b))).toBe(true);
+        expect(same(blake2b(view, 16), Blake2128(b))).toBe(true);
+        n++;
+      }
+      expect(n).toBe(last - first + 1);
+    }, 60_000);
+  }
 
   it("HELD: storage keys equal the reference for every plain entry and every map of one or two keys in the recorded metadata", () => {
     const w = writer(MD, 3);

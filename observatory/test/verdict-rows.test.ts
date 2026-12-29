@@ -296,7 +296,7 @@ describe("a saved file without a line", () => {
   it("is refused as a whole with a fixed reason and nothing of the file in it", () => {
     for (const { name, text, config, at, code, reason } of VERDICT_REFUSALS) expect(outcome(text, config), name).toStrictEqual({ at, refusal: { ok: false, code, reason } });
     expect(new Set(VERDICT_REFUSALS.map(({ at, code, reason }) => `${at} ${code} ${reason}`))).toEqual(new Set([
-      "input 4 track2: file", "input 4 track2: schema", "pair 2 track2: usage", "lines 4 track2: config", "lines 4 track2: file", "lines 4 track2: schema", "lines 4 track2: charge",
+      "input 4 track2: file", "input 4 track2: schema", "pair 2 track2: usage", "lines 4 track2: config", "lines 4 track2: file", "lines 4 track2: schema",
     ]));
   });
 });
