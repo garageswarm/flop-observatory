@@ -2,13 +2,13 @@
 
 These four commands read payment files you saved and print JSON. They use no network, check no signature and no blockchain, and send no payment. An answer repeats what your files say. It is never permission to pay.
 
-Run them from `observatory/`, after `npm run build`.
+Run them from `observatory/`, after `npm ci` and then `npm run build`.
 
 ## Where the files come from
 
 Your own payment software has to save them. No command here writes an x402 or Tempo evidence file.
 
-- **FLOP**: payments in the network's own compute channels. [Which jobs finished](job-reconciliation.md) shows that file. The `amount` in its receipt is the whole deposit, not what the miner received.
+- **FLOP**: payments in the network's own compute channels. [Which jobs finished](job-reconciliation.md) shows that file. In a version 1 file the `amount` of a receipt is the whole deposit, not what the miner received. A version 3 file [says how it was split](job-reconciliation.md#say-how-a-settlement-was-split).
 - **x402**: a way to pay for a web request. Save the payment payload your client sent (an `authorization`), then that payload with the server's settle response (a `settle`).
 - **Tempo**: the server returns a payment receipt as one line of base64url text. Save that text.
 
@@ -68,20 +68,21 @@ Exit 0 is a report. Exit 2 is a refusal with no report. A last word `config`, `f
 node scripts/verdict-envelopes.mjs --input x402-evidence.json --config x402-config.json > first.json
 ```
 
-It reads one FLOP, x402 or Tempo file from above, or a `job-reconciliation/2` file. An x402 or Tempo file needs `--config`. A FLOP file takes none.
+It reads one FLOP, x402 or Tempo file from above, or a `job-reconciliation/2` file. An x402 or Tempo file needs `--config`. A FLOP file, version 1 or 3, takes none. A line from a version 3 file has `v` `evidence-envelope/3`, its `job` also has `grossSettledRaw` and `feesRaw`, and its `source` also has `channelId`: see [Which channel a line names](#which-channel-a-line-names). Every other line has `v` `evidence-envelope/2`.
 
 It prints one line per job, then the replay warning. Here the line ends with `"verdict":"COULD_PAY_TWICE","verdictBasis":"pending_authorization"`.
 
 | # | Payment system, then `checkReason` or who was paid | Verdict and basis | Why |
 |---|---|---|---|
-| 1 | FLOP, `paidTo` `miner`, `paidRaw` more than 0 | `COULD_PAY_TWICE`, `settled_trusted` | Your file says it was settled. The miner received less than `paidRaw` if there were fees or a burn |
+| 1 | FLOP, `paidTo` `miner`, `paidRaw` more than 0 | `COULD_PAY_TWICE`, `settled_trusted` | Your file says it was settled. What `paidRaw` means depends on the version: see below |
 | 2 | FLOP, `paidTo` `miner`, `paidRaw` 0 | `UNKNOWN`, `settled_zero_trusted` | Your file records an amount of 0 |
 | 3 | FLOP, paid back to the buyer | `UNKNOWN`, `refunded_trusted` | Your file says it was refunded |
 | 4 | FLOP, `open-view` | `COULD_PAY_TWICE`, `open` | No end is saved |
 | 5 | FLOP, `reconcile` | `COULD_PAY_TWICE`, `hold` | The events conflict |
-| 6 | FLOP, `expired-open` | `COULD_PAY_TWICE`, `hold` | No refund is shown |
+| 6 | FLOP, `expired-open` | `COULD_PAY_TWICE`, `hold` | The channel was saved open after its expiry, and no refund at a later block is saved. A refund saved with that same open view does not count |
 | 7 | FLOP, `closed-no-receipt` | `COULD_PAY_TWICE`, `hold` | Who got the deposit is not shown |
 | 8 | FLOP, `unreadable` | `COULD_PAY_TWICE`, `hold` | A payment may be hidden |
+| 8a | FLOP, `zero-miner-paid` (version 3 only) | `COULD_PAY_TWICE`, `hold` | Fees or a burn were taken from the deposit |
 | 9 | FLOP, `asserted` | `UNKNOWN`, `asserted` | Only a claim |
 | 10 | FLOP, `missing` | `UNKNOWN`, `missing` | Nothing to judge |
 | 11 | FLOP, `finality` | `COULD_PAY_TWICE`, `untrusted_finality` | An end is shown, but not as final |
@@ -98,13 +99,35 @@ It prints one line per job, then the replay warning. Here the line ends with `"v
 | 22 | Tempo, `missing` | `UNKNOWN`, `missing` | Nothing to judge |
 | 23 | Tempo, `finality` | `COULD_PAY_TWICE`, `unverified_claim` | The server says it was paid |
 
-`charge.charged` copies `paidRaw` in row 1. In every other row it is 0.
+`charge.charged` is always an amount in raw units, never null:
 
-In row 1 both are the whole amount the settlement took from the deposit, fees and burn included. They are not what the miner received. In a file that records the real job settled in block 456258, both are 3500000000000000000 raw units (3.5 FLOP), but the miner received 2.975 FLOP. 1 FLOP is 1000000000000000000 raw units, a 1 followed by 18 zeros. `check-payment` shows the miner's own amount: see [What `amount` means](job-reconciliation.md#what-amount-means).
+- Row 1: the whole amount the settlement took from the deposit, fees and burn included. A version 1 or 2 line copies it from `paidRaw`, a version 3 line from `grossSettledRaw`.
+- Row 8a: the same, from `grossSettledRaw`.
+- Every other row: 0. A version 3 refund (row 3) is 0 too, although its `grossSettledRaw` is null.
+
+`paidRaw` in row 1 depends on the version of the file. In the real job settled in block 456258 the settlement took 3.5 FLOP and the miner received 2.975 FLOP:
+
+| Version of the file | `paidRaw` | `charge.charged` |
+|---|---|---|
+| 1 or 2 | 3500000000000000000, the whole amount | 3500000000000000000 |
+| 3 | 2975000000000000000, what the miner received | 3500000000000000000 |
+
+1 FLOP is 1000000000000000000 raw units, a 1 followed by 18 zeros. `check-payment` shows the miner's own amount: see [What `amount` means](job-reconciliation.md#what-amount-means).
 
 No verdict says that a retry is safe. The `disclosure` in each line says: `Charged 0 is a decision not to charge, not a payment fact. UNKNOWN is not a lower risk than COULD_PAY_TWICE and never means safe to retry.` So a 0 does not show that no money moved.
 
 A refusal prints one line. Exit 2 means the arguments are wrong. Exit 4 means a file is: `loader` could not load it, `file` could not read it as JSON or evidence, `schema` and `config` found wrong fields. Exit 1 is an unexpected failure. Use the lines only after exit 0.
+
+### Which channel a line names
+
+Only a version 3 line has `source.channelId`. It repeats your file, as `source.origin` and `source.finality` do, and is not checked on any chain:
+
+| `source.channelId` | When | In which rows of the table above |
+|---|---|---|
+| The channel's id: `0x` and 64 lowercase hex digits | The job is `observed`, every event is readable, and every event and every receipt names this one channel | Always in rows 1 to 4, 6, 8a and 11. Also in rows 5 and 7 when this holds |
+| `UNKNOWN` | In every other case: the job is `asserted`, it has no events, an event is unreadable, or two channels are named | Always in rows 8, 9 and 10. Also in rows 5 and 7 when this holds |
+
+Two lines with the same id are about one channel, if your files are right. `UNKNOWN` never means another channel: two lines with `UNKNOWN` say nothing about whether their channels are the same.
 
 ## May this purchase be tried again
 
@@ -120,7 +143,7 @@ END
 node scripts/retry-decision.mjs --inventory inventory.json --envelope first.json
 ```
 
-This prints `"decision":"HOLD"`. Save each verdict line in its own file and repeat `--envelope` for each.
+This prints `"decision":"HOLD"`. Save each verdict line in its own file and repeat `--envelope` for each. List each saved line once: the same SHA-256 in two attempts, or one saved line given twice, refuses the whole inventory with exit 4 and `schema`. No decision is printed then.
 
 `sealed` is your word that the list is complete. `reserved` is your word that a retry or a review is already reserved. An attempt on another payment system cannot be listed: leave `sealed` false.
 
@@ -133,7 +156,7 @@ First each attempt gets a state from its saved line. Only `CLEAR` does not block
 | 3 | `COULD_PAY_TWICE`, `settled_trusted` | `PAID` | Your file says it was paid |
 | 4 | `COULD_PAY_TWICE`, `open` | `LIVE` | No end is saved |
 | 5 | `COULD_PAY_TWICE`, `pending_authorization` | `LIVE` | No settlement is saved. It blocks even after expiry |
-| 6 | `COULD_PAY_TWICE`, `hold` | `UNKNOWN` | The records conflict or do not show the end |
+| 6 | `COULD_PAY_TWICE`, `hold` | `UNKNOWN` | The records conflict or do not show the end, or fees or a burn took the whole deposit (`zero-miner-paid`) |
 | 7 | `COULD_PAY_TWICE`, `untrusted_finality` | `UNKNOWN` | The end is not shown as final |
 | 8 | `COULD_PAY_TWICE`, `unverified_claim` | `UNKNOWN` | Only the server says so |
 | 9 | `UNKNOWN`, `asserted` | `UNKNOWN` | Only a claim |
@@ -152,10 +175,10 @@ Then the first row that fits decides the purchase. `reasonCode` is the word show
 | 5 | Reserved | `HOLD`, `REFUTED`, `already_reserved` | A retry or a review is reserved |
 | 6a | Not sealed | `HOLD`, `UNVERIFIABLE`, `inventory_unsealed` | An attempt may be missing |
 | 6b | No attempts | `HOLD`, `UNVERIFIABLE`, `empty_inventory` | Nothing to judge |
-| 6c | Two attempts name one job | `HOLD`, `UNVERIFIABLE`, `attempts_share_job` | One payment may be listed twice |
+| 6c | Two attempts with different saved lines name one job | `HOLD`, `UNVERIFIABLE`, `attempts_share_job` | One payment may be listed twice |
 | 6d | An attempt is `UNKNOWN` | `HOLD`, `UNVERIFIABLE`, `prior_attempt_unknown` | It may have been paid |
 
-Two attempts name one job when their saved lines have the same payment system and the same job id, ignoring letter case.
+Two attempts name one job when their two saved lines differ but have the same payment system and the same job id, ignoring letter case. Nothing else is compared, not even the channel that a version 3 line names in `source.channelId`. One list may hold `evidence-envelope/2` and `evidence-envelope/3` lines together.
 
 `REFUTED` means a known reason blocks the retry. `UNVERIFIABLE` means something is not known. `couldPayTwice` is false when the list is sealed and no listed attempt blocks, else true. False does not mean that no payment happened or that a retry is safe.
 
@@ -178,7 +201,8 @@ Both decisions exit 0, so read `decision`. The other exit codes are as above.
 
 - No check of an x402 or Tempo payment on its chain exists here, so those jobs are never finished, paid or `CLEAR`.
 - x402 `batch` and `upto` payments, Tempo subscriptions and refunds of unused session deposits are not understood.
-- One payment channel listed under two job names in two saved lines is not noticed.
+- A file edited by hand can always lie. These commands check that a file fits together, not that it is true.
+- Between files a job is matched by its payment system and its id only, never by its channel. No command here notices one channel saved under two ids in two files, and for FLOP not even inside one file. When both lines are version 3 and neither says `UNKNOWN`, you can see it yourself: they show the same id in `source.channelId`. Two channels under one id count as one job. Give each payment one id and keep it.
 
 ## Strict finality
 
@@ -192,8 +216,14 @@ node dist/cli.js miner-board --recordings fixtures/testnet-1014040-window --ours
 
 `--ours` is a text file of public miner accounts, one per line, or empty. With `yes`, every `status` is `UNKNOWN`. The board lists no miners. It counts how many recorded blocks link to the head the node called final, or says `UNKNOWN` when no block has the links to check. A wrong flag value or another error is one `flop-observatory:` line and exit 2.
 
-The third view is the public static page:
+The third view is the public static page. It is built from a status folder, which holds one reading of the network. The next command makes that folder. Unlike the others on this page, it connects to the public testnet node, only to read:
 
-`node dist/live-page-bin.js --recording <status folder> --out <new folder> --ours accounts.txt --now 2026-11-09T23:47:41Z --board-recording <board folder> --strict-finality yes`
+`node dist/live-bin.js --network testnet --out <status folder> --log <log folder>`
+
+`<status folder>` must be new or empty. `<log folder>` is the published log of day files, not an earlier status folder: if you have none, name a folder that does not exist. Then build the page, with the time now after `--now`:
+
+`node dist/live-page-bin.js --recording <status folder> --out <new folder> --ours accounts.txt --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --board-recording <board folder> --strict-finality yes`
+
+A reading taken after that time, or more than an hour before it, is refused with exit 4. The time has whole seconds, so wait one second after the first command.
 
 Here `yes` changes only the miner board and its `board.json`, so without `--board-recording` it changes no file. It also exits 4 when "strict finality" stands elsewhere on the page or in `run.json`, `snapshot.json`, `status.json` or `upgrade.json`.

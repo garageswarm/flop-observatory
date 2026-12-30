@@ -147,6 +147,10 @@
     "tests": 4,
     "names": "50523566be661f08c017e167969205296b63260f923ecf6862864769530ba38d"
   },
+  "job-charge-v3.test.ts": {
+    "tests": 22,
+    "names": "a21a4ba2a24c7b1fc5c63cbf060090e934e9c79c27a7b15ef1f76809f9e0ce9e"
+  },
   "job-charge.test.ts": {
     "tests": 13,
     "names": "b3af48f35ecee6e4d90c9921a65dbf293856bec34bf5d910fb0ef4ee6a86777b"
@@ -158,6 +162,10 @@
   "job-facts-rules.test.ts": {
     "tests": 24,
     "names": "21d29b4d5c872ff51f68d2f8fdd6872b7436af20fac67ac1ee3b1c548c8f791d"
+  },
+  "job-facts-v3.test.ts": {
+    "tests": 57,
+    "names": "2619c3edff3f4811c8de6f7d3d2db89e79dbe524c2244f9fdf94d01a30c52fc3"
   },
   "job-promotion-rules.test.ts": {
     "tests": 70,
@@ -174,6 +182,10 @@
   "job-v2.test.ts": {
     "tests": 26,
     "names": "a218c8191685229eac520d9166654ea75a17c74c0031f088c4139ea40bad3019"
+  },
+  "job-v3.test.ts": {
+    "tests": 9,
+    "names": "d5345e43cccaaea9d3619b3d885b28f9c342e30159579e3020491bb166c08b0c"
   },
   "linked-scripts.test.ts": {
     "tests": 21,
@@ -372,8 +384,8 @@
     "names": "9913fb2d2059a58cacb374a38fe36199967fe7d7fb1d6be3dcf09818484b48a1"
   },
   "reconcile-jobs-command.test.ts": {
-    "tests": 6,
-    "names": "400e316f18ea805050d1a4f1b5a0a8094265c991b51678edaef799466ffcd910"
+    "tests": 14,
+    "names": "9916f97b48369ce7de6e46dbe2b22b6d1b09105854b325ed7e91180769fdb282"
   },
   "record-out.test.ts": {
     "tests": 14,
@@ -382,6 +394,10 @@
   "record-payment.test.ts": {
     "tests": 97,
     "names": "6d01a699e314b61e7083823a73de41d5092a4452a6c9ca292a80b97aff860b18"
+  },
+  "recorded-answers.test.ts": {
+    "tests": 5,
+    "names": "8772b8ae62e591e769fdfe667c29732426680cb0f6e1766467a3c16ecafcdba6"
   },
   "recording-once.test.ts": {
     "tests": 3,
@@ -415,13 +431,17 @@
     "tests": 2,
     "names": "54d6e862d50798f71ef61eaaa5973381ad0954a77e8dc6862dcff73ead4bf3d1"
   },
+  "request-plans.test.ts": {
+    "tests": 9,
+    "names": "9315506b7baa4f2c97e22022fd8fca6a2157b10c509696dc0308802ee61ab805"
+  },
   "requests.test.ts": {
     "tests": 22,
     "names": "a4e5b94af87687f1dcea07ad1bf36f4a7120c6badbae2518ce9da8fcc75ef94c"
   },
   "retry-command.test.ts": {
-    "tests": 29,
-    "names": "05e02762139f17b674caa3d49afd2491b24552a45c8332c5e189af34920b4d38"
+    "tests": 30,
+    "names": "bda78c3b856efe09d3650adc645a6f8b22371ffe69d598a9090fde4836c1529e"
   },
   "retry-decision.test.ts": {
     "tests": 18,
@@ -436,8 +456,8 @@
     "names": "8d6454a6023a8bc2d3c73bc649dc6e5fb65076269585d7ea14b58f7250fede9e"
   },
   "review-1014039-witness.test.ts": {
-    "tests": 9,
-    "names": "5ca3cc8a8600b8effeb3ade7727c30f089ae10f87b07259df30210e9d91b2dbe"
+    "tests": 16,
+    "names": "1818fae543aa475c196d53844b78ca65ade66bedc25efced996e2ae39da3be4e"
   },
   "review-1014040-defects.test.ts": {
     "tests": 2,
@@ -452,16 +472,16 @@
     "names": "02905cdf38cd464f4755d725a28b3576c29c168ab5ec5ac32a4264d4cf1af93a"
   },
   "review-o1-whys.test.ts": {
-    "tests": 2,
-    "names": "03c217057c908ed9cee18af57da38a11441cd5b2a95f263e3db3f3d095ab9377"
+    "tests": 4,
+    "names": "b80c74b84ecce7d2e8e13a8259542a98abd851c75a0984c01d73337e48d7c8e9"
   },
   "review-shape4-words.test.ts": {
-    "tests": 5,
-    "names": "e67c3c45938d7d8ab4b4cd57b8b3e6102097d3d04fab0bfff7aa1babeedbf5be"
+    "tests": 6,
+    "names": "80bd006ef381b71e98112d2c5caecc06a5c0bd6bde3572d8c518052d2920846c"
   },
   "rpc-head.test.ts": {
-    "tests": 20,
-    "names": "661c714b8a6e08874e91a6e579a8013819d4847516e9761b72cfea383c165b77"
+    "tests": 21,
+    "names": "b07bd145edebedeb964c15ed7853faf50f2525fa805b79562013b6ba48d40bb5"
   },
   "runtime-switch-block.test.ts": {
     "tests": 4,
@@ -531,9 +551,17 @@
     "tests": 1,
     "names": "a60161114e981e65d6290c641398f849de66a918d2d7a24ae8ebc5cfa5690e9f"
   },
+  "snapshot-check.test.ts": {
+    "tests": 291,
+    "names": "fb12fb4c98e2b5b7ee9f42aad410a7e6c9753f8a8142b4dad4e6af66621d89b8"
+  },
+  "snapshot-commands.test.ts": {
+    "tests": 4,
+    "names": "7cbfaccb27f45e7aa7e8e36f35cda5c00495199f1f373198e453ecc491a053ee"
+  },
   "snapshot.test.ts": {
-    "tests": 22,
-    "names": "4317fdbea8a291bf8f43fc8ab0f1fdf1c683d1597c40423c64834f2eb4daeb95"
+    "tests": 23,
+    "names": "832cd702da363b3e9d3d4b422bab11d86edd4fe21e275ca474464d47ff0b92fb"
   },
   "source.test.ts": {
     "tests": 9,
@@ -600,8 +628,8 @@
     "names": "b47e567056481cd16dd954696bd9ccee03be2ca21dce362e7001923bf30818c0"
   },
   "verdict-command.test.ts": {
-    "tests": 83,
-    "names": "1e5cc9115a721c5328da241a5d753df55e15b2efca8e50f1afbd716a5d840e8b"
+    "tests": 85,
+    "names": "40cdef1b216cff204465ca0526a199928e880de37935ffde8dfffc213b0d0aea"
   },
   "verdict-envelope-check.test.ts": {
     "tests": 45,
@@ -610,6 +638,10 @@
   "verdict-rows.test.ts": {
     "tests": 16,
     "names": "e66bd144b660c50f7ffbc4db0bc75efc7f308b4bbfeddba00ba8cd67897702a6"
+  },
+  "verdict-v3.test.ts": {
+    "tests": 31,
+    "names": "c741ff53769e3420f58c10cb88c4dcdf6644be78e9e5430492b38d309ff57444"
   },
   "verify-bundled-fixture.test.ts": {
     "tests": 5,
@@ -620,8 +652,8 @@
     "names": "209750ab29b87c6bb808fa4ede4637cc31d0d1eac721157f82830c55e2880060"
   },
   "voucher-shape-1014042.test.ts": {
-    "tests": 41,
-    "names": "56d07669873c5d35d60ba0fa3f8ac98921c46093960c5c1d49a5210cb31709b7"
+    "tests": 47,
+    "names": "93405827c927fd6244c93bb01e0d3b2e0a8c8c3d69d6f9453c72da475e5648f7"
   },
   "x402-command.test.ts": {
     "tests": 8,

@@ -2,7 +2,7 @@
 // and 10 held to the committed shape files and the tables they describe.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { REVIEWED, STATED_CONSTANTS, STATED_CONSTANT_TABLE, STATED_ENTRIES, STATED_TABLE } from "../src/scale/shape.js";
+import { REVIEWED, STATED_CONSTANTS, STATED_CONSTANT_TABLE, STATED_ENTRIES, STATED_TABLE, checkConstantTable } from "../src/scale/shape.js";
 
 const text = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const README = text("README.md").replace(/\s+/g, " ");
@@ -61,4 +61,12 @@ it("prints the reviewed metadata digest in the 1014049 README entry", () => {
   expect(row).toBeDefined();
   const entry = /The flop-testnet 1014049 shape is [^.]+\.json,[^.]+\.\.\.[^.]+\. Its \d+ metadata bytes have SHA-256 ([0-9a-f]{64})\./.exec(README);
   expect(entry?.[1]).toBe(row!.metadataSha256);
+});
+
+it("refuses a constant table that puts a pallet's constants in another section than the pallet's", () => {
+  expect(checkConstantTable(STATED_TABLE, STATED_CONSTANT_TABLE)).toBe(STATED_CONSTANT_TABLE);
+  const moved = STATED_CONSTANT_TABLE.map((c) => (c.pallet === "ComputeChannel" ? { ...c, section: "channel" } : c));
+  expect(() => checkConstantTable(STATED_TABLE, moved)).toThrow(
+    "the constant table puts pallet ComputeChannel in section channel, not its section compute_channel",
+  );
 });

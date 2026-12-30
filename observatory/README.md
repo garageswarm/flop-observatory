@@ -188,7 +188,7 @@ starts again from the first snapshot in the new log.
 
 ## Job reconciliation
 
-`node scripts/reconcile-jobs.mjs --file saved.json` reads one saved `job-reconciliation/1` file and prints which jobs finished, who was paid, and what still needs checking. It is offline. It does not read a payment recording and it does not change `check-payment`. Asserted evidence does not name a payee. A payee is named only when the saved job carries finality fixture_trusted. Without that field the payee is unknown. A reconcile hold stays in place when a later refund or a later closed view arrives. Unknown stays unknown and is never 0. The result does not infer retry permission and does not grant a new paid request. See [docs/job-reconciliation.md](../docs/job-reconciliation.md).
+`node scripts/reconcile-jobs.mjs --file saved.json` reads one saved `job-reconciliation/1` file and prints which jobs finished, who was paid, and what still needs checking. It is offline. It does not read a payment recording and it does not change `check-payment`. Asserted evidence does not name a payee. A payee is named only when the saved job carries finality fixture_trusted. Without that field the payee is unknown. A reconcile hold stays in place when a later refund or a later closed view arrives. Unknown stays unknown and is never 0. The result does not infer retry permission and does not grant a new paid request. It also reads a `job-reconciliation/3` file, whose receipts split a settlement into what the miner received, the two fees and the burn; [RULES.md](RULES.md) has its rules. See [docs/job-reconciliation.md](../docs/job-reconciliation.md).
 
 ## Saved payment records and retries
 
@@ -196,7 +196,7 @@ The two job commands say they read local files only. The verdict command and the
 
 The x402 job command and the Tempo job command say they open no network connection.
 
-Within one `job-reconciliation/1` file, job ids must be unique ignoring ASCII letter case, so an exact repeat or a change of case alone refuses the whole file as a schema error, and the report keeps each accepted id as written.
+Within one `job-reconciliation/1` or `job-reconciliation/3` file, job ids must be unique ignoring ASCII letter case, so an exact repeat or a change of case alone refuses the whole file as a schema error, and the report keeps each accepted id as written.
 
 `ELIGIBLE_FOR_OWNER_REVIEW` is a question for the owner and is no permission to pay.
 
@@ -1242,16 +1242,17 @@ The two interfaces other packages import are in [interfaces/](interfaces/).
 
 ## Offline recording reader
 
-Use the built package from a workspace that depends on `flop-observatory`. Save
-the example as `read-run.mjs`. Pass the recording directory, the original
-request-list file, and the endpoint you expected when the recording was made.
+After `npm ci` and `npm run build`, save the example as `read-run.mjs` in
+`observatory/`, or in a workspace that depends on `flop-observatory`. Pass the
+recording directory, the original request-list file, and the endpoint you
+expected when the recording was made.
 For example, a testnet recording uses the endpoint argument
 `'rpc wss://testnet.flop.network'`, including the prefix and space.
 
 ```js
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { readAnsweredRecording } from "./dist/recording-reader.js";
+import { readAnsweredRecording } from "flop-observatory/recording";
 
 const [dir, listPath, expectedEndpoint] = process.argv.slice(2);
 if (!dir || !listPath || !expectedEndpoint) {
@@ -1264,6 +1265,13 @@ const listText = readFileSync(listPath, "utf8");
 const result = readAnsweredRecording(files, listText, expectedEndpoint, basename(dir));
 if (!result.usable) throw new Error(result.refused.join("\n"));
 for (const call of result.calls) console.log(call.seq, call.method, call.result);
+```
+
+From `observatory/`, this reads a recording that comes with this repository:
+
+```sh
+node read-run.mjs fixtures/payment-456258-with-channel/runs/channel-456258 \
+  fixtures/payment-456258-with-channel/lists/channel-456258.json 'rpc wss://testnet.flop.network'
 ```
 
 The reader compares the supplied texts with the manifest and the original list
@@ -1503,19 +1511,22 @@ Both `live-bin.js` and `live-page-bin.js` are read-only and make zero wallet, ke
 # 1. Capture a verified reading folder (`--network testnet` makes 0 HTTP calls; devnet is optional)
 node dist/live-bin.js --network testnet --out /tmp/obs-live --log /tmp/obs-log
 
-# 2. Build a static `site/` folder offline after `judgeLatest` and withheld-account checks
+# 2. List the public accounts to withhold, one per line. An empty file withholds none
+touch accounts.txt
+
+# 3. Build a static `site/` folder offline after `judgeLatest` and withheld-account checks
 node dist/live-page-bin.js \
   --recording /tmp/obs-live \
   --out /tmp/obs-site \
-  --ours /path/to/withheld-accounts.txt \
-  --now 2026-12-04T03:00:00Z \
+  --ours accounts.txt \
+  --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --network testnet \
-  --max-age 3600 \
-  [--board-recording /path/to/miner-board-window]
+  --max-age 3600
 ```
 
+- `--now` is the time the reading is judged at, here the current UTC time. A reading observed after it, or more than `--max-age` seconds before it, is refused.
 - `--ours` is required (one SS58 or 64-hex account per line; comments start with `#`); any malformed entry exits `2`, and any matching account found in `index.html` or any JSON artifact exits `4` before writing `site/`.
-- Optional `--board-recording <dir>` supplies a recorded testnet window for `miner-board` and is the input that causes `buildPublicSite` (`src/live-page.ts`) to emit `board.json` (omitted when `--board-recording` is not passed).
+- Optional `--board-recording <dir>` is added to the last command. It supplies a recorded testnet window for `miner-board` and is the input that causes `buildPublicSite` (`src/live-page.ts`) to emit `board.json` (omitted when `--board-recording` is not passed).
 - Every figure cites its verified source (`status.json`, `upgrade.json`, `snapshot.json`, `run.json`, and `board.json` when `--board-recording` is supplied), unknown or unconfigured reads stay blank grey (`unknown`, never `ok` or `0`), and `SHA256SUMS` covers every emitted file.
 
 `--strict-finality` takes `yes` or `no`. Omitted, or `no`, does not build the strict site. `yes` changes only the miner board

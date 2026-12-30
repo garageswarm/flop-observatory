@@ -1,5 +1,6 @@
 // Offline command: could a retry of a saved job pay twice? One saved file of one rail in, and one
-// evidence-envelope/2 line per job out. It reads the files it is given and nothing else, and a
+// evidence-envelope line per job out: evidence-envelope/3 for a job-reconciliation/3 file, and
+// evidence-envelope/2 for every other. It reads the files it is given and nothing else, and a
 // verdict is a warning, not advice.
 //
 //   node scripts/verdict-envelopes.mjs --input <saved.json> [--config <config.json>]
@@ -72,7 +73,7 @@ export function runVerdictEnvelopes(args) {
 }
 
 /**
- * Checks one stored evidence-envelope/2 file, and its digest when one is given. A refusal names its
+ * Checks one stored evidence-envelope/2 or evidence-envelope/3 file, and its digest when one is given. A refusal names its
  * first problem: loader, file, digest_mismatch or schema. It never throws, prints or exits.
  */
 export function validateVerdictEnvelopeFile(filePath, expectedDigest) {

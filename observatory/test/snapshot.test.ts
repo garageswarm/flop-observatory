@@ -280,6 +280,15 @@ describe("buildSnapshot", () => {
     expect(s.status.conflicts.join(" ")).toMatch(/went backwards from 3341600 to 3341575/);
   });
 
+  it("passes the earlier runtime versions to the status checks: a lower one on the same genesis is a rollback", async () => {
+    const s = await buildSnapshot(
+      { status: fx("status-healthy") },
+      { ...opts, earlierSpec: [{ genesis: DEVNET_GENESIS, runtime_version: 1014003 }] },
+    );
+    expect(s.status.rpc.health).toBe("degraded");
+    expect(s.status.conflicts).toContain("runtime version 1014002 is below the version 1014003 an earlier snapshot saw on this genesis");
+  });
+
   it("takes the pin's genesis from the RPC that gave the finalized head, never from the faucet", async () => {
     const conflict = await buildSnapshot({ status: fx("status-conflict") }, opts);
     expect(conflict.pin.genesis).toBe(conflict.status.genesis.rpc);

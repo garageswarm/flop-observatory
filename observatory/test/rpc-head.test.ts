@@ -1,6 +1,6 @@
 // The head reading's raw answers, turned into RpcHead. Pure: no transport at all.
 import { describe, expect, it } from "vitest";
-import { type HeadAnswers, finalizedHashOf, headFrom, headerNumber, specVersionOf } from "../src/rpc-head.js";
+import { type HeadAnswers, anchorFrom, finalizedHashOf, headFrom, headerNumber, specVersionOf } from "../src/rpc-head.js";
 import { DEVNET_GENESIS } from "../src/status.js";
 
 const F = "0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a";
@@ -54,6 +54,14 @@ describe("headFrom", () => {
       expect([h.runtime_spec_version, h.error], String(v)).toEqual([null, null]);
     }
     expect(headFrom(answers({ runtimeVersion: null })).runtime_spec_version).toBeNull();
+  });
+});
+
+describe("anchorFrom", () => {
+  it("keeps a failed read's error, so it never reads as the node answering with no block there", () => {
+    const failed = "rpc chain_getBlockHash timed out after 15000 ms";
+    expect(anchorFrom(3430000, { error: failed })).toEqual({ height: 3430000, hash: null, error: failed });
+    expect(anchorFrom(3430000, { result: null })).toEqual({ height: 3430000, hash: null, error: null });
   });
 });
 

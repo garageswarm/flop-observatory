@@ -1,5 +1,5 @@
 // Offline command: may a purchase be tried again? The host's inventory of every prior payment attempt
-// in, with one stored evidence-envelope/2 line for each attempt that has one, and one gs-retry/0-draft
+// in, with one stored evidence-envelope/2 or /3 line for each attempt that has one, and one gs-retry/0-draft
 // line out. It reads the files it is given and nothing else. ELIGIBLE_FOR_OWNER_REVIEW is a question
 // for the owner, never a permission to pay.
 //

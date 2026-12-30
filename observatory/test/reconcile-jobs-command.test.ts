@@ -3,9 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { BOUNDED_JSON_REFUSAL } from "../scripts/bounded-json.mjs";
+import { BOUNDED_JSON_REFUSAL, MAX_SAVED_JSON_BYTES, MAX_TOOL_JSON_BYTES } from "../scripts/bounded-json.mjs";
 import { runReconcileJobs } from "../scripts/reconcile-jobs.mjs";
 import { reconcileDocument } from "../src/job-reconcile.js";
+import { reconcileV3 } from "../src/job-v3.js";
+import { readVerdictInput } from "../src/verdict-envelopes.js";
+import { REFUND, documentOf, job, settlement } from "./helpers/job-v3-events.js";
 
 const CHANNEL = "0x" + "11".repeat(32);
 const CASES = fileURLToPath(new URL("./job-cases.json", import.meta.url));
@@ -139,6 +142,21 @@ describe("reconcile jobs command", () => {
     expect(result.stderr).not.toContain(dir);
   });
 
+  it("reads a version 3 file with --file, by its own reader, and never a version 2 file", () => {
+    const dir = scratch("reconcile-v3-");
+    const document = documentOf(job(settlement()), job(REFUND, { id: "job-2" }));
+    const result = reconcileV3(document);
+    if (!result.ok) throw new Error(result.problem);
+    expect(result.report.jobs.map(({ paidRaw }) => paidRaw)).toEqual(["40", "50"]);
+    expect(run(["--file", writeJob(dir, JSON.stringify(document))])).toEqual({ code: 0, stdout: JSON.stringify(result.report, null, 2) + "\n", stderr: "" });
+    const refused = { code: 2, stdout: "", stderr: "reconcile-jobs: schema\n" };
+    for (const wrong of [{ ...document, rail: "flop" }, { v: "job-reconciliation/2", jobs: [job([], { rail: "flop" })] }, { v: ["job-reconciliation/3"], jobs: [] }, null, []]) {
+      expect(run(["--file", writeJob(dir, JSON.stringify(wrong))]), JSON.stringify(wrong)).toEqual(refused);
+    }
+    expect(run(["--cases", writeJob(dir, JSON.stringify(document)), "--out", join(dir, "out")])).toEqual(refused);
+    expect(readdirSync(dir)).toEqual(["saved.json"]);
+  });
+
   it("writes eighteen versioned cards and 90 second replay fixtures", () => {
     const dir = scratch("reconcile-cases-");
     const out = join(dir, "out");
@@ -172,5 +190,95 @@ describe("reconcile jobs command", () => {
       expect(card).not.toContain("DO_NOT_RETRY");
     }
     expect(Date.now() - started).toBeLessThan(90_000);
+  });
+});
+
+const REFUSED = { code: 2, stdout: "", stderr: "reconcile-jobs: schema\n" };
+const UNLOADED = { code: 2, stdout: "", stderr: BOUNDED_JSON_REFUSAL + "\n" };
+const MARK = "\uFEFF";
+
+/** One settled job as text, in either version, and the name of its receipt's amount. */
+const TEXTS = [
+  { version: 1, text: settled, amount: '"amount":"50"', escaped: '"\\u0061mount":"50"' },
+  { version: 3, text: JSON.stringify(documentOf(job(settlement()))), amount: '"minerPaid":"40"', escaped: '"miner\\u0050aid":"40"' },
+] as const;
+
+/** The text with one member given twice: first with another value, then as it was. */
+function twice(text: string, member: string, first: string, last = member): string {
+  if (text.split(member).length !== 2) throw new Error(`not one ${member}`);
+  return text.replace(member, () => `${first},${last}`);
+}
+
+/** The repeats of one name in each kind of object. The last value is always the good one. */
+function repeats({ version, text, amount, escaped }: (typeof TEXTS)[number]): [string, string][] {
+  const other = amount.replace(/"\d+"$/, '"1"');
+  return [
+    ["top", text.replace('"jobs":', '"jobs":[],"jobs":')],
+    ["version", twice(text, `"v":"job-reconciliation/${version}"`, '"v":"job-reconciliation/2"')],
+    ["job", twice(text, '"origin":"observed"', '"origin":"asserted"')],
+    ["channel", text.replace('"escrow":"50"', '"escrow":"1","escrow":"50"')],
+    ["receipt", twice(text, amount, other)],
+    ["escape", twice(text, amount, other, escaped)],
+    ["same value", twice(text, amount, amount)],
+  ];
+}
+
+describe("the text of a file given to --file", () => {
+  const read = (text: string) => run(["--file", writeJob(scratch("reconcile-text-"), text)]);
+
+  it("refuses a version 3 file that gives a name twice, as the verdict command does", () => {
+    const [, saved] = TEXTS;
+    expect(read(saved.text).code).toBe(0);
+    for (const [name, text] of repeats(saved)) {
+      expect(JSON.parse(text), name).toEqual(JSON.parse(saved.text));
+      expect(read(text), name).toEqual(REFUSED);
+      expect(readVerdictInput({ text, maxBytes: MAX_TOOL_JSON_BYTES }), name).toMatchObject({ ok: false, reason: "track2: file" });
+    }
+  });
+
+  it("counts the last of two equal names in a version 1 file", () => {
+    const [saved] = TEXTS;
+    const plain = read(saved.text);
+    expect(plain.code).toBe(0);
+    for (const [name, text] of repeats(saved)) expect(read(text), name).toEqual(plain);
+  });
+
+  it("takes the last of two versions, so only a file that ends as version 3 is read strictly", () => {
+    const [one, three] = TEXTS;
+    expect(read(one.text.replace("{", '{"v":"job-reconciliation/3",'))).toEqual(read(one.text));
+    expect(read(three.text.replace("{", '{"v":"job-reconciliation/1",'))).toEqual(REFUSED);
+  });
+
+  it("refuses a byte order mark in either version, each with its own line", () => {
+    const [one, three] = TEXTS;
+    expect(read(MARK + one.text)).toEqual(UNLOADED);
+    expect(read(MARK + three.text)).toEqual(REFUSED);
+    expect(read(MARK + MARK + three.text)).toEqual(UNLOADED);
+    expect(read(MARK)).toEqual(UNLOADED);
+  });
+
+  it("reads a version 3 file up to the verdict command's bound and a version 1 file up to its own", () => {
+    const [one, three] = TEXTS;
+    for (const [saved, bound] of [[one, MAX_SAVED_JSON_BYTES], [three, MAX_TOOL_JSON_BYTES]] as const) {
+      expect(read(saved.text.padEnd(bound)), `version ${saved.version}`).toEqual(read(saved.text));
+      expect(read(saved.text.padEnd(bound + 1)), `version ${saved.version}`).toEqual(UNLOADED);
+    }
+  });
+
+  it("holds a job for a number no double holds, and refuses a text only the strict reader refuses", () => {
+    const text = JSON.stringify(documentOf(job([0])));
+    const large = read(text.replace("[0]", "[1e999]"));
+    expect(large).toEqual(read(text));
+    expect(JSON.parse(large.stdout)).toMatchObject({ jobs: [{ hold: "unreadable" }] });
+    expect(read(text.replace("[0]", '["\\ud800"]'))).toEqual(REFUSED);
+  });
+
+  it("leaves a text that names no version to the loader's line or the schema line, as before", () => {
+    const deep = `${"[".repeat(65)}${"]".repeat(65)}`;
+    for (const { version, text } of TEXTS) {
+      expect(read(text + "x"), `version ${version}`).toEqual(UNLOADED);
+      expect(read(text.replace(/"events":\[/, `"events":[${deep},`)), `version ${version}`).toEqual(UNLOADED);
+      expect(read(text.slice(0, -1)), `version ${version}`).toEqual(REFUSED);
+    }
   });
 });

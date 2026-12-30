@@ -1,13 +1,17 @@
-// Finish before charge for a schema version 2 report. A pure decision table, read once over the
-// whole result of reconcileV2. It signs, sends and settles nothing, and grants no paid request.
-// Only a final flop settle with an amount of at least 1 is charged, and it is charged exactly its
-// paidRaw. Every other row, UNKNOWN included, is charged "0". Every x402 and tempo row is charged "0".
+// Finish before charge for a schema version 2 or 3 report. A pure decision table, read once over the
+// whole result of reconcileV2 or reconcileV3. It signs, sends and settles nothing, and grants no paid
+// request. In version 2 only a final flop settle with an amount of at least 1 is charged, and it is
+// charged exactly its paidRaw. In version 3 a settle is charged everything it took from the escrow,
+// its grossSettledRaw, also when the miner received nothing of it.
+// Every other row, UNKNOWN included, is charged "0". Every x402 and tempo row is charged "0".
 // The 0 is a decision not to charge, never a fact about the payment: only id is copied from a row.
-// A report that reconcileV2 cannot produce refuses the whole document, so no row of it is charged.
+// A report that its reader cannot produce refuses the whole document, so no row of it is charged.
 
 import { own } from "./own.js";
+import { ROW_KEYS_V3, answerV3 } from "./job-rows-v3.js";
 import { JOB_ID, isRecord, sameKeys } from "./job-shape.js";
 import { JOB_SCHEMA_V2, LIMITS, uintOf } from "./job-v2.js";
+import { JOB_SCHEMA_V3 } from "./job-v3.js";
 
 export const CHARGE_SCHEMA = "job-charge/1";
 
@@ -18,7 +22,8 @@ const HOLDS = ["reconcile", "closed-no-receipt", "unreadable", "expired-open"];
 const SETTLED = "ComputeChannel.Settled";
 const REFUNDED = "ComputeChannel.TimedOutRefunded";
 
-export type ChargeBasis = "settled-final" | "settled-zero" | "refunded" | "not-finished" | "unknown";
+/** Only a version 3 report has zero-miner-paid. */
+export type ChargeBasis = "settled-final" | "zero-miner-paid" | "settled-zero" | "refunded" | "not-finished" | "unknown";
 export type ChargeProblem = "input" | "envelope" | "row-shape" | "job-id" | "rail" | "row-value" | "schema" | "config";
 
 export interface ChargeV2 {
@@ -44,7 +49,7 @@ function isHold(value: unknown): value is string {
   return typeof value === "string" && HOLDS.includes(value);
 }
 
-// The rows every rail can emit, field by field, with their charge. Any other row gives null.
+// The version 2 rows every rail can emit, field by field, with their charge. Any other row gives null.
 function decide(row: Record<string, unknown>): { charged: string; basis: ChargeBasis } | null {
   const rail = own(row, "rail");
   const finished = own(row, "finished");
@@ -91,6 +96,18 @@ function decide(row: Record<string, unknown>): { charged: string; basis: ChargeB
   return null;
 }
 
+/** The one rail that every version 2 row names. A version 3 row names none. */
+function railsFit(rows: readonly Record<string, unknown>[]): boolean {
+  let rail: unknown = null;
+  for (const row of rows) {
+    const each = own(row, "rail");
+    if (each !== "flop" && each !== "x402" && each !== "tempo") return false;
+    if (rail !== null && each !== rail) return false;
+    rail = each;
+  }
+  return true;
+}
+
 /** One charge decision per job, read once from the whole result. A caller with no decision for a job reads 0. */
 export function chargeJobs(result: unknown): ChargeDocumentV2 {
   if (!isRecord(result)) return refused("input");
@@ -104,15 +121,16 @@ export function chargeJobs(result: unknown): ChargeDocumentV2 {
   const report = own(result, "report");
   if (!sameKeys(report, ENVELOPE_KEYS)) return refused("envelope");
   const jobs = own(report, "jobs");
+  const isV3 = own(report, "v") === JOB_SCHEMA_V3;
   if (
-    own(report, "v") !== JOB_SCHEMA_V2 || own(report, "offline") !== true || own(report, "retry") !== "not_inferred" ||
+    (!isV3 && own(report, "v") !== JOB_SCHEMA_V2) || own(report, "offline") !== true || own(report, "retry") !== "not_inferred" ||
     own(report, "newPaidRequest") !== false || !Array.isArray(jobs) || jobs.length > MAX_JOBS
   ) {
     return refused("envelope");
   }
   const rows: Record<string, unknown>[] = [];
   for (const row of jobs) {
-    if (!sameKeys(row, ROW_KEYS)) return refused("row-shape");
+    if (!sameKeys(row, isV3 ? ROW_KEYS_V3 : ROW_KEYS)) return refused("row-shape");
     rows.push(row);
   }
   const seen = new Set<string>();
@@ -123,17 +141,11 @@ export function chargeJobs(result: unknown): ChargeDocumentV2 {
     if (seen.has(folded)) return refused("job-id");
     seen.add(folded);
   }
-  let rail: unknown = null;
-  for (const row of rows) {
-    const each = own(row, "rail");
-    if (each !== "flop" && each !== "x402" && each !== "tempo") return refused("rail");
-    if (rail !== null && each !== rail) return refused("rail");
-    rail = each;
-  }
+  if (!isV3 && !railsFit(rows)) return refused("rail");
   const charges: ChargeV2[] = [];
   let total = 0n;
   for (const row of rows) {
-    const decision = decide(row);
+    const decision = isV3 ? answerV3(row) : decide(row);
     if (decision === null) return refused("row-value");
     charges.push({ id: String(own(row, "id")), charged: decision.charged, basis: decision.basis });
     total += BigInt(decision.charged);

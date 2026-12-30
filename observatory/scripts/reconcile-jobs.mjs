@@ -1,12 +1,17 @@
 // Offline command for saved job reconciliation and stated case projections.
 // It reads one local JSON file. It does not open a network connection.
+// --file takes a job-reconciliation/1 or job-reconciliation/3 document. --cases takes job-cases/1 only.
+// A version 3 file is read as scripts/verdict-envelopes.mjs reads it: by the strict reader, with the
+// same byte bound. A version 1 file keeps the loader it always had, where the last of two equal names counts.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, loadBoundedJson } from "./bounded-json.mjs";
+import { BOUNDED_JSON_REFUSAL, BoundedJsonRefusal, MAX_TOOL_JSON_BYTES, loadBoundedJson, parseBoundedJson, readBoundedText } from "./bounded-json.mjs";
 import { isMain } from "./is-main.mjs";
 import { reconcileDocument } from "../dist/job-reconcile.js";
+import { JOB_SCHEMA_V3, reconcileV3 } from "../dist/job-v3.js";
 import { projectCases } from "../dist/job-case.js";
+import { readStrictJson } from "../dist/strict-json.js";
 
 function usage(stderr) {
   stderr.write("Usage: node scripts/reconcile-jobs.mjs --file <saved.json>\n");
@@ -41,8 +46,22 @@ function parseArgs(args) {
   return null;
 }
 
-function readJson(path) {
-  return loadBoundedJson(path);
+/** The version a text names, or null when the loader's own parser cannot read it. A byte order mark hides no version. */
+function versionOf(text) {
+  try {
+    const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    return parseBoundedJson(body, { maxBytes: MAX_TOOL_JSON_BYTES }).v;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the file once, and its version decides the reader. What is not version 3 goes to the version 1 reader, which refuses what it does not know. */
+function reconcileFile(path) {
+  const text = readBoundedText(path, { maxBytes: MAX_TOOL_JSON_BYTES, keepMark: true });
+  if (versionOf(text) !== JOB_SCHEMA_V3) return reconcileDocument(parseBoundedJson(text));
+  const read = readStrictJson(text, MAX_TOOL_JSON_BYTES, "unread");
+  return read.ok ? reconcileV3(read.value) : { ok: false, problem: "schema" };
 }
 
 function withoutExpected(doc) {
@@ -85,7 +104,7 @@ export function runReconcileJobs(args, stdout, stderr) {
   }
   try {
     if (options.mode === "file") {
-      const report = reconcileDocument(readJson(options.file));
+      const report = reconcileFile(options.file);
       if (!report.ok) {
         stderr.write("reconcile-jobs: " + report.problem + "\n");
         return 2;
@@ -93,7 +112,7 @@ export function runReconcileJobs(args, stdout, stderr) {
       stdout.write(JSON.stringify(report.report, null, 2) + "\n");
       return 0;
     }
-    const projected = projectCases(withoutExpected(readJson(options.cases)));
+    const projected = projectCases(withoutExpected(loadBoundedJson(options.cases)));
     if (!projected.ok) {
       stderr.write("reconcile-jobs: " + projected.problem + "\n");
       return 2;

@@ -134,7 +134,7 @@ export function assertBoundedJsonText(
 
 export function readBoundedText(
   path,
-  { maxBytes = MAX_SAVED_JSON_BYTES, requireSingleLink = false, requireRealDir = false, allowMissing = false } = {},
+  { maxBytes = MAX_SAVED_JSON_BYTES, requireSingleLink = false, requireRealDir = false, allowMissing = false, keepMark = false } = {},
 ) {
   if (typeof path !== "string" || path.length === 0 || !Number.isSafeInteger(maxBytes) || maxBytes < 0) {
     throw new BoundedJsonRefusal();
@@ -208,7 +208,8 @@ export function readBoundedText(
     if (after.size !== BigInt(used) || after.size !== actual.size) {
       throw new BoundedJsonRefusal();
     }
-    if (used >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    // With keepMark the text starts with the mark, and the caller's own reader refuses it.
+    if (!keepMark && used >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
       throw new BoundedJsonRefusal();
     }
 

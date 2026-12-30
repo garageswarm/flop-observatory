@@ -685,7 +685,7 @@ export const VERDICT_REFUSALS: readonly VerdictRefusalCase[] = [
   ...[
     ["a list", []], ["null", "null"], ["a string", '"job-reconciliation/1"'], ["a number", "1e999"], ["an empty object", {}],
     ["no v", { jobs: [] }], ["only v", { v: "job-reconciliation/1" }],
-    ...["job-reconciliation/3", "evidence-envelope/2", "JOB-RECONCILIATION/1", " job-reconciliation/1", "job-reconciliation/1\n", "job-reconciliation/01", null, bare("1"), true, ["job-reconciliation/1"], {}]
+    ...["job-reconciliation/4", "evidence-envelope/2", "JOB-RECONCILIATION/1", " job-reconciliation/1", "job-reconciliation/1\n", "job-reconciliation/01", null, bare("1"), true, ["job-reconciliation/1"], {}]
       .map((v) => ["v " + JSON.stringify(v), { v, jobs: [] }]),
     ...["x402-evidence/2", "X402-evidence/1", "tempo-evidence/2", "tempo-evidence/1 "].map((v) => ["v " + JSON.stringify(v), { v, records: [] }]),
     ...["job-reconciliation/1", "job-reconciliation/2"].flatMap((v) => [

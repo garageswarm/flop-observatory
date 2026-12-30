@@ -157,6 +157,7 @@ describe("shared bounded loader unit contract", () => {
     const bom = join(area, "bom.json");
     writeFileSync(bom, Buffer.from([0xef, 0xbb, 0xbf, 0x7b, 0x7d]));
     expect(() => mod.readBoundedText(bom)).toThrow(mod.BoundedJsonRefusal);
+    expect(mod.readBoundedText(bom, { keepMark: true })).toBe("\ufeff{}");
     expect(() => mod.loadBoundedJson(bom)).toThrow(mod.BoundedJsonRefusal);
     expect(() => mod.parseBoundedJson("\ufeff{}")).toThrow(mod.BoundedJsonRefusal);
     expect(() => parseExactJSON("\ufeff{}")).toThrow(mod.BoundedJsonRefusal);

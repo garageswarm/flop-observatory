@@ -11,6 +11,7 @@ import { MAX_SAVED_JSON_BYTES, MAX_TOOL_JSON_BYTES } from "../scripts/bounded-js
 import { runVerdictEnvelopes, validateVerdictEnvelopeFile } from "../scripts/verdict-envelopes.mjs";
 import { canonicalJson } from "../src/store.js";
 import { type Pipe, recordFdWrites } from "./helpers/fd-writes.js";
+import { CHANNEL as CHANNEL_V3, REFUND, documentOf, job as job3, settlement } from "./helpers/job-v3-events.js";
 
 type Json = Record<string, unknown>;
 type Pipes = { readonly 1?: Pipe; readonly 2?: Pipe };
@@ -445,7 +446,7 @@ describe("the input file", () => {
   it("refuses any other version, any other set of top level keys and a list that is no list, before it asks for a configuration", () => {
     const wrong: unknown[] = [
       null, true, 1, "x", [], {}, [{ v: V1, jobs: [] }], { jobs: [] }, { records: [] }, { v: V1 }, { v: "x402-evidence/1" },
-      ...["job-reconciliation/3", "job-reconciliation/01", "job-reconciliation/1 ", " job-reconciliation/1", "Job-Reconciliation/1", "job-reconciliation/\uff11", "x402-evidence/2", "X402-evidence/1", "tempo-evidence/2", "tempo-evidence", "evidence-envelope/2", "track2-calls/1", "toString", "", null, 1, true, ["job-reconciliation/1"], { v: V1 }]
+      ...["job-reconciliation/4", "job-reconciliation/01", "job-reconciliation/1 ", " job-reconciliation/1", "Job-Reconciliation/1", "job-reconciliation/\uff11", "x402-evidence/2", "X402-evidence/1", "tempo-evidence/2", "tempo-evidence", "evidence-envelope/2", "track2-calls/1", "toString", "", null, 1, true, ["job-reconciliation/1"], { v: V1 }]
         .flatMap((v) => [{ v, jobs: [] }, { v, records: [] }]),
       ...[V1, V2].flatMap((v) => [{ v, records: [] }, { v, jobs: [], records: [] }, { v, jobs: [], rail: "flop" }, { V: v, jobs: [] }, { v, Jobs: [] }, ...[null, {}, "x", 1, { length: 0 }].map((jobs) => ({ v, jobs }))]),
       ...["x402-evidence/1", "tempo-evidence/1"].flatMap((v) => [{ v, jobs: [] }, { v, jobs: [], records: [] }, { v, records: [], config: {} }, ...[null, {}, "x", 1].map((records) => ({ v, records }))]),
@@ -771,6 +772,27 @@ describe("a run that succeeds", () => {
       }
       expect({ code, stdout: seen.byNumber.text(1), stderr: seen.byNumber.text(2) }, started).toEqual(success(joined(linesOf(sample))));
     }
+  });
+});
+
+describe("a job file of version 3", () => {
+  const text = JSON.stringify(documentOf(job3(settlement(), { id: "z1" }), job3(REFUND, { id: "a2" })));
+
+  it("gives one version 3 line for each job, each of which the reader of a stored line takes", () => {
+    const got = run(["--input", write(text)]);
+    expect(got).toMatchObject({ code: 0, stderr: WARNING });
+    const lines = got.stdout.split("\n");
+    expect(lines.pop()).toBe("");
+    expect(lines.map((line) => JSON.parse(line) as Json)).toMatchObject([
+      { v: "evidence-envelope/3", source: { channelId: CHANNEL_V3 }, job: { id: "z1", paidRaw: "40", grossSettledRaw: "50" }, charge: { charged: "50" }, verdictBasis: "settled_trusted" },
+      { v: "evidence-envelope/3", source: { channelId: CHANNEL_V3 }, job: { id: "a2", paidRaw: "50", grossSettledRaw: null }, charge: { charged: "0" }, verdictBasis: "refunded_trusted" },
+    ]);
+    for (const line of lines) expect(validateVerdictEnvelopeFile(write(line + "\n"), sha256(line))).toMatchObject({ ok: true, digest: sha256(line) });
+  });
+
+  it("takes no configuration, also with no jobs, and prints nothing for a wrong job", () => {
+    for (const input of [text, JSON.stringify(documentOf())]) expect(run(["--input", write(input), "--config", write("{}")])).toEqual(refusal("config pairing"));
+    expect(run(["--input", write(JSON.stringify(documentOf(job3(settlement()), { id: "b" })))])).toEqual(refusal("jobs"));
   });
 });
 

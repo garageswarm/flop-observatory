@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decodeBlockEvents } from "../src/scale/block.js";
+import { REVIEWED } from "../src/scale/shape.js";
 import { reviewedLine } from "./helpers/reviewed-line.js";
 import { recorded } from "./helpers/recorded.js";
 
@@ -42,5 +43,18 @@ describe("review of the sixth list: its whys (attack 5)", () => {
       const id = String((settled[0]?.fields as Record<string, unknown>).channel_id);
       for (const c of LIST.calls.slice(i, i + 5)) expect(c.why).toContain(`${id.slice(0, 10)}... settled`);
     }
+  });
+});
+
+describe("a reviewed line is found by its spec name, its spec version and its genesis together", () => {
+  const first = REVIEWED[0]!;
+  const other = { ...first, genesisHash: "0x" + "12".repeat(32) };
+
+  it("finds the line of the genesis asked, not the first of that name and version", () => {
+    expect(reviewedLine(other, [first, other])).toBe(other);
+  });
+
+  it("refuses a spec no line names, never giving another spec's line", () => {
+    expect(() => reviewedLine({ ...first, specName: "no-such-spec" })).toThrow('spec "no-such-spec"');
   });
 });

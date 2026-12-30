@@ -1,0 +1,1066 @@
+[
+  {
+    "id": "v3-height-regress",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"height-regress\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "height-regress is a contradiction"
+  },
+  {
+    "id": "v3-identity-change",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"identity-change\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "identity-change is a contradiction"
+  },
+  {
+    "id": "v3-same-height-open-closed",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"same-height-open-closed\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "same-height-open-closed is a contradiction"
+  },
+  {
+    "id": "v3-open-after-closed",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"open-after-closed\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "open-after-closed is a contradiction"
+  },
+  {
+    "id": "v3-receipt-count",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"receipt-count\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "receipt-count is a contradiction"
+  },
+  {
+    "id": "v3-receipt-mismatch",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"receipt-mismatch\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "receipt-mismatch is a contradiction"
+  },
+  {
+    "id": "v3-terminal-conflict",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"terminal-conflict\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "terminal-conflict is a contradiction"
+  },
+  {
+    "id": "v3-settle-after-expiry",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"settle-after-expiry\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "settle-after-expiry is a contradiction"
+  },
+  {
+    "id": "v3-early-refund",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"early-refund\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "early-refund is a contradiction"
+  },
+  {
+    "id": "v3-refund-without-open",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"refund-without-open\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "refund-without-open is a contradiction"
+  },
+  {
+    "id": "v3-refund-repeated",
+    "file": "src/job-facts-v3.ts",
+    "find": "contradictions.add(\"refund-repeated\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "refund-repeated is a contradiction"
+  },
+  {
+    "id": "v3-open-after-terminal-later",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (lower.some(hasTerminal) || same.some(hasTerminal)) contradictions",
+    "replace": "if (false) contradictions",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "an open view after a receipt is a contradiction"
+  },
+  {
+    "id": "v3-open-after-terminal-lower",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (lower.some(hasTerminal) || same.some(hasTerminal)) contradictions",
+    "replace": "if (same.some(hasTerminal)) contradictions",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a receipt at a lower height counts"
+  },
+  {
+    "id": "v3-open-after-terminal-same",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (lower.some(hasTerminal) || same.some(hasTerminal)) contradictions",
+    "replace": "if (lower.some(hasTerminal)) contradictions",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a receipt at the same height counts"
+  },
+  {
+    "id": "v3-open-beside-receipt",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (same.some(isOpen)) contradictions.add(\"open-after-terminal\");",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a receipt beside an earlier open view is a contradiction"
+  },
+  {
+    "id": "v3-hold-closed-no-receipt",
+    "file": "src/job-facts-v3.ts",
+    "find": "holds.add(\"closed-no-receipt\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "closed-no-receipt is a hold"
+  },
+  {
+    "id": "v3-hold-unreadable",
+    "file": "src/job-facts-v3.ts",
+    "find": "holds.add(\"unreadable\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "unreadable is a hold"
+  },
+  {
+    "id": "v3-hold-expired-open",
+    "file": "src/job-facts-v3.ts",
+    "find": "holds.add(\"expired-open\")",
+    "replace": "void 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "expired-open is a hold"
+  },
+  {
+    "id": "v3-regress-equal",
+    "file": "src/job-facts-v3.ts",
+    "find": "fact.h > h)) contradictions",
+    "replace": "fact.h >= h)) contradictions",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "one height may come twice"
+  },
+  {
+    "id": "v3-identity-first",
+    "file": "src/job-facts-v3.ts",
+    "find": "first ??= event;",
+    "replace": "first = event;",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "the first readable event sets the channel"
+  },
+  {
+    "id": "v3-identity-id",
+    "file": "src/job-facts-v3.ts",
+    "find": "event.id !== first.id || ",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "the channel id is part of the identity"
+  },
+  {
+    "id": "v3-identity-expiry",
+    "file": "src/job-facts-v3.ts",
+    "find": "expiry !== first.expiry || ",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "the expiry is part of the identity"
+  },
+  {
+    "id": "v3-identity-escrow",
+    "file": "src/job-facts-v3.ts",
+    "find": " || event.escrow !== first.escrow)",
+    "replace": ")",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "the escrow is part of the identity"
+  },
+  {
+    "id": "v3-expired-at-expiry",
+    "file": "src/job-facts-v3.ts",
+    "find": "state === \"Open\" && h > expiry",
+    "replace": "state === \"Open\" && h >= expiry",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "an open view at expiry is in time"
+  },
+  {
+    "id": "v3-expired-open-only",
+    "file": "src/job-facts-v3.ts",
+    "find": "const expired = state === \"Open\" && h > expiry",
+    "replace": "const expired = h > expiry",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "only an open view expires"
+  },
+  {
+    "id": "v3-settle-at-expiry",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (h > expiry) contradictions",
+    "replace": "if (h >= expiry) contradictions",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a settlement at expiry is in time"
+  },
+  {
+    "id": "v3-refund-at-expiry",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (h <= expiry) contradictions",
+    "replace": "if (h < expiry) contradictions",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a refund at expiry is early"
+  },
+  {
+    "id": "v3-refund-open-view",
+    "file": "src/job-facts-v3.ts",
+    "find": "state === \"Closed\" && !lower.some(isOpen)",
+    "replace": "!lower.some(isOpen)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a refund on an open view needs no earlier one"
+  },
+  {
+    "id": "v3-refund-open-lower",
+    "file": "src/job-facts-v3.ts",
+    "find": "!lower.some(isOpen)",
+    "replace": "!facts.some(isOpen)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "the open view must be at a lower height"
+  },
+  {
+    "id": "v3-closed-receipt-lower",
+    "file": "src/job-facts-v3.ts",
+    "find": "receipts.length === 0 && !lower.some(hasTerminal)",
+    "replace": "receipts.length === 0 && !facts.some(hasTerminal)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "only a receipt at a lower height ends a bare closed view"
+  },
+  {
+    "id": "v3-closed-receipt-any",
+    "file": "src/job-facts-v3.ts",
+    "find": "receipts.length === 0 && !lower.some(hasTerminal)",
+    "replace": "receipts.length === 0",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a closed view after a receipt is no hold"
+  },
+  {
+    "id": "v3-closed-with-receipts",
+    "file": "src/job-facts-v3.ts",
+    "find": "state === \"Closed\" && receipts.length === 0 &&",
+    "replace": "state === \"Closed\" &&",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a closed view with a receipt is no hold"
+  },
+  {
+    "id": "v3-fits-channel",
+    "file": "src/job-facts-v3.ts",
+    "find": "receipt.channelId === id && ",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a receipt names its own channel"
+  },
+  {
+    "id": "v3-fits-amount",
+    "file": "src/job-facts-v3.ts",
+    "find": "(receipt.kind === \"S\" ? grossOf(receipt) : receipt.refunded) === escrow",
+    "replace": "true",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a receipt accounts for the whole escrow"
+  },
+  {
+    "id": "v3-misfit-recorded",
+    "file": "src/job-facts-v3.ts",
+    "find": "lone !== undefined && fits(lone, event) ? lone : null",
+    "replace": "lone !== undefined ? lone : null",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a receipt that does not fit is not recorded"
+  },
+  {
+    "id": "v3-many-recorded",
+    "file": "src/job-facts-v3.ts",
+    "find": "receipts.length === 1 ? receipts.at(0) : undefined",
+    "replace": "receipts.at(0)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "one of several receipts is not recorded"
+  },
+  {
+    "id": "v3-gross-minerPaid",
+    "file": "src/job-facts-v3.ts",
+    "find": "return minerPaid + validatorFee",
+    "replace": "return validatorFee",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "minerPaid is part of the gross"
+  },
+  {
+    "id": "v3-same-minerPaid",
+    "file": "src/job-facts-v3.ts",
+    "find": "a.minerPaid === b.minerPaid",
+    "replace": "true",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "two settlements with another minerPaid differ"
+  },
+  {
+    "id": "v3-gross-validatorFee",
+    "file": "src/job-facts-v3.ts",
+    "find": "minerPaid + validatorFee + ",
+    "replace": "minerPaid + ",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "validatorFee is part of the gross"
+  },
+  {
+    "id": "v3-same-validatorFee",
+    "file": "src/job-facts-v3.ts",
+    "find": "a.validatorFee === b.validatorFee",
+    "replace": "true",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "two settlements with another validatorFee differ"
+  },
+  {
+    "id": "v3-gross-auditFee",
+    "file": "src/job-facts-v3.ts",
+    "find": " + auditFee + ",
+    "replace": " + ",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "auditFee is part of the gross"
+  },
+  {
+    "id": "v3-same-auditFee",
+    "file": "src/job-facts-v3.ts",
+    "find": "a.auditFee === b.auditFee",
+    "replace": "true",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "two settlements with another auditFee differ"
+  },
+  {
+    "id": "v3-gross-burned",
+    "file": "src/job-facts-v3.ts",
+    "find": "auditFee + burned;",
+    "replace": "auditFee;",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "burned is part of the gross"
+  },
+  {
+    "id": "v3-same-burned",
+    "file": "src/job-facts-v3.ts",
+    "find": "a.burned === b.burned",
+    "replace": "true",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "two settlements with another burned differ"
+  },
+  {
+    "id": "v3-same-channel",
+    "file": "src/job-facts-v3.ts",
+    "find": "  if (a.channelId !== b.channelId) return false;\n",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "two receipts of other channels differ"
+  },
+  {
+    "id": "v3-same-refunded",
+    "file": "src/job-facts-v3.ts",
+    "find": " && a.refunded === b.refunded",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "two refunds of other amounts differ"
+  },
+  {
+    "id": "v3-settled-name",
+    "file": "src/job-facts-v3.ts",
+    "find": "own(raw, \"name\") !== (settled ? SETTLED : REFUNDED)",
+    "replace": "false",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "each receipt has its own full name"
+  },
+  {
+    "id": "v3-receipt-id-form",
+    "file": "src/job-facts-v3.ts",
+    "find": "typeof channelId !== \"string\" || !CHANNEL_ID_V3.test(channelId)",
+    "replace": "typeof channelId !== \"string\"",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a receipt's channel id has one form"
+  },
+  {
+    "id": "v3-channel-id-form",
+    "file": "src/job-facts-v3.ts",
+    "find": "typeof id !== \"string\" || !CHANNEL_ID_V3.test(id) || ",
+    "replace": "typeof id !== \"string\" || ",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a channel id has one form"
+  },
+  {
+    "id": "v3-state-form",
+    "file": "src/job-facts-v3.ts",
+    "find": " || (state !== \"Open\" && state !== \"Closed\")",
+    "replace": " || (state !== \"Open\" && state === \"x\")",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a state is one of two words"
+  },
+  {
+    "id": "v3-one-bad-receipt",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (receipt === null) return null;\n    receipts",
+    "replace": "if (receipt === null) continue;\n    receipts",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "one bad receipt spoils its event"
+  },
+  {
+    "id": "v3-receipts-list",
+    "file": "src/job-facts-v3.ts",
+    "find": " || !Array.isArray(listed)) return null;",
+    "replace": ") return null;\n  if (!Array.isArray(listed)) return readEvent({ ...raw, receipts: [] });",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "receipts is a list"
+  },
+  {
+    "id": "v3-event-keys",
+    "file": "src/job-facts-v3.ts",
+    "find": "!sameKeys(raw, [\"now\", \"channel\", \"receipts\"])",
+    "replace": "raw === null || typeof raw !== \"object\"",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "an event has three keys"
+  },
+  {
+    "id": "v3-height-limit",
+    "file": "src/job-facts-v3.ts",
+    "find": "uintOf(value, LIMITS.flopHeight)",
+    "replace": "uintOf(value, LIMITS.flopHeight + 1n)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a height is below 2 to the 32"
+  },
+  {
+    "id": "v3-amount-limit",
+    "file": "src/job-facts-v3.ts",
+    "find": "uintOf(own(raw, key), LIMITS.flopAmount)",
+    "replace": "uintOf(own(raw, key), LIMITS.uint256)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "an amount is below 2 to the 128"
+  },
+  {
+    "id": "v3-escrow-limit",
+    "file": "src/job-facts-v3.ts",
+    "find": "uintOf(own(channel, \"escrow\"), LIMITS.flopAmount)",
+    "replace": "uintOf(own(channel, \"escrow\"), LIMITS.uint256)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "an escrow is below 2 to the 128"
+  },
+  {
+    "id": "v3-hold-order",
+    "file": "src/job-facts-v3.ts",
+    "find": "[\"closed-no-receipt\", \"unreadable\", \"expired-open\"]",
+    "replace": "[\"expired-open\", \"unreadable\", \"closed-no-receipt\"]",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "holds are named in one order"
+  },
+  {
+    "id": "v3-clean-needs-end",
+    "file": "src/job-facts-v3.ts",
+    "find": "ends.length > 0 && ",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "no end lifts nothing"
+  },
+  {
+    "id": "v3-clean-strict",
+    "file": "src/job-facts-v3.ts",
+    "find": "end.h > open.h",
+    "replace": "end.h >= open.h",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "the refund is above the expired view"
+  },
+  {
+    "id": "v3-clean-lifts",
+    "file": "src/job-facts-v3.ts",
+    "find": "const lifted = cleanRefund(facts);",
+    "replace": "const lifted = false;",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a later refund lifts an expired open view"
+  },
+  {
+    "id": "v3-clean-lifts-one",
+    "file": "src/job-facts-v3.ts",
+    "find": "!(name === \"expired-open\" && lifted)",
+    "replace": "!lifted",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a refund lifts nothing else"
+  },
+  {
+    "id": "v3-asserted-first",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (origin === \"asserted\") return unfinished(null, \"asserted\", null);\n",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a claim is not read"
+  },
+  {
+    "id": "v3-missing-row",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (events.length === 0) return unfinished(null, \"missing\", null);\n",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "no events is missing"
+  },
+  {
+    "id": "v3-conflict-first",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (contradictions.size > 0) return unfinished(\"reconcile\", \"reconcile\", state);\n",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a contradiction holds the job"
+  },
+  {
+    "id": "v3-open-view-row",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (terminal === null) return unfinished(null, \"open-view\", state);",
+    "replace": "if (terminal === null) return UNKNOWN_END;",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "an open view comes before finality"
+  },
+  {
+    "id": "v3-finality-word",
+    "file": "src/job-facts-v3.ts",
+    "find": "finality === \"fixture_trusted\" ? ended(terminal) : UNKNOWN_END",
+    "replace": "typeof finality === \"string\" ? ended(terminal) : UNKNOWN_END",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "only one word is trusted"
+  },
+  {
+    "id": "v3-state-terminal",
+    "file": "src/job-facts-v3.ts",
+    "find": "isClosed(fact) || hasTerminal(fact)",
+    "replace": "isClosed(fact)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a receipt closes the channel"
+  },
+  {
+    "id": "v3-state-empty",
+    "file": "src/job-facts-v3.ts",
+    "find": "facts.length === 0 ? null : ",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "no readable event has no state"
+  },
+  {
+    "id": "v3-paid-is-miner",
+    "file": "src/job-facts-v3.ts",
+    "find": "paidRaw: terminal.minerPaid.toString()",
+    "replace": "paidRaw: gross.toString()",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "paidRaw is the miner's own part"
+  },
+  {
+    "id": "v3-zero-miner",
+    "file": "src/job-facts-v3.ts",
+    "find": "terminal.minerPaid === 0n && gross > 0n",
+    "replace": "false",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "fees alone finish nothing"
+  },
+  {
+    "id": "v3-zero-all",
+    "file": "src/job-facts-v3.ts",
+    "find": "terminal.minerPaid === 0n && gross > 0n",
+    "replace": "terminal.minerPaid === 0n",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "a settlement of nothing is finished"
+  },
+  {
+    "id": "v3-doc-keys",
+    "file": "src/job-v3.ts",
+    "find": "!sameKeys(raw, [\"v\", \"jobs\"]) || own(raw, \"v\")",
+    "replace": "raw === null || typeof raw !== \"object\" || own(raw, \"v\")",
+    "test": "test/job-v3.test.ts",
+    "why": "the top level has two keys"
+  },
+  {
+    "id": "v3-doc-version",
+    "file": "src/job-v3.ts",
+    "find": " || own(raw, \"v\") !== JOB_SCHEMA_V3",
+    "replace": " ",
+    "test": "test/job-v3.test.ts",
+    "why": "the version is exact"
+  },
+  {
+    "id": "v3-doc-jobs-limit",
+    "file": "src/job-v3.ts",
+    "find": "listed.length > MAX_JOBS",
+    "replace": "listed.length > MAX_JOBS + 1",
+    "test": "test/job-v3.test.ts",
+    "why": "a file has at most 64 jobs"
+  },
+  {
+    "id": "v3-doc-events-limit",
+    "file": "src/job-v3.ts",
+    "find": "events.length > MAX_EVENTS",
+    "replace": "events.length > MAX_EVENTS + 1",
+    "test": "test/job-v3.test.ts",
+    "why": "a job has at most 64 events"
+  },
+  {
+    "id": "v3-doc-job-keys",
+    "file": "src/job-v3.ts",
+    "find": "if (!keysAre(job, [\"id\", \"origin\", \"events\"], [\"finality\"])) return null;",
+    "replace": "if (job === null || typeof job !== \"object\") return null;",
+    "test": "test/job-v3.test.ts",
+    "why": "a job has no other key"
+  },
+  {
+    "id": "v3-doc-finality-optional",
+    "file": "src/job-v3.ts",
+    "find": "[\"id\", \"origin\", \"events\"], [\"finality\"]",
+    "replace": "[\"id\", \"origin\", \"events\", \"finality\"]",
+    "test": "test/job-v3.test.ts",
+    "why": "finality may be left out"
+  },
+  {
+    "id": "v3-doc-id",
+    "file": "src/job-v3.ts",
+    "find": "typeof id !== \"string\" || !JOB_ID.test(id)",
+    "replace": "typeof id !== \"string\"",
+    "test": "test/job-v3.test.ts",
+    "why": "an id has one form"
+  },
+  {
+    "id": "v3-doc-origin",
+    "file": "src/job-v3.ts",
+    "find": "if (origin !== \"observed\" && origin !== \"asserted\") return null;",
+    "replace": "if (typeof origin !== \"string\") return null;\n  if (origin !== \"observed\") return rowOf({ ...job, origin: \"observed\" });",
+    "test": "test/job-v3.test.ts",
+    "why": "an origin is one of two words"
+  },
+  {
+    "id": "v3-doc-id-case",
+    "file": "src/job-v3.ts",
+    "find": "seen.add(row.id.toLowerCase())",
+    "replace": "seen.add(row.id)",
+    "test": "test/job-v3.test.ts",
+    "why": "ids that differ in case are one id"
+  },
+  {
+    "id": "v3-row-split",
+    "file": "src/job-rows-v3.ts",
+    "find": "(each.feesRaw === \"split\" ? splitFits(paidRaw, gross, fees) : fees === each.feesRaw)",
+    "replace": "(each.feesRaw === \"split\" || fees === each.feesRaw)",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "the split adds up to the gross"
+  },
+  {
+    "id": "v3-row-fees-blank",
+    "file": "src/job-rows-v3.ts",
+    "find": " : fees === each.feesRaw)",
+    "replace": " : true)",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "a row without a settlement has no fees"
+  },
+  {
+    "id": "v3-row-fee-keys",
+    "file": "src/job-rows-v3.ts",
+    "find": "  if (!sameKeys(feesRaw, [\"validator\", \"audit\", \"burned\"])) return false;\n",
+    "replace": "  if (feesRaw === null || typeof feesRaw !== \"object\") return false;\n",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "fees have three keys"
+  },
+  {
+    "id": "v3-row-finished",
+    "file": "src/job-rows-v3.ts",
+    "find": "each.finished === cell(\"finished\") &&",
+    "replace": "true &&",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "finished is part of the row"
+  },
+  {
+    "id": "v3-row-paidTo",
+    "file": "src/job-rows-v3.ts",
+    "find": "each.paidTo === cell(\"paidTo\") &&",
+    "replace": "true &&",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "paidTo is part of the row"
+  },
+  {
+    "id": "v3-row-terminal",
+    "file": "src/job-rows-v3.ts",
+    "find": "each.terminal === cell(\"terminal\") &&",
+    "replace": "true &&",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "terminal is part of the row"
+  },
+  {
+    "id": "v3-row-hold",
+    "file": "src/job-rows-v3.ts",
+    "find": "each.hold === cell(\"hold\") &&",
+    "replace": "true &&",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "hold is part of the row"
+  },
+  {
+    "id": "v3-row-checkReason",
+    "file": "src/job-rows-v3.ts",
+    "find": "each.checkReason === cell(\"checkReason\") &&",
+    "replace": "true &&",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "checkReason is part of the row"
+  },
+  {
+    "id": "v3-row-needsChecking",
+    "file": "src/job-rows-v3.ts",
+    "find": "each.needsChecking === cell(\"needsChecking\") &&",
+    "replace": "true &&",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "needsChecking is part of the row"
+  },
+  {
+    "id": "v3-row-state",
+    "file": "src/job-rows-v3.ts",
+    "find": "each.states.some((state) => state === cell(\"state\")) &&\n",
+    "replace": "true &&\n",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "the state is part of the row"
+  },
+  {
+    "id": "v3-row-paid",
+    "file": "src/job-rows-v3.ts",
+    "find": "amountFits(each.paidRaw, paidRaw) && ",
+    "replace": "",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "the paid amount is part of the row"
+  },
+  {
+    "id": "v3-row-gross",
+    "file": "src/job-rows-v3.ts",
+    "find": "amountFits(each.grossSettledRaw, gross) &&\n",
+    "replace": "true &&\n",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "the gross is part of the row"
+  },
+  {
+    "id": "v3-row-charge-gross",
+    "file": "src/job-rows-v3.ts",
+    "find": "charged: charged === \"0\" ? charged : String(gross)",
+    "replace": "charged: charged === \"0\" ? charged : String(paidRaw)",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "a settlement is charged its gross"
+  },
+  {
+    "id": "v3-charge-keys",
+    "file": "src/job-charge.ts",
+    "find": "isV3 ? ROW_KEYS_V3 : ROW_KEYS",
+    "replace": "ROW_KEYS_V3",
+    "test": "test/job-charge.test.ts",
+    "why": "each version has its own keys"
+  },
+  {
+    "id": "v3-charge-rail",
+    "file": "src/job-charge.ts",
+    "find": "!isV3 && !railsFit(rows)",
+    "replace": "false",
+    "test": "test/job-charge.test.ts",
+    "why": "a version 2 report has one rail"
+  },
+  {
+    "id": "v3-charge-rail-same",
+    "file": "src/job-charge.ts",
+    "find": "    if (rail !== null && each !== rail) return false;\n",
+    "replace": "",
+    "test": "test/job-charge.test.ts",
+    "why": "the rails of a version 2 report agree"
+  },
+  {
+    "id": "v3-cell-any",
+    "file": "src/rule-cell.ts",
+    "find": "cell === \">=0\" || ",
+    "replace": "",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "a refund may be of 0"
+  },
+  {
+    "id": "v3-cell-zero",
+    "file": "src/rule-cell.ts",
+    "find": "(amount === 0n) === (cell === \"0\")",
+    "replace": "true",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "0 and more than 0 are other rows"
+  },
+  {
+    "id": "v3-cell-blank",
+    "file": "src/rule-cell.ts",
+    "find": "return raw === cell;",
+    "replace": "return true;",
+    "test": "test/job-charge-v3.test.ts",
+    "why": "a blank cell is exact"
+  },
+  {
+    "id": "v3-env-finality-end",
+    "file": "src/verdict-envelopes.ts",
+    "find": "(terminal === null || terminal === UNKNOWN) && ",
+    "replace": "",
+    "test": "test/verdict-v3.test.ts",
+    "why": "an end needs trusted finality"
+  },
+  {
+    "id": "v3-env-finality-unknown",
+    "file": "src/verdict-envelopes.ts",
+    "find": "return finished !== UNKNOWN;",
+    "replace": "return true;",
+    "test": "test/verdict-v3.test.ts",
+    "why": "trusted finality leaves no end unknown"
+  },
+  {
+    "id": "v3-env-edition",
+    "file": "src/verdict-envelopes.ts",
+    "find": "inputSchema === JOB_SCHEMA_V3 ? EDITION_3 : EDITION_2",
+    "replace": "EDITION_2",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a version 3 file has its own envelope"
+  },
+  {
+    "id": "v3-env-report-schema",
+    "file": "src/verdict-envelopes.ts",
+    "find": "source.inputSchema === JOB_SCHEMA || source.inputSchema === JOB_SCHEMA_V3 ?",
+    "replace": "source.inputSchema === JOB_SCHEMA ?",
+    "test": "test/verdict-v3.test.ts",
+    "why": "the report has the version of its file"
+  },
+  {
+    "id": "v3-env-one-digest",
+    "file": "src/verdict-envelopes.ts",
+    "find": " || source.inputSha256 === source.reportSha256",
+    "replace": "",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a file is not its own report"
+  },
+  {
+    "id": "v3-env-config",
+    "file": "src/verdict-envelopes.ts",
+    "find": "row.rail === \"flop\" ? source.configSha256 !== null : ",
+    "replace": "row.rail === \"flop\" ? false : ",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a flop line has no configuration"
+  },
+  {
+    "id": "v3-env-origin",
+    "file": "src/verdict-envelopes.ts",
+    "find": "  if (source.origin !== (row.checkReason === \"asserted\" ? \"asserted\" : \"observed\")) return null;\n",
+    "replace": "",
+    "test": "test/verdict-v3.test.ts",
+    "why": "only an asserted row has that origin"
+  },
+  {
+    "id": "v3-env-charge-report",
+    "file": "src/verdict-envelopes.ts",
+    "find": "report.v === JOB_SCHEMA_V3 ? report : ",
+    "replace": "",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a version 3 report is charged as it is"
+  },
+  {
+    "id": "v3-door-mark-default",
+    "file": "scripts/bounded-json.mjs",
+    "find": "keepMark = false",
+    "replace": "keepMark = true",
+    "test": "test/bounded-json.test.ts",
+    "why": "the loader refuses a byte order mark unless asked"
+  },
+  {
+    "id": "v3-door-mark-asked",
+    "file": "scripts/bounded-json.mjs",
+    "find": "!keepMark && used",
+    "replace": "used",
+    "test": "test/bounded-json.test.ts",
+    "why": "the loader gives the text with its mark when asked"
+  },
+  {
+    "id": "v3-id-zeros",
+    "file": "src/job-facts-v3.ts",
+    "find": "(?!0x0{64}$)",
+    "replace": "",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "all zeros name no channel"
+  },
+  {
+    "id": "v3-id-zeros-whole",
+    "file": "src/job-facts-v3.ts",
+    "find": "(?!0x0{64}$)",
+    "replace": "(?!0x0)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "an id may start with a zero"
+  },
+  {
+    "id": "v3-id-zeros-start",
+    "file": "src/job-facts-v3.ts",
+    "find": "(?!0x0{64}$)",
+    "replace": "(?!0x0{63})",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "one digit that is not 0 is enough"
+  },
+  {
+    "id": "v3-id-zeros-end",
+    "file": "src/job-facts-v3.ts",
+    "find": "(?!0x0{64}$)",
+    "replace": "(?!0x[0-9a-f]0{63}$)",
+    "test": "test/job-facts-v3.test.ts",
+    "why": "the digit that is not 0 may be the first"
+  },
+  {
+    "id": "v3-channel-unreadable",
+    "file": "src/job-facts-v3.ts",
+    "find": "if (event === null) return null;\n    names",
+    "replace": "if (event === null) continue;\n    names",
+    "test": "test/verdict-v3.test.ts",
+    "why": "an unreadable event may name another channel"
+  },
+  {
+    "id": "v3-channel-view",
+    "file": "src/job-facts-v3.ts",
+    "find": "    names.add(event.id);\n",
+    "replace": "",
+    "test": "test/verdict-v3.test.ts",
+    "why": "the view names a channel too"
+  },
+  {
+    "id": "v3-channel-receipts",
+    "file": "src/job-facts-v3.ts",
+    "find": "    for (const receipt of event.receipts) names.add(receipt.channelId);\n",
+    "replace": "",
+    "test": "test/verdict-v3.test.ts",
+    "why": "every receipt names a channel"
+  },
+  {
+    "id": "v3-channel-one-receipt",
+    "file": "src/job-facts-v3.ts",
+    "find": "for (const receipt of event.receipts) names",
+    "replace": "for (const receipt of event.receipts.slice(0, 1)) names",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a second receipt counts too"
+  },
+  {
+    "id": "v3-channel-first-of-two",
+    "file": "src/job-facts-v3.ts",
+    "find": "return names.size > 1 ? null : name;",
+    "replace": "return name;",
+    "test": "test/verdict-v3.test.ts",
+    "why": "never the first of two"
+  },
+  {
+    "id": "v3-env-channel-asserted",
+    "file": "src/verdict-envelopes.ts",
+    "find": "own(job, \"origin\") === \"observed\" ? channelOf(own(job, \"events\") as readonly unknown[]) ?? UNKNOWN : UNKNOWN",
+    "replace": "channelOf(own(job, \"events\") as readonly unknown[]) ?? UNKNOWN",
+    "test": "test/verdict-v3.test.ts",
+    "why": "the events of a claim are not read"
+  },
+  {
+    "id": "v3-env-channel-null",
+    "file": "src/verdict-envelopes.ts",
+    "find": "channelOf(own(job, \"events\") as readonly unknown[]) ?? UNKNOWN",
+    "replace": "channelOf(own(job, \"events\") as readonly unknown[]) as string",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a line says UNKNOWN, never null"
+  },
+  {
+    "id": "v3-env-channel-live-v3",
+    "file": "src/verdict-envelopes.ts",
+    "find": "input.schema === JOB_SCHEMA_V3 ? { channelId: channelIdOf(job) } : {}",
+    "replace": "{}",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a version 3 line has the key"
+  },
+  {
+    "id": "v3-env-channel-live-v2",
+    "file": "src/verdict-envelopes.ts",
+    "find": "input.schema === JOB_SCHEMA_V3 ? { channelId: channelIdOf(job) } : {}",
+    "replace": "{ channelId: channelIdOf(job) }",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a version 2 line does not have the key"
+  },
+  {
+    "id": "v3-env-channel-stored-v2",
+    "file": "src/verdict-envelopes.ts",
+    "find": "source.inputSchema === JOB_SCHEMA_V3 ? { channelId: own(stored, \"channelId\") } : null",
+    "replace": "own(stored, \"channelId\") === undefined ? null : { channelId: own(stored, \"channelId\") }",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a version 2 line with the key is refused, and a version 3 line without it"
+  },
+  {
+    "id": "v3-env-channel-fits",
+    "file": "src/verdict-envelopes.ts",
+    "find": "  if (channel !== null && !channelFits(channel.channelId, row)) return null;\n",
+    "replace": "",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a stored channel must fit its row"
+  },
+  {
+    "id": "v3-env-channel-row-asserted",
+    "file": "src/verdict-envelopes.ts",
+    "find": "if (checkReason === \"asserted\" || checkReason === \"missing\"",
+    "replace": "if (checkReason === \"missing\"",
+    "test": "test/verdict-v3.test.ts",
+    "why": "an asserted row has no channel"
+  },
+  {
+    "id": "v3-env-channel-row-missing",
+    "file": "src/verdict-envelopes.ts",
+    "find": " || checkReason === \"missing\" || checkReason === \"unreadable\") return",
+    "replace": " || checkReason === \"unreadable\") return",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a row without events has no channel"
+  },
+  {
+    "id": "v3-env-channel-row-unreadable",
+    "file": "src/verdict-envelopes.ts",
+    "find": " || checkReason === \"unreadable\") return channelId",
+    "replace": ") return channelId",
+    "test": "test/verdict-v3.test.ts",
+    "why": "an unreadable row has no channel"
+  },
+  {
+    "id": "v3-env-channel-row-reconcile",
+    "file": "src/verdict-envelopes.ts",
+    "find": "return checkReason === \"reconcile\" || checkReason === \"closed-no-receipt\";",
+    "replace": "return checkReason === \"closed-no-receipt\";",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a conflict may be about the channel"
+  },
+  {
+    "id": "v3-env-channel-row-closed",
+    "file": "src/verdict-envelopes.ts",
+    "find": "return checkReason === \"reconcile\" || checkReason === \"closed-no-receipt\";",
+    "replace": "return checkReason === \"reconcile\";",
+    "test": "test/verdict-v3.test.ts",
+    "why": "closed-no-receipt can stand before an unreadable event"
+  },
+  {
+    "id": "v3-env-channel-row-always",
+    "file": "src/verdict-envelopes.ts",
+    "find": "return checkReason === \"reconcile\" || checkReason === \"closed-no-receipt\";",
+    "replace": "return true;",
+    "test": "test/verdict-v3.test.ts",
+    "why": "every other row has a channel"
+  },
+  {
+    "id": "v3-env-channel-form",
+    "file": "src/verdict-envelopes.ts",
+    "find": "typeof channelId === \"string\" && CHANNEL_ID_V3.test(channelId)",
+    "replace": "typeof channelId === \"string\"",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a stored channel has the one form"
+  },
+  {
+    "id": "v3-env-channel-type",
+    "file": "src/verdict-envelopes.ts",
+    "find": "typeof channelId === \"string\" && CHANNEL_ID_V3.test(channelId)",
+    "replace": "CHANNEL_ID_V3.test(String(channelId))",
+    "test": "test/verdict-v3.test.ts",
+    "why": "a list of one id is not an id"
+  },
+  {
+    "id": "v3-env-channel-key",
+    "file": "src/verdict-envelopes.ts",
+    "find": "    source: [...TRACK2_RULES.envelopeKeys.source, \"channelId\"].sort(),\n",
+    "replace": "",
+    "test": "test/verdict-v3.test.ts",
+    "why": "the rules list the key"
+  }
+]

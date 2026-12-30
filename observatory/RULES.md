@@ -1657,6 +1657,45 @@ reader can say whether the upgrade changed a prefix, a hasher or a stored value.
   command does not infer retry permission and does not grant a new paid request. Unknown stays
   unknown. See `test/job-reconcile.test.ts`, `test/job-case.test.ts`,
   `test/job-promotion-rules.test.ts`, and `test/reconcile-jobs-command.test.ts`.
+- `scripts/reconcile-jobs.mjs --file` also reads one saved `job-reconciliation/3` file, for flop
+  jobs only. The rules for the file, its job ids, its origin and its finality are those above. What
+  differs is how the text is read, the receipt and what follows from it:
+  - The file is read once. When it names version 3, `readStrictJson` reads the same text again, with
+    the bound of `scripts/verdict-envelopes.mjs` (4,194,304 bytes) and numbers left unread. A name
+    given twice in one object, also through an escape, or a byte order mark refuses the file with
+    `reconcile-jobs: schema`. A version 1 file is read as before: at most 65,536 bytes, and the last
+    of two equal names counts. A file that gives `v` twice has the version of the last. A text the
+    shared loader cannot read (section 12), such as one nested too deep, keeps the loader's line
+    whatever version it names.
+  - A `ComputeChannel.Settled` receipt holds `minerPaid`, `validatorFee`, `auditFee` and `burned`,
+    which must add up to the escrow exactly. A `ComputeChannel.TimedOutRefunded` receipt holds
+    `refunded`, which must equal the escrow. Every number is a string of digits. No short name, no
+    other key and no version 1 `amount` is read: such an event is unreadable, and holds its own job
+    only.
+  - A channel id is `0x` and 64 lower case hex digits. All zeros name no channel: such an event is
+    unreadable, in its view or in any receipt. Versions 1 and 2 still read that id as a channel.
+  - A row shows the miner's own part as `paidRaw`, everything the settlement took as
+    `grossSettledRaw`, and the two fees and the burn as `feesRaw`. When the miner's part is 0 and
+    anything else is not, the job is not finished: it is held as `zero-miner-paid`.
+  - A settlement first seen on a closed view after an open one is accepted up to and at the expiry
+    height. Any settlement above it is a contradiction.
+  - `job-charge/1` charges a trusted settlement its `grossSettledRaw`, `zero-miner-paid` included.
+  - Its verdict lines are `evidence-envelope/3` under `track2-rules/2`, and one retry inventory may
+    list them beside `evidence-envelope/2` lines. Each line is checked by its own version's rules.
+  - Only an `evidence-envelope/3` line has `source.channelId`. It repeats the saved file and is not
+    checked on any chain. It is the channel's id when the job is observed, every event is readable, and
+    every view and every receipt names that one channel. In every other case it is `UNKNOWN`: never
+    null, never left out, never all zeros, never the first of two. A stored line is refused as `schema`
+    unless it has `UNKNOWN` in an `asserted`, `missing` or `unreadable` row, either of the two in a
+    `reconcile` or `closed-no-receipt` row, and an id in every other row. An `evidence-envelope/2` line
+    with this key is refused.
+  - `UNKNOWN` there never means another channel, and two lines with `UNKNOWN` say nothing about each
+    other. `scripts/retry-decision.mjs` does not compare the channel: it matches jobs by payment system
+    and job id only.
+  - The file is believed. A gross amount typed in as `minerPaid`, with fees of 0, looks the same as
+    a settlement without fees.
+  See `test/job-facts-v3.test.ts`, `test/job-v3.test.ts`, `test/job-charge-v3.test.ts` and
+  `test/verdict-v3.test.ts`.
 
 
 ## 12. Shared bounded loader for caller-supplied JSON files
@@ -1675,7 +1714,8 @@ reach `JSON.parse`, `parseExactJSON`, or recursive helpers:
     `scripts/channels-reader.mjs`, `scripts/dry-run-status.mjs`, `scripts/faucet-guidance.mjs`,
     `scripts/faucet-limits.mjs`, `scripts/offer-fit.mjs`, `scripts/offer-freshness.mjs`,
     `scripts/offers-reader.mjs`, `scripts/purchase-ledger.mjs`,
-    `scripts/recognition-gate.mjs`, and `scripts/reconcile-jobs.mjs`.
+    `scripts/recognition-gate.mjs`, and `scripts/reconcile-jobs.mjs` (but for a
+    `job-reconciliation/3` file, which has the larger bound below).
   - `MAX_TOOL_JSON_BYTES = 4,194,304` (4 MiB) for tooling JSON and JSONL readers:
     `scripts/fee-inventory.mjs`, `scripts/mutate.mjs`, `scripts/shape-diff.mjs`, and
     `scripts/timings.mjs`.
@@ -1685,7 +1725,9 @@ reach `JSON.parse`, `parseExactJSON`, or recursive helpers:
   (plus single-link and resolved-directory checks when `requireSingleLink` or `requireRealDir`
   is set), rejects leading UTF-8 BOM bytes (`0xEF 0xBB 0xBF` / `U+FEFF`), decodes strict UTF-8,
   and rejects trailing non-whitespace tokens after a completed top-level JSON value while
-  accepting valid JSON up to and including the exact byte and depth caps.
+  accepting valid JSON up to and including the exact byte and depth caps. Only
+  `scripts/reconcile-jobs.mjs` asks for the text with its mark (`keepMark`): the strict reader then
+  refuses it in a version 3 file, and this loader in every other.
 - **One refusal text**: Every rejection by the shared loader raises `BoundedJsonRefusal` with the
   value-free message `"Refused: saved JSON file rejected by bounded loader."` (`BOUNDED_JSON_REFUSAL`)
   and exits with code `2` without printing paths or file contents (`scripts/dry-run-status.mjs`

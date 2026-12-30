@@ -9,7 +9,9 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { MAX_TOOL_JSON_BYTES } from "../scripts/bounded-json.mjs";
 import { runRetryDecision } from "../scripts/retry-decision.mjs";
 import { refuseStrict, strictRefusal } from "../src/strict-refusal.js";
+import { readVerdictInput, verdictLines } from "../src/verdict-envelopes.js";
 import { type Pipe, recordFdWrites } from "./helpers/fd-writes.js";
+import { REFUND, documentOf, job } from "./helpers/job-v3-events.js";
 import {
   FLAGS, type Json, type Listed, type Purchase, RAILS, ROWS, type Stored, canonicalText, expectedLine, inventoryText, listed, otherSpellings, purchase, sha256, stored, unread,
 } from "./helpers/retry-inputs.js";
@@ -282,6 +284,24 @@ describe("the envelopes and the attempts", () => {
         }
       }
     }
+  });
+
+  it("may be of version 2 and version 3 together: one that paid holds the purchase beside one that is clear", () => {
+    const read = readVerdictInput({ text: JSON.stringify(documentOf(job(REFUND, { id: "job-b" }))), maxBytes: MAX_TOOL_JSON_BYTES });
+    const made = read.ok ? verdictLines(read.input) : read;
+    if (!made.ok) throw new Error(made.reason);
+    const line = made.lines[0]!;
+    const third = { attemptId: "a2", rail: "flop", envelopeDigest: sha256(line) };
+    for (const [row, state, decision] of [[1, "PAID", "HOLD"], [2, "CLEAR", "ELIGIBLE_FOR_OWNER_REVIEW"]] as const) {
+      const second = stored(row, "job-a");
+      const got = runOn(purchase([listed("a1", second), third]), [line, second]);
+      expect(got).toMatchObject({ code: 0, stderr: WARNING });
+      expect(JSON.parse(got.stdout)).toMatchObject({ decision, attemptCount: "2", attempts: [{ attemptId: "a1", state }, { attemptId: "a2", state: "CLEAR", jobId: "job-b" }] });
+    }
+    // The same line with one digit of its refund changed to no amount, under its own new digest.
+    const wrong = line.replace('"paidRaw":"50"', '"paidRaw":"050"');
+    expect(wrong).not.toBe(line);
+    expect(runOn(purchase([{ ...third, envelopeDigest: sha256(wrong) }]), [wrong])).toEqual(refusal("schema"));
   });
 
   it("are of one rail, for each of the six other pairs of rails", () => {

@@ -10,6 +10,7 @@
 // A fix that holds each read's method and params to the request the join names makes each pass.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { canonicalJson } from "../src/store.js";
 import { sumsOf } from "../src/sums.js";
 import { judgeRun1, recordedRun1, run1Files, stableWitness } from "./helpers/recorded-testnet-run1.js";
 
@@ -60,4 +61,39 @@ describe("review R39-1: the stable witness holds each read to the request its jo
       expect(() => stableWitness(files)).toThrow();
     });
   }
+});
+
+/** One read's answer changed in its tape alone, the run's sums written again: the list still asks what was asked. */
+function reanswered(run: string, seq: number, change: (result: unknown) => unknown): Record<string, string> {
+  const lines = (FILES[`runs/${run}/tape.jsonl`] as string).split("\n");
+  const entry = JSON.parse(lines[seq + 1] as string) as { answer: { result: unknown } };
+  entry.answer.result = change(entry.answer.result);
+  lines[seq + 1] = canonicalJson(entry);
+  const tape = lines.join("\n");
+  const sums = sumsOf([["run.json", FILES[`runs/${run}/run.json`] as string], ["tape.jsonl", tape]]);
+  return { ...FILES, [`runs/${run}/tape.jsonl`]: tape, [`runs/${run}/SHA256SUMS`]: sums };
+}
+
+describe("the stable witness holds its answers to one another, not only to their runs", () => {
+  const { head, parent, executing, childMetadata } = recordedRun1();
+  const otherHash = "0x" + "22".repeat(32);
+  const flippedEnd = (hex: unknown) => `${String(hex).slice(0, -2)}${String(hex).endsWith("00") ? "01" : "00"}`;
+  const faults: readonly [what: string, join: string, files: () => Record<string, string>][] = [
+    ["a header that does not hash to H", "header", () => reanswered("runtime", 0, (h) => ({ ...(h as object), stateRoot: otherHash }))],
+    ["another canonical hash at the header's number", "canonical", () => reanswered("boundary", 0, () => otherHash)],
+    ["a read in the parent's place asked at H", "parent", () => changed("parent-metadata", [parent, head], [parent, head])],
+    ["metadata at H that differs from the parent's", "stability", () => reanswered("metadata", 0, flippedEnd)],
+    ["the finalized head asked with a param", "head", () => changed("anchor", [`"chain_getFinalizedHead",\n      "params": []`, `"chain_getFinalizedHead",\n      "params": [\n        "${head}"\n      ]`], [`"chain_getFinalizedHead","params":[]`, `"chain_getFinalizedHead","params":["${head}"]`])],
+    ["a version at the parent that differs from the one at H", "versions", () => reanswered("boundary", 1, (v) => ({ ...(v as object), specVersion: 1 }))],
+  ];
+
+  it.each(faults)("refuses %s, by the %s join", (_what, join, files) => {
+    const planted = files();
+    expect(() => judgeRun1(planted)).not.toThrow();
+    expect(() => stableWitness(planted)).toThrow(new RegExp(`^${join}: `));
+  });
+
+  it("pins H with the metadata asked at its parent, not the metadata asked at H", () => {
+    expect([executing.at, childMetadata.at]).toEqual([parent, head]);
+  });
 });

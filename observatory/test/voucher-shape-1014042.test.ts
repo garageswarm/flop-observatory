@@ -55,7 +55,7 @@ import { DEVNET_GENESIS } from "../src/status.js";
 import { UPGRADE_KEYS, watchUpgrade } from "../src/upgrade-watch.js";
 import { sample } from "./helpers/payment-sample.js";
 import { plain } from "./helpers/plain.js";
-import { executingMetadata, recordedBoundary } from "./helpers/recorded-testnet-boundary.js";
+import { bodyAt, executingMetadata, recordedBoundary } from "./helpers/recorded-testnet-boundary.js";
 import { recordedRun1 } from "./helpers/recorded-testnet-run1.js";
 import { referenceShape } from "./helpers/reference-shape.js";
 import { cat, compact, str, u32 } from "./helpers/scale-write.js";
@@ -88,6 +88,12 @@ const pin42 = {
 const windowMetaLine = readPkg("fixtures/testnet-1014040-window/runs/meta-304224/tape.jsonl").trim().split("\n")[1]!;
 const meta40Bytes = hexBytes((JSON.parse(windowMetaLine) as { answer: { result: string } }).answer.result);
 const shape40Text = readPkg("shapes/flop-testnet-1014040.json");
+const meta14Line = readPkg("fixtures/recording-20261111160917-3c228907aa129a01/tape.jsonl")
+  .trim()
+  .split("\n")
+  .find((l) => l.includes('"state_getMetadata"'))!;
+const meta14Bytes = hexBytes((JSON.parse(meta14Line) as { answer: { result: string } }).answer.result);
+const shape14Text = readPkg("shapes/tzkv-runtime-1014014.json");
 const upgrade40Bytes = cat(compact(1014040), str("flop-testnet"));
 
 const pin40 = {
@@ -183,10 +189,7 @@ describe("pre-1014042 shape files and committed diffs stay byte-for-byte identic
   });
 
   it("re-derives identical shape files from committed 1014014, 1014039, and 1014040 metadata and holds all eight pre-1014042 diffs", () => {
-    const rec14Tape = readPkg("fixtures/recording-20261111160917-3c228907aa129a01/tape.jsonl").trim().split("\n");
-    const meta14Line = rec14Tape.find((l) => l.includes('"state_getMetadata"'))!;
-    const meta14Bytes = hexBytes((JSON.parse(meta14Line) as { answer: { result: string } }).answer.result);
-    expect(shapeText(deriveShape(parseMetadata(meta14Bytes)))).toBe(readPkg("shapes/tzkv-runtime-1014014.json"));
+    expect(shapeText(deriveShape(parseMetadata(meta14Bytes)))).toBe(shape14Text);
 
     const boundary = recordedBoundary();
     const meta38Testnet = executingMetadata(
@@ -1477,4 +1480,81 @@ describe("flop-testnet 1014047 scoped voucher tables and recorded payment issuan
       ]);
     }
   });
+});
+
+describe("a storage or constant read takes its input exactly and once, and refuses what is absent", () => {
+  const nowKey = storageKey(md42, "Timestamp", "Now", []);
+  const now = { ...pin42, pallet: "Timestamp", entry: "Now", keys: [] };
+
+  it("refuses a key with a byte after the built key", () => {
+    expect(decodeStorageValue({ ...now, key: cat(nowKey, Uint8Array.of(0)), answer: null })).toEqual({
+      decoded: false,
+      refused: "Timestamp.Now: the key asked is 33 bytes, more than the 32 of this entry and these key parts",
+    });
+  });
+
+  it("reads an answer that is not null from its input once", () => {
+    let reads = 0;
+    const input = {
+      ...now,
+      key: nowKey,
+      get answer() {
+        reads += 1;
+        return leUnsigned(reads === 1 ? 5n : 9n, 8);
+      },
+    };
+    expect(decodeStorageValue(input)).toMatchObject({ decoded: true, stored: true, value: "5" });
+    expect(reads).toBe(1);
+  });
+
+  it("refuses a constant the reviewed shape states absent, naming the spec and the constant", () => {
+    const pin14 = {
+      specName: "tzkv-runtime",
+      specVersion: 1014014,
+      genesisHash: DEVNET_GENESIS,
+      lastRuntimeUpgrade: cat(compact(1014014), str("tzkv-runtime")),
+      metadata: meta14Bytes,
+      shapeText: shape14Text,
+    };
+    expect(decodeConstantValue({ ...pin14, pallet: "ComputeChannel", constant: "MaxCapacityReservationsPerMiner" })).toEqual({
+      decoded: false,
+      refused:
+        'not decoded: spec "tzkv-runtime" 1014014 has no constant ComputeChannel.MaxCapacityReservationsPerMiner: ' +
+        "the reviewed shape states it absent, so it has no value at this runtime, not even a default",
+    });
+  });
+});
+
+describe("the shape diff compares every stated list and entry, each on its own", () => {
+  type Compared = {
+    compute_channel: { channels: { fields: { name: string; type: string }[] } };
+    miner_staking: { miners: { default: string } };
+  };
+  const copy = (): Compared => JSON.parse(shape14Text) as Compared;
+  const differences = (old: Compared, changed: Compared): string[] =>
+    shapeDiff(old, changed).filter((line) => !line.startsWith("specs:") && !line.endsWith("no difference in what the shapes state"));
+
+  it("reports a change in the stated channel fields when nothing else differs", () => {
+    const old = copy();
+    const changed = copy();
+    old.compute_channel.channels.fields = [{ name: "agent", type: "AccountId32" }];
+    changed.compute_channel.channels.fields = [{ name: "buyer", type: "AccountId32" }];
+    expect(differences(old, changed)).toEqual([
+      "ComputeChannel.Channels fields: fields were (agent: AccountId32), now (buyer: AccountId32)",
+    ]);
+  });
+
+  it("reports a change in the default bytes of MinerStaking.Miners", () => {
+    const changed = copy();
+    changed.miner_staking.miners.default = "0x01";
+    expect(differences(copy(), changed)).toEqual(['MinerStaking.Miners default bytes: was "0x00", now "0x01"']);
+  });
+});
+
+it("reads a recorded block body only under the block's own header", () => {
+  const { head, parent, header } = recordedRun1();
+  const body = { block: { header, extrinsics: [] } };
+  const answered = (hash: string) => [{ tape: "planted/tape.jsonl", seq: 0, method: "chain_getBlock", params: [hash], result: body }];
+  expect(bodyAt(answered(head), head)).toBe(body);
+  expect(() => bodyAt(answered(parent), parent)).toThrow(`has the header of ${head}`);
 });
